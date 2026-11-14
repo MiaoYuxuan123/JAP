@@ -4,21 +4,31 @@ import LoginView from './LoginView.vue'
 import BrandLogo from './BrandLogo.vue'
 import DashboardIcon from './DashboardIcon.vue'
 import CaseIllustration from './CaseIllustration.vue'
+import StudentTasksView from './StudentTasksView.vue'
+import { Bell, ChevronDown, CircleHelp, ClipboardList, BookOpen, BookText, LogOut } from 'lucide-vue-next'
 
 const savedRole = sessionStorage.getItem('mingfa-demo-role')
 const role = ref(savedRole === 'teacher' ? 'teacher' : 'student')
 const loggedIn = ref(savedRole === 'student' || savedRole === 'teacher')
 const isStudent = computed(() => role.value === 'student')
+const studentPage = ref('tasks')
+const profileOpen = ref(false)
 
 
 function login(selectedRole) {
   role.value = selectedRole
+  studentPage.value = 'tasks'
   loggedIn.value = true
   sessionStorage.setItem('mingfa-demo-role', selectedRole)
 }
 function logout() {
   loggedIn.value = false
   sessionStorage.removeItem('mingfa-demo-role')
+}
+
+function selectStudentPage(page) {
+  studentPage.value = page
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function goTo(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
@@ -32,27 +42,42 @@ function goTo(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smo
         <BrandLogo />
         <div><strong>明法智辩</strong><span v-if="isStudent">大学生法律案例学习平台</span></div>
       </div>
-      <nav class="dashboard-nav" :aria-label="isStudent ? '学生导航' : '教师导航'">
-        <button class="active" type="button" @click="goTo('top')"><DashboardIcon name="home" :size="26" />{{ isStudent ? '首页' : '教学首页' }}</button>
-        <button type="button" @click="goTo('section-a')"><DashboardIcon :name="isStudent ? 'book' : 'document'" :size="26" />{{ isStudent ? '案例学习' : '案例活动' }}</button>
-        <button type="button" @click="goTo('section-b')"><DashboardIcon :name="isStudent ? 'document' : 'pencil'" :size="26" />{{ isStudent ? '我的作品' : '作品批阅' }}</button>
+      <nav v-if="isStudent" class="dashboard-nav student-nav" aria-label="学生导航">
+        <button :class="{ active: studentPage === 'tasks' }" type="button" @click="selectStudentPage('tasks')"><ClipboardList :size="25" />我的任务</button>
+        <button :class="{ active: studentPage === 'cases' }" type="button" @click="selectStudentPage('cases')"><BookOpen :size="25" />案例学习</button>
+        <button :class="{ active: studentPage === 'guide' }" type="button" @click="selectStudentPage('guide')"><BookText :size="25" />标注指南</button>
+      </nav>
+      <nav v-else class="dashboard-nav" aria-label="教师导航">
+        <button class="active" type="button" @click="goTo('top')"><DashboardIcon name="home" :size="26" />教学首页</button>
+        <button type="button" @click="goTo('section-a')"><DashboardIcon name="document" :size="26" />案例活动</button>
+        <button type="button" @click="goTo('section-b')"><DashboardIcon name="pencil" :size="26" />作品批阅</button>
       </nav>
       <div class="sidebar-bottom">
-        <button class="sidebar-logout" type="button" @click="logout">退出登录 <span>↗</span></button>
+        <button v-if="isStudent" class="student-help" type="button" @click="selectStudentPage('guide')"><CircleHelp :size="24" />帮助与反馈</button>
+        <button v-else class="sidebar-logout" type="button" @click="logout">退出登录 <span>↗</span></button>
       </div>
     </aside>
 
     <div class="dashboard-main" id="top">
       <header class="dashboard-topbar">
-        <h1>{{ isStudent ? '学生首页' : '教师首页' }}</h1>
-        <div class="topbar-right">
+        <h1 v-if="isStudent" class="student-breadcrumb"><span>学生工作台</span><i>/</i>{{ { tasks: '我的任务', cases: '案例学习', guide: '标注指南' }[studentPage] }}</h1>
+        <h1 v-else>教师首页</h1>
+        <div v-if="isStudent" class="student-top-actions">
+          <button class="notification-button" type="button" aria-label="通知" @click="profileOpen = !profileOpen"><Bell :size="27" /><span></span></button>
+          <span class="top-action-divider"></span>
+          <button class="student-profile" type="button" @click="profileOpen = !profileOpen"><span class="student-avatar">林</span><strong>林同学</strong><ChevronDown :size="20" /></button>
+          <div v-if="profileOpen" class="student-profile-menu"><button type="button" @click="logout"><LogOut :size="17" />退出登录</button></div>
+        </div>
+        <div v-else class="topbar-right">
           <span class="avatar"><DashboardIcon name="user" :size="23" /></span>
-          <span class="topbar-role">{{ isStudent ? '学生' : '教师' }}</span>
+          <span class="topbar-role">教师</span>
           <span class="chevron">⌄</span>
         </div>
       </header>
 
-      <main class="dashboard-content student-home" v-if="isStudent">
+      <StudentTasksView v-if="isStudent && studentPage === 'tasks'" />
+      <main v-else-if="isStudent && studentPage === 'guide'" class="dashboard-content student-guide"><h2>标注指南</h2><section><h3>独立切割</h3><p>通读文书，按事实、争点、依据和结论划分具有独立含义的论证片段。</p></section><section><h3>切割裁定</h3><p>查看同组成员的切割结果，对有分歧的片段说明理由并确认边界。</p></section><section><h3>要素与关系</h3><p>识别论证要素，标出事实、依据与结论之间的支持或反驳关系。</p></section><section><h3>最终裁定</h3><p>结合反馈检查标注结果，提交最终版本并回顾自己的判断过程。</p></section></main>
+      <main class="dashboard-content student-home" v-else-if="isStudent">
         <section class="welcome-block">
           <h2>继续你的案例学习</h2>
           <p>本阶段学习目标：在具体案例中，学会识别当事人的主张、梳理客观事实，并区分二者的关系。</p>
