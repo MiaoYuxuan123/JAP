@@ -1,0 +1,395 @@
+:root {
+  --mf-primary: #1769f5;
+  --mf-primary-dark: #0f4ec2;
+  --mf-primary-soft: #eaf2ff;
+  --mf-navy: #101d43;
+  --mf-ink: #1e293b;
+  --mf-muted: #5b6b86;
+  --mf-bg: #f5f8fd;
+  --mf-surface: #ffffff;
+  --mf-paper: #fcfdff;
+  --mf-border: #dde6f3;
+  --mf-radius-lg: 16px;
+  --mf-radius-md: 12px;
+  --mf-shadow-sm: 0 4px 16px rgba(16, 29, 67, 0.04);
+  --mf-shadow-md: 0 10px 28px rgba(23, 105, 245, 0.09);
+
+  /* 四色差异比对标准语义（严格对应法学院开发需求第六章） */
+  --diff-correct-bg: #ecfdf5;
+  --diff-correct-border: #34d399;
+  --diff-correct-text: #047857;
+  --diff-wrong-bg: #fef2f2;
+  --diff-wrong-border: #f87171;
+  --diff-wrong-text: #b91c1c;
+  --diff-missing-bg: #fffbeb;
+  --diff-missing-border: #fbbf24;
+  --diff-missing-text: #b45309;
+  --diff-extra-bg: #f1f5f9;
+  --diff-extra-border: #94a3b8;
+  --diff-extra-text: #475569;
+}
+
+/* 覆盖旧任务页深棕顶栏，使保留的协同任务页融入蓝白学院视觉 */
+.tm-shell-topbar {
+  display: none !important;
+}
+.tm-page,
+.participant-tasks-page,
+.creator-tasks-page {
+  background: transparent !important;
+}
+
+.mf-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+  background: var(--mf-bg);
+  color: var(--mf-ink);
+}
+.mf-shell.is-immersive {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mf-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: #ffffff;
+  border-right: 1px solid var(--mf-border);
+  display: flex;
+  flex-direction: column;
+  padding: 22px 16px;
+  z-index: 20;
+}
+.mf-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 10px 22px;
+  border-bottom: 1px solid #eef3fa;
+}
+.mf-brand strong {
+  display: block;
+  font-family: "Mingfa Serif", "Songti SC", "SimSun", serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--mf-navy);
+  letter-spacing: 0.02em;
+}
+.mf-brand span {
+  display: block;
+  font-size: 12px;
+  color: var(--mf-muted);
+  margin-top: 2px;
+}
+.mf-nav-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8494ad;
+  padding: 16px 12px 6px;
+}
+.mf-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mf-nav-btn {
+  width: 100%;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #2c3e5d;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-align: left;
+}
+.mf-nav-btn:hover {
+  background: #f2f7ff;
+  color: var(--mf-primary);
+}
+.mf-nav-btn.active {
+  background: linear-gradient(95deg, #e7f0ff, #eff5ff);
+  color: var(--mf-primary-dark);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--mf-primary);
+}
+.mf-sidebar-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid #eef3fa;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mf-tip-box {
+  background: #f4f8ff;
+  border: 1px solid #dbe8fd;
+  border-radius: 12px;
+  padding: 12px 13px;
+  font-size: 12.5px;
+  color: #42587d;
+  line-height: 1.55;
+}
+.mf-tip-box strong {
+  color: var(--mf-primary-dark);
+  display: block;
+  margin-bottom: 3px;
+}
+
+.mf-main-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mf-topbar {
+  height: 64px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--mf-border);
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+.mf-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mf-breadcrumb {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--mf-navy);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mf-breadcrumb span {
+  color: #7c8da8;
+  font-weight: 500;
+  font-size: 14px;
+}
+.mf-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.mf-role-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--mf-primary-soft);
+  color: var(--mf-primary-dark);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.mf-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--mf-border);
+  background: #fff;
+  cursor: pointer;
+  color: var(--mf-navy);
+  font-weight: 600;
+  font-size: 14px;
+}
+.mf-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2d82fe, #0d53c9);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+.mf-page {
+  padding: 28px 34px 48px;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* 通用学院风标题与卡片 */
+.mf-section-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.mf-section-title {
+  position: relative;
+  padding-left: 15px;
+  font-family: "Mingfa Serif", "Songti SC", "SimSun", serif;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--mf-navy);
+  margin: 0;
+}
+.mf-section-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 5px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--mf-primary);
+}
+.mf-section-sub {
+  margin: 5px 0 0 15px;
+  color: var(--mf-muted);
+  font-size: 14px;
+}
+
+.mf-card {
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  box-shadow: var(--mf-shadow-sm);
+  padding: 22px 24px;
+}
+.mf-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #2b84fc, #135ce0);
+  color: #fff;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(23, 105, 245, 0.18);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.mf-btn-primary:hover {
+  filter: brightness(0.97);
+  transform: translateY(-1px);
+}
+.mf-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #bfd3f6;
+  border-radius: 10px;
+  background: #f8fbff;
+  color: var(--mf-primary-dark);
+  padding: 9px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.mf-btn-outline:hover {
+  background: #ebf3ff;
+  border-color: var(--mf-primary);
+}
+
+/* 难度与标签徽章 */
+.mf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.mf-badge.basic { background: #e6f7ef; color: #0f764a; }
+.mf-badge.medium { background: #eef4ff; color: #175cd3; }
+.mf-badge.advanced { background: #fff3e6; color: #c2590a; }
+
+/* 命题性质语义色胶囊 */
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+.tag-pill.tag-gm { background: #eef4ff; color: #1d4ed8; border-color: #bfdbfe; }
+.tag-pill.tag-sf { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.tag-pill.tag-gf { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+.tag-pill.tag-sm { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.tag-pill.tag-empty { background: #f8fafc; color: #64748b; border-color: #cbd5e1; }
+
+@media (max-width: 960px) {
+  .mf-shell {
+    grid-template-columns: 1fr;
+  }
+  .mf-sidebar {
+    position: static;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--mf-border);
+  }
+  .mf-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .mf-nav-btn {
+    width: auto;
+  }
+  .mf-sidebar-footer {
+    display: none;
+  }
+  .mf-page {
+    padding: 20px 16px 36px;
+  }
+}
+
+
+.quick-demo-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed #dbe5f3;
+}
+.quick-demo-label {
+  display: block;
+  font-size: 12px;
+  color: #60728f;
+  margin-bottom: 8px;
+}
+.quick-demo-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quick-demo-pills button {
+  border: 1px solid #cfe0fa;
+  background: #f4f8ff;
+  color: #175cd3;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.quick-demo-pills button:hover {
+  background: #1769f5;
+  border-color: #1769f5;
+  color: #fff;
+}

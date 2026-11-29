@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nju.jap.mapper.TaskMapper">
+    <select id="selectById" resultType="edu.nju.jap.model.po.Task">SELECT * FROM task WHERE id=#{id}</select>
+    <select id="selectAll" resultType="edu.nju.jap.model.po.Task">
+        SELECT * FROM task
+        <where>
+            <if test="status != null and status != ''">AND status=#{status}</if>
+            <if test="keyword != null and keyword != ''">AND title LIKE CONCAT('%',#{keyword},'%')</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+    <select id="selectByUserId" resultType="edu.nju.jap.model.po.Task">
+        SELECT DISTINCT t.* FROM task t
+        LEFT JOIN task_member m ON t.id = m.task_id
+        WHERE t.creator_id = #{userId} OR m.user_id = #{userId}
+        ORDER BY t.id DESC
+    </select>
+    <select id="selectByCreatorId" resultType="edu.nju.jap.model.po.Task">
+        SELECT * FROM task WHERE creator_id = #{userId}
+        <if test="status != null and status != ''">AND status=#{status}</if>
+        <if test="keyword != null and keyword != ''">AND title LIKE CONCAT('%',#{keyword},'%')</if>
+        ORDER BY id DESC
+    </select>
+    <sql id="taskPageConditions">
+        <if test="!admin">AND t.creator_id = #{userId}</if>
+        <if test="status != null and status != ''">AND t.status = #{status}</if>
+        <if test="keyword != null and keyword != ''">AND t.title LIKE CONCAT('%', #{keyword}, '%')</if>
+    </sql>
+    <select id="selectPage" resultType="edu.nju.jap.model.po.Task">
+        SELECT t.* FROM task t
+        <where><include refid="taskPageConditions" /></where>
+        ORDER BY t.created_at
+        <choose><when test="ascending">ASC</when><otherwise>DESC</otherwise></choose>,
+                 t.id
+        <choose><when test="ascending">ASC</when><otherwise>DESC</otherwise></choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countPage" resultType="int">
+        SELECT COUNT(*) FROM task t
+        <where><include refid="taskPageConditions" /></where>
+    </select>
+    <sql id="participantTaskConditions">
+        AND (t.creator_id = #{userId} OR EXISTS (
+            SELECT 1 FROM task_member m WHERE m.task_id = t.id AND m.user_id = #{userId}
+        ))
+        <if test="keyword != null and keyword != ''">AND t.title LIKE CONCAT('%', #{keyword}, '%')</if>
+    </sql>
+    <select id="selectByUserPage" resultType="edu.nju.jap.model.po.Task">
+        SELECT t.* FROM task t
+        <where><include refid="participantTaskConditions" /></where>
+        ORDER BY t.created_at
+        <choose><when test="ascending">ASC</when><otherwise>DESC</otherwise></choose>,
+                 t.id
+        <choose><when test="ascending">ASC</when><otherwise>DESC</otherwise></choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countByUser" resultType="int">
+        SELECT COUNT(*) FROM task t
+        <where><include refid="participantTaskConditions" /></where>
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO task(title, description, status, workflow_version, creator_id, guide_version_id, deadline,
+                         segmentation_deadline, seg_reminder_hours_before, annot_reminder_hours_before)
+        VALUES (#{title}, #{description}, #{status}, #{workflowVersion}, #{creatorId}, #{guideVersionId}, #{deadline},
+                #{segmentationDeadline}, #{segReminderHoursBefore}, #{annotReminderHoursBefore})
+    </insert>
+    <update id="updateStatus">UPDATE task SET status=#{status}, stage_changed_at=NOW() WHERE id=#{id}</update>
+    <select id="countByGuideVersionId" resultType="int">
+        SELECT COUNT(*) FROM task WHERE guide_version_id = #{id}
+    </select>
+    <delete id="deleteById">DELETE FROM task WHERE id=#{id}</delete>
+    <update id="updateDeadline">UPDATE task SET deadline=#{deadline} WHERE id=#{id}</update>
+    <update id="updateBasicInfo">
+        UPDATE task SET title=#{title}, description=#{description} WHERE id=#{id}
+    </update>
+
+    <select id="selectApproachingSegDeadline" resultType="edu.nju.jap.model.po.Task">
+        SELECT * FROM task
+        WHERE segmentation_deadline IS NOT NULL
+          AND segmentation_deadline &gt; CURRENT_TIMESTAMP
+          AND segmentation_deadline &lt;= TIMESTAMPADD(HOUR, seg_reminder_hours_before, CURRENT_TIMESTAMP)
+          AND seg_deadline_reminded_at IS NULL
+          AND status IN ('要素切分中')
+    </select>
+
+    <select id="selectApproachingAnnotDeadline" resultType="edu.nju.jap.model.po.Task">
+        SELECT * FROM task
+        WHERE deadline IS NOT NULL
+          AND deadline &gt; CURRENT_TIMESTAMP
+          AND deadline &lt;= TIMESTAMPADD(HOUR, annot_reminder_hours_before, CURRENT_TIMESTAMP)
+          AND annot_deadline_reminded_at IS NULL
+          AND status IN ('标注中', '待裁定')
+    </select>
+
+    <update id="markSegDeadlineReminded">
+        UPDATE task SET seg_deadline_reminded_at = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="markAnnotDeadlineReminded">
+        UPDATE task SET annot_deadline_reminded_at = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="updateSegDeadline">
+        UPDATE task SET segmentation_deadline = #{deadline} WHERE id = #{id}
+    </update>
+
+    <update id="updateReminderHours">
+        UPDATE task SET seg_reminder_hours_before = #{segHours}, annot_reminder_hours_before = #{annotHours}
+        WHERE id = #{id}
+    </update>
+</mapper>

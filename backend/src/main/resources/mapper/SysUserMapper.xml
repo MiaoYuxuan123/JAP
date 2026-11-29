@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nju.jap.mapper.SysUserMapper">
+    <resultMap id="SysUserMap" type="edu.nju.jap.model.po.SysUser">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="email" column="email"/>
+        <result property="passwordHash" column="password_hash"/>
+        <result property="realName" column="real_name"/>
+        <result property="role" column="role"/>
+        <result property="canCreateTask" column="can_create_task"/>
+        <result property="lastSeen" column="last_seen"/>
+        <result property="status" column="status"/>
+        <result property="isDeleted" column="is_deleted"/>
+        <result property="credentialVersion" column="credential_version"/>
+    </resultMap>
+
+    <select id="selectById" resultMap="SysUserMap">
+        SELECT * FROM sys_user WHERE id = #{id}
+    </select>
+    <select id="selectByIdForUpdate" resultMap="SysUserMap">
+        SELECT * FROM sys_user WHERE id = #{id} FOR UPDATE
+    </select>
+    <select id="selectByEmail" resultMap="SysUserMap">
+        SELECT * FROM sys_user WHERE email = #{email}
+    </select>
+    <update id="updateEmail">
+        UPDATE sys_user SET email = #{email} WHERE id = #{id}
+    </update>
+    <select id="selectByUsername" resultMap="SysUserMap">
+        SELECT * FROM sys_user WHERE username = #{username}
+    </select>
+    <select id="selectAll" resultMap="SysUserMap">
+        SELECT * FROM sys_user WHERE (is_deleted IS NULL OR is_deleted != 1) ORDER BY id
+    </select>
+    <select id="selectByIds" resultMap="SysUserMap">
+        SELECT * FROM sys_user WHERE id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">#{userId}</foreach>
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user(username, password_hash, real_name, role, can_create_task, status, is_deleted)
+        VALUES (#{username}, #{passwordHash}, #{realName}, #{role}, #{canCreateTask}, #{status}, #{isDeleted})
+    </insert>
+    <update id="update">
+        UPDATE sys_user SET username=#{username}, real_name=#{realName}, role=#{role},
+        can_create_task=#{canCreateTask}, status=#{status}, is_deleted=#{isDeleted} WHERE id=#{id}
+    </update>
+    <update id="updatePassword">
+        UPDATE sys_user SET password_hash=#{passwordHash}, credential_version=credential_version+1 WHERE id=#{id}
+    </update>
+    <update id="rehashPassword">
+        UPDATE sys_user SET password_hash=#{passwordHash} WHERE id=#{id}
+    </update>
+    <update id="deleteById">
+        UPDATE sys_user SET is_deleted = 1 WHERE id = #{id}
+    </update>
+
+    <update id="updateOnline">
+        UPDATE sys_user SET last_seen = NOW(), status = 1 WHERE id = #{id}
+    </update>
+
+    <update id="updateOffline">
+        UPDATE sys_user SET status = 0 WHERE id = #{id}
+    </update>
+
+    <update id="updateOfflineByTimeout">
+        UPDATE sys_user SET status = 0 WHERE status = 1 AND last_seen &lt; TIMESTAMPADD(SECOND, -120, CURRENT_TIMESTAMP)
+    </update>
+</mapper>

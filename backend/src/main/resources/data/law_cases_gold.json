@@ -1,0 +1,6008 @@
+[
+  {
+    "file": "5_sample.txt",
+    "code": "CASE-01",
+    "title": "余某诉徐某劳务合同纠纷案",
+    "subtitle": "劳务报酬请求权与举证不能的抗辩驳回",
+    "caseNo": "（2024）民事一审示范案例",
+    "category": "劳务合同纠纷",
+    "caseType": "民事",
+    "difficulty": "基础",
+    "estimatedMinutes": 15,
+    "course": "民法总论 / 合同法实训",
+    "disputeFocus": "被告是否应支付尚欠的11000元劳务报酬，以及原告另行主张的600元报酬能否成立。",
+    "learningGoal": "掌握司法三段论中最经典的「事实+合同关系 → 匹配法条要件(M) → 支持给付结论(S)」双链条结构，理解举证不足对诉讼请求的影响。",
+    "teacherNote": "法学院官方标准入门范例。包含两条清晰的论证主线：一是欠条与转账记录支撑的11000元请求；二是证据不足被驳回的600元请求。非常适合作为第一课体验。",
+    "cleanText": "依法成立的合同，自成立时生效。当事人应当按照约定全面履行自己的义务。当事人一方未支付价款、报酬、租金、利息，或者不履行其他金钱债务的，对方可以请求其支付。本案中，原、被告之间系劳务合同关系，原告已依约提供劳务，被告应按照原、被告之间的约定给付劳务报酬。根据原告提交的欠条、微信转账记录可以认定，被告尚欠原告劳务报酬11000元，被告应向原告支付该11000元。原告主张另有劳务报酬600元，但其提供的证据不足以证明其主张，对其主张被告支付该600元劳务报酬的请求，本院不予支持。",
+    "propositionCount": 11,
+    "relationCount": 7,
+    "propositions": [
+      {
+        "propId": "P1",
+        "sequenceNo": 1,
+        "startPos": 0,
+        "endPos": 14,
+        "selectedText": "依法成立的合同，自成立时生效",
+        "referenceText": "依法成立的合同，自成立时生效",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P2",
+        "sequenceNo": 2,
+        "startPos": 15,
+        "endPos": 33,
+        "selectedText": "当事人应当按照约定全面履行自己的义务",
+        "referenceText": "当事人应当按照约定全面履行自己的义务",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P3",
+        "sequenceNo": 3,
+        "startPos": 34,
+        "endPos": 76,
+        "selectedText": "当事人一方未支付价款、报酬、租金、利息，或者不履行其他金钱债务的，对方可以请求其支付",
+        "referenceText": "当事人一方未支付价款、报酬、租金、利息，或者不履行其他金钱债务的，对方可以请求其支付",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P4",
+        "sequenceNo": 4,
+        "startPos": 81,
+        "endPos": 94,
+        "selectedText": "原、被告之间系劳务合同关系",
+        "referenceText": "原、被告之间系劳务合同关系",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P5",
+        "sequenceNo": 5,
+        "startPos": 95,
+        "endPos": 104,
+        "selectedText": "原告已依约提供劳务",
+        "referenceText": "原告已依约提供劳务",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P6",
+        "sequenceNo": 6,
+        "startPos": 105,
+        "endPos": 125,
+        "selectedText": "被告应按照原、被告之间的约定给付劳务报酬",
+        "referenceText": "被告应按照原、被告之间的约定给付劳务报酬",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P7",
+        "sequenceNo": 7,
+        "startPos": 147,
+        "endPos": 163,
+        "selectedText": "被告尚欠原告劳务报酬11000元",
+        "referenceText": "被告尚欠原告劳务报酬11000元",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P8",
+        "sequenceNo": 8,
+        "startPos": 164,
+        "endPos": 179,
+        "selectedText": "被告应向原告支付该11000元",
+        "referenceText": "被告应向原告支付该11000元",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P9",
+        "sequenceNo": 9,
+        "startPos": 180,
+        "endPos": 194,
+        "selectedText": "原告主张另有劳务报酬600元",
+        "referenceText": "原告主张另有劳务报酬600元",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P10",
+        "sequenceNo": 10,
+        "startPos": 196,
+        "endPos": 210,
+        "selectedText": "其提供的证据不足以证明其主张",
+        "referenceText": "其提供的证据不足以证明其主张",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P11",
+        "sequenceNo": 11,
+        "startPos": 211,
+        "endPos": 238,
+        "selectedText": "对其主张被告支付该600元劳务报酬的请求，本院不予支持",
+        "referenceText": "对其主张被告支付该600元劳务报酬的请求，本院不予支持",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      }
+    ],
+    "relations": [
+      {
+        "relId": "R1",
+        "sequenceNo": 1,
+        "relationType": "J",
+        "expression": "J(P4, P5)",
+        "rawCanonical": "J(P4,P5)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R2",
+        "sequenceNo": 2,
+        "relationType": "M",
+        "expression": "M(R1, P2)",
+        "rawCanonical": "M(J(P4,P5),P2)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R1",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R3",
+        "sequenceNo": 3,
+        "relationType": "S",
+        "expression": "S(R2, P6)",
+        "rawCanonical": "S(M(J(P4,P5),P2),P6)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R2",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R4",
+        "sequenceNo": 4,
+        "relationType": "J",
+        "expression": "J(P6, P7)",
+        "rawCanonical": "J(P6,P7)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R5",
+        "sequenceNo": 5,
+        "relationType": "M",
+        "expression": "M(R4, P3)",
+        "rawCanonical": "M(J(P6,P7),P3)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R4",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R6",
+        "sequenceNo": 6,
+        "relationType": "S",
+        "expression": "S(R5, P8)",
+        "rawCanonical": "S(M(J(P6,P7),P3),P8)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R5",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R7",
+        "sequenceNo": 7,
+        "relationType": "S",
+        "expression": "S(P10, P11)",
+        "rawCanonical": "S(P10,P11)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P11",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "case_3.txt",
+    "code": "CASE-02",
+    "title": "南京七某传媒公司诉崔某熙合同纠纷案",
+    "subtitle": "高校应届生签约MCN主播：“合作协议”还是真实劳动关系？",
+    "caseNo": "新就业形态典型案例",
+    "category": "新就业形态劳动争议",
+    "caseType": "民事",
+    "difficulty": "基础",
+    "estimatedMinutes": 20,
+    "course": "劳动与社会保障法 / 法律方法论",
+    "disputeFocus": "高校应届毕业生与MCN传媒公司签订《合作协议》从事直播，双方真实法律关系应认定为合作关系还是劳动关系。",
+    "learningGoal": "重点辨析「成文法条(GM-L)」与「司法政策/解释性规范(GM-I)」，学习法院如何将账号控制、考勤考核、议价弱势等多重事实组合(J)匹配从属性要件(M)。",
+    "teacherNote": "贴近大学生求职与兼职生活的高共鸣真实案例。注意观察第②、③、④号命题如何从司法意见推导出裁判规则，再与⑥-⑨四项管理事实完成要件涵摄。",
+    "cleanText": "本案的争议焦点为：崔某熙与七某传媒公司签订合作协议的情况下，双方之间的法律关系应如何认定。\n《中华人民共和国劳动合同法》（2012年修正）第七条规定：“用人单位自用工之日起即与劳动者建立劳动关系。用人单位应当建立职工名册备查。”《最高人民法院关于为稳定就业提供司法服务和保障的意见》（法发〔2022〕36号，以下简称《意见》）第7条规定：“……未订立书面劳动合同，劳动者主张与平台企业或者用工合作单位存在劳动关系的，人民法院应当根据用工事实和劳动管理程度，综合考虑劳动者对工作时间及工作量的自主决定程度、劳动过程受管理控制程度、劳动者是否需要遵守有关工作规则、劳动纪律和奖惩办法、劳动者工作的持续性、劳动者能否决定或者改变交易价格等因素，依法审慎予以认定。平台企业或者用工合作单位要求劳动者登记为个体工商户后再签订承揽、合作等合同，或者以其他方式规避与劳动者建立劳动关系，劳动者请求根据实际履行情况认定劳动关系的，人民法院应当在查明事实的基础上依法作出相应认定。”据此，对于用工单位通过承揽、合作等方式规避与新就业形态劳动者签订劳动合同的，人民法院应当在查明用工事实的基础上，依法认定双方之间存在的真实法律关系，保障劳动者的合法权益，推动平台经济可持续健康发展。\n本案中，崔某熙虽然与七某传媒公司签订的是“合作协议”，但是，第一，崔某熙用来“合作”的平台账号仅为七某传媒公司开展直播活动使用，直播内容由七某传媒公司确定，“未经许可，不得擅自变更演艺或直播内容”；第二，崔某熙工作时间、工作量均受到七某传媒公司严格控制，直播时间和直播时长相对固定，工作具有持续性、稳定性，并由七某传媒公司进行考核管理；第三，崔某熙作为高校应届毕业生，对于收入协商议价能力较弱，不能决定或者改变“合作”价格，实际获得的收入相对固定，存在对七某传媒公司经济上的从属性。综合考虑上述事实，结合前述《意见》的规定内容，应当认定七某传媒公司已对崔某熙形成支配性劳动管理，双方的真实法律关系为劳动关系，不能以“合作协议”否认该劳动关系。在此情况下，因该案未经劳动仲裁前置程序，法院遂裁定驳回七某传媒公司的起诉。",
+    "propositionCount": 11,
+    "relationCount": 7,
+    "propositions": [
+      {
+        "propId": "P1",
+        "sequenceNo": 1,
+        "startPos": 46,
+        "endPos": 114,
+        "selectedText": "《中华人民共和国劳动合同法》（2012年修正）第七条规定：“用人单位自用工之日起即与劳动者建立劳动关系。用人单位应当建立职工名册备查。”",
+        "referenceText": "《中华人民共和国劳动合同法》（2012年修正）第七条规定：“用人单位自用工之日起即与劳动者建立劳动关系。用人单位应当建立职工名册备查。”",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P2",
+        "sequenceNo": 2,
+        "startPos": 114,
+        "endPos": 327,
+        "selectedText": "《最高人民法院关于为稳定就业提供司法服务和保障的意见》（法发〔2022〕36号，以下简称《意见》）第7条规定：“……未订立书面劳动合同，劳动者主张与平台企业或者用工合作单位存在劳动关系的，人民法院应当根据用工事实和劳动管理程度，综合考虑劳动者对工作时间及工作量的自主决定程度、劳动过程受管理控制程度、劳动者是否需要遵守有关工作规则、劳动纪律和奖惩办法、劳动者工作的持续性、劳动者能否决定或者改变交易价格等因素，依法审慎予以认定",
+        "referenceText": "《最高人民法院关于为稳定就业提供司法服务和保障的意见》（法发〔2022〕36号，以下简称《意见》）第7条规定：“……未订立书面劳动合同，劳动者主张与平台企业或者用工合作单位存在劳动关系的，人民法院应当根据用工事实和劳动管理程度，综合考虑劳动者对工作时间及工作量的自主决定程度、劳动过程受管理控制程度、劳动者是否需要遵守有关工作规则、劳动纪律和奖惩办法、劳动者工作的持续性、劳动者能否决定或者改变交易价格等因素，依法审慎予以认定。",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P3",
+        "sequenceNo": 3,
+        "startPos": 328,
+        "endPos": 432,
+        "selectedText": "平台企业或者用工合作单位要求劳动者登记为个体工商户后再签订承揽、合作等合同，或者以其他方式规避与劳动者建立劳动关系，劳动者请求根据实际履行情况认定劳动关系的，人民法院应当在查明事实的基础上依法作出相应认定。”",
+        "referenceText": "平台企业或者用工合作单位要求劳动者登记为个体工商户后再签订承揽、合作等合同，或者以其他方式规避与劳动者建立劳动关系，劳动者请求根据实际履行情况认定劳动关系的，人民法院应当在查明事实的基础上依法作出相应认定。”",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P4",
+        "sequenceNo": 4,
+        "startPos": 432,
+        "endPos": 530,
+        "selectedText": "据此，对于用工单位通过承揽、合作等方式规避与新就业形态劳动者签订劳动合同的，人民法院应当在查明用工事实的基础上，依法认定双方之间存在的真实法律关系，保障劳动者的合法权益，推动平台经济可持续健康发展",
+        "referenceText": "据此，对于用工单位通过承揽、合作等方式规避与新就业形态劳动者签订劳动合同的，人民法院应当在查明用工事实的基础上，依法认定双方之间存在的真实法律关系，保障劳动者的合法权益，推动平台经济可持续健康发展。",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P5",
+        "sequenceNo": 5,
+        "startPos": 536,
+        "endPos": 558,
+        "selectedText": "崔某熙虽然与七某传媒公司签订的是“合作协议”",
+        "referenceText": "崔某熙虽然与七某传媒公司签订的是“合作协议”",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P6",
+        "sequenceNo": 6,
+        "startPos": 562,
+        "endPos": 630,
+        "selectedText": "第一，崔某熙用来“合作”的平台账号仅为七某传媒公司开展直播活动使用，直播内容由七某传媒公司确定，“未经许可，不得擅自变更演艺或直播内容”",
+        "referenceText": "第一，崔某熙用来“合作”的平台账号仅为七某传媒公司开展直播活动使用，直播内容由七某传媒公司确定，“未经许可，不得擅自变更演艺或直播内容”",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P7",
+        "sequenceNo": 7,
+        "startPos": 631,
+        "endPos": 658,
+        "selectedText": "第二，崔某熙工作时间、工作量均受到七某传媒公司严格控制",
+        "referenceText": "第二，崔某熙工作时间、工作量均受到七某传媒公司严格控制",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P8",
+        "sequenceNo": 8,
+        "startPos": 659,
+        "endPos": 699,
+        "selectedText": "直播时间和直播时长相对固定，工作具有持续性、稳定性，并由七某传媒公司进行考核管理",
+        "referenceText": "直播时间和直播时长相对固定，工作具有持续性、稳定性，并由七某传媒公司进行考核管理",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P9",
+        "sequenceNo": 9,
+        "startPos": 700,
+        "endPos": 772,
+        "selectedText": "第三，崔某熙作为高校应届毕业生，对于收入协商议价能力较弱，不能决定或者改变“合作”价格，实际获得的收入相对固定，存在对七某传媒公司经济上的从属性",
+        "referenceText": "第三，崔某熙作为高校应届毕业生，对于收入协商议价能力较弱，不能决定或者改变“合作”价格，实际获得的收入相对固定，存在对七某传媒公司经济上的从属性。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P10",
+        "sequenceNo": 10,
+        "startPos": 773,
+        "endPos": 852,
+        "selectedText": "综合考虑上述事实，结合前述《意见》的规定内容，应当认定七某传媒公司已对崔某熙形成支配性劳动管理，双方的真实法律关系为劳动关系，不能以“合作协议”否认该劳动关系",
+        "referenceText": "综合考虑上述事实，结合前述《意见》的规定内容，应当认定七某传媒公司已对崔某熙形成支配性劳动管理，双方的真实法律关系为劳动关系，不能以“合作协议”否认该劳动关系",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P11",
+        "sequenceNo": 11,
+        "startPos": 853,
+        "endPos": 889,
+        "selectedText": "在此情况下，因该案未经劳动仲裁前置程序，法院遂裁定驳回七某传媒公司的起诉",
+        "referenceText": "在此情况下，因该案未经劳动仲裁前置程序，法院遂裁定驳回七某传媒公司的起诉",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      }
+    ],
+    "relations": [
+      {
+        "relId": "R1",
+        "sequenceNo": 1,
+        "relationType": "J",
+        "expression": "J(P1, P2, P3)",
+        "rawCanonical": "J(P1,P2,P3)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P1",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R2",
+        "sequenceNo": 2,
+        "relationType": "S",
+        "expression": "S(R1, P4)",
+        "rawCanonical": "S(J(P1,P2,P3),P4)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R1",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R3",
+        "sequenceNo": 3,
+        "relationType": "M",
+        "expression": "M(P5, P4)",
+        "rawCanonical": "M(P5,P4)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R4",
+        "sequenceNo": 4,
+        "relationType": "J",
+        "expression": "J(P6, P7, P8, P9)",
+        "rawCanonical": "J(P6,P7,P8,P9)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "MEMBER",
+            "order": 3
+          },
+          {
+            "memberType": "P",
+            "targetId": "P9",
+            "role": "MEMBER",
+            "order": 4
+          }
+        ]
+      },
+      {
+        "relId": "R5",
+        "sequenceNo": 5,
+        "relationType": "M",
+        "expression": "M(R4, P2)",
+        "rawCanonical": "M(J(P6,P7,P8,P9),P2)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R4",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R6",
+        "sequenceNo": 6,
+        "relationType": "S",
+        "expression": "S(R5, P10)",
+        "rawCanonical": "S(M(J(P6,P7,P8,P9),P2),P10)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R5",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R7",
+        "sequenceNo": 7,
+        "relationType": "S",
+        "expression": "S(P10, P11)",
+        "rawCanonical": "S(P10,P11)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P11",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "case_5.txt",
+    "code": "CASE-03",
+    "title": "松原某建地产公司诉某银行宁江支行合同纠纷案",
+    "subtitle": "办理抵押预告登记是否等同于抵押权已设立并免除阶段性保证责任？",
+    "caseNo": "金融担保典型案例",
+    "category": "担保与金融借款合同纠纷",
+    "caseType": "民事",
+    "difficulty": "中级",
+    "estimatedMinutes": 25,
+    "course": "物权法 / 民法典担保制度",
+    "disputeFocus": "开发商办理抵押预告登记后，能否主张银行已取得抵押权并要求解冻返还阶段性保证金。",
+    "learningGoal": "训练「法条原文(GM-L) → 层进式法理解释(GM-I)」的规范推导链，以及如何用解释后的规范命题反驳当事人的错误等同主张。",
+    "teacherNote": "物权法高频易错点：预告登记≠本登记。重点体会法官先通过①→②→③完成规范层面的法理限缩，再结合合同约定④→⑤否定原告主张⑦→⑧的严密逻辑。",
+    "cleanText": "本案的争议焦点为：办理抵押预告登记是否等同于抵押权已经依法设立。\n《最高人民法院关于适用〈中华人民共和国民法典〉有关担保制度的解释》第五十二条第一款规定：“当事人办理抵押预告登记后，预告登记权利人请求就抵押财产优先受偿，经审查存在尚未办理建筑物所有权首次登记、预告登记的财产与办理建筑物所有权首次登记时的财产不一致、抵押预告登记已经失效等情形，导致不具备办理抵押登记条件的，人民法院不予支持；经审查已经办理建筑物所有权首次登记，且不存在预告登记失效等情形的，人民法院应予支持，并应当认定抵押权自预告登记之日起设立。”据此，抵押预告登记虽然在一定条件下具有排他性的物权效力，但并非一定会产生“抵押权自预告登记之日起设立”的法律效果，因此，办理抵押预告登记与办理抵押权登记的法律效力并不直接等同，抵押权不因办理抵押预告登记而当然设立。\n本案中，某银行宁江支行与某地产公司在《个人房屋贷款合作协议》中明确约定，保证期间自借款合同生效之日起，至某银行宁江支行取得购房借款人以《国有土地使用证》《房屋所有权证》所办抵押的《抵押登记证明》或《他项权利证》止；保证期间结束后，某银行宁江支行及时解冻保证金专户。据此，某地产公司阶段性保证责任的免除时点为某银行宁江支行取得相应的抵押权。现地产公司主张办理抵押预告登记时即免除自己的阶段性保证责任，实际是将抵押预告登记与抵押权设立直接等同，于法无据。其在此阶段即诉请返还保证金，也与双方就阶段性保证责任与抵押权设立之间形成有序衔接、担保银行贷款顺利回收的合同目的相违背。故法院依法驳回了某地产公司的诉讼请求。",
+    "propositionCount": 10,
+    "relationCount": 9,
+    "propositions": [
+      {
+        "propId": "P1",
+        "sequenceNo": 1,
+        "startPos": 33,
+        "endPos": 258,
+        "selectedText": "《最高人民法院关于适用〈中华人民共和国民法典〉有关担保制度的解释》第五十二条第一款规定：“当事人办理抵押预告登记后，预告登记权利人请求就抵押财产优先受偿，经审查存在尚未办理建筑物所有权首次登记、预告登记的财产与办理建筑物所有权首次登记时的财产不一致、抵押预告登记已经失效等情形，导致不具备办理抵押登记条件的，人民法院不予支持；经审查已经办理建筑物所有权首次登记，且不存在预告登记失效等情形的，人民法院应予支持，并应当认定抵押权自预告登记之日起设立。”",
+        "referenceText": "《最高人民法院关于适用〈中华人民共和国民法典〉有关担保制度的解释》第五十二条第一款规定：“当事人办理抵押预告登记后，预告登记权利人请求就抵押财产优先受偿，经审查存在尚未办理建筑物所有权首次登记、预告登记的财产与办理建筑物所有权首次登记时的财产不一致、抵押预告登记已经失效等情形，导致不具备办理抵押登记条件的，人民法院不予支持；经审查已经办理建筑物所有权首次登记，且不存在预告登记失效等情形的，人民法院应予支持，并应当认定抵押权自预告登记之日起设立。”",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P2",
+        "sequenceNo": 2,
+        "startPos": 261,
+        "endPos": 314,
+        "selectedText": "抵押预告登记虽然在一定条件下具有排他性的物权效力，但并非一定会产生“抵押权自预告登记之日起设立”的法律效果",
+        "referenceText": "抵押预告登记虽然在一定条件下具有排他性的物权效力，但并非一定会产生“抵押权自预告登记之日起设立”的法律效果，",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P3",
+        "sequenceNo": 3,
+        "startPos": 318,
+        "endPos": 364,
+        "selectedText": "办理抵押预告登记与办理抵押权登记的法律效力并不直接等同，抵押权不因办理抵押预告登记而当然设立",
+        "referenceText": "办理抵押预告登记与办理抵押权登记的法律效力并不直接等同，抵押权不因办理抵押预告登记而当然设立。",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P4",
+        "sequenceNo": 4,
+        "startPos": 366,
+        "endPos": 497,
+        "selectedText": "本案中，某银行宁江支行与某地产公司在《个人房屋贷款合作协议》中明确约定，保证期间自借款合同生效之日起，至某银行宁江支行取得购房借款人以《国有土地使用证》《房屋所有权证》所办抵押的《抵押登记证明》或《他项权利证》止；保证期间结束后，某银行宁江支行及时解冻保证金专户",
+        "referenceText": "某银行宁江支行与某地产公司在《个人房屋贷款合作协议》中明确约定，保证期间自借款合同生效之日起，至某银行宁江支行取得购房借款人以《国有土地使用证》《房屋所有权证》所办抵押的《抵押登记证明》或《他项权利证》止；保证期间结束后，某银行宁江支行及时解冻保证金专户。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P5",
+        "sequenceNo": 5,
+        "startPos": 501,
+        "endPos": 534,
+        "selectedText": "某地产公司阶段性保证责任的免除时点为某银行宁江支行取得相应的抵押权",
+        "referenceText": "某地产公司阶段性保证责任的免除时点为某银行宁江支行取得相应的抵押权。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P6",
+        "sequenceNo": 6,
+        "startPos": 535,
+        "endPos": 564,
+        "selectedText": "现地产公司主张办理抵押预告登记时即免除自己的阶段性保证责任",
+        "referenceText": "现地产公司主张办理抵押预告登记时即免除自己的阶段性保证责任，",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P7",
+        "sequenceNo": 7,
+        "startPos": 565,
+        "endPos": 585,
+        "selectedText": "实际是将抵押预告登记与抵押权设立直接等同",
+        "referenceText": "实际是将抵押预告登记与抵押权设立直接等同，",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P8",
+        "sequenceNo": 8,
+        "startPos": 586,
+        "endPos": 590,
+        "selectedText": "于法无据",
+        "referenceText": "于法无据。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P9",
+        "sequenceNo": 9,
+        "startPos": 591,
+        "endPos": 604,
+        "selectedText": "其在此阶段即诉请返还保证金",
+        "referenceText": "其在此阶段即诉请返还保证金，",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P10",
+        "sequenceNo": 10,
+        "startPos": 605,
+        "endPos": 650,
+        "selectedText": "也与双方就阶段性保证责任与抵押权设立之间形成有序衔接、担保银行贷款顺利回收的合同目的相违背",
+        "referenceText": "也与双方就阶段性保证责任与抵押权设立之间形成有序衔接、担保银行贷款顺利回收的合同目的相违背。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      }
+    ],
+    "relations": [
+      {
+        "relId": "R1",
+        "sequenceNo": 1,
+        "relationType": "S",
+        "expression": "S(P1, P2)",
+        "rawCanonical": "S(P1,P2)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P1",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R2",
+        "sequenceNo": 2,
+        "relationType": "S",
+        "expression": "S(P2, P3)",
+        "rawCanonical": "S(P2,P3)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R3",
+        "sequenceNo": 3,
+        "relationType": "S",
+        "expression": "S(P4, P5)",
+        "rawCanonical": "S(P4,P5)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R4",
+        "sequenceNo": 4,
+        "relationType": "J",
+        "expression": "J(P5, P6)",
+        "rawCanonical": "J(P5,P6)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R5",
+        "sequenceNo": 5,
+        "relationType": "S",
+        "expression": "S(R4, P7)",
+        "rawCanonical": "S(J(P5,P6),P7)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R4",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R6",
+        "sequenceNo": 6,
+        "relationType": "M",
+        "expression": "M(P7, P3)",
+        "rawCanonical": "M(P7,P3)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R7",
+        "sequenceNo": 7,
+        "relationType": "S",
+        "expression": "S(R6, P8)",
+        "rawCanonical": "S(M(P7,P3),P8)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R6",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R8",
+        "sequenceNo": 8,
+        "relationType": "J",
+        "expression": "J(P8, P9)",
+        "rawCanonical": "J(P8,P9)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P9",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R9",
+        "sequenceNo": 9,
+        "relationType": "S",
+        "expression": "S(R8, P10)",
+        "rawCanonical": "S(J(P8,P9),P10)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R8",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "case_6.txt",
+    "code": "CASE-04",
+    "title": "知某投资公司诉郑某青房屋租赁合同纠纷案",
+    "subtitle": "违章建筑租赁合同无效后的损失分担与双方过错比例认定",
+    "caseNo": "最高人民法院再审典型案例",
+    "category": "房屋租赁合同纠纷",
+    "caseType": "民事",
+    "difficulty": "中级",
+    "estimatedMinutes": 30,
+    "course": "合同法 / 民法案例研习",
+    "disputeFocus": "案涉《补充协议》因涉及违章建筑违反强制性规定而无效后，出租方与承租方应按何种过错比例分担损失。",
+    "learningGoal": "学习区分「合同条款依据(GM-C)」「司法解释规则(GM-I)」与「过错程度评价(SM)」，掌握主次责任对比论证并纠正原审五五分担的推理结构。",
+    "teacherNote": "包含5组子论证的典型再审改判文书。重点观察法院如何论证“违法发起方（出租人70%）应比被动接受方（承租人30%）承担更重责任”。",
+    "cleanText": "本案再审的争议焦点是，案涉《补充协议》因违反法律强制性规定而无效所产生的损失如何分担。\n《中华人民共和国合同法》（已废止）第五十八条规定：“合同无效或者被撤销后，因该合同取得的财产，应当予以返还；不能返还或者没有必要返还的，应当折价补偿。有过错的一方应当赔偿对方因此所受到的损失，双方都有过错的，应当各自承担相应的责任。”（《中华人民共和国民法典》第一百五十七条沿袭了上述规定精神）据此，对于因违反法律、行政法规的强制性规定导致合同无效的，应当区分双方当事人对造成合同无效部分的过错程度，确定承担损失的责任比例，具体应让违反法律、行政法规的发起方承担较被动接受方更重的责任。\n本案二审裁判已认定，案涉《某大厦裙楼租赁合同》《深圳市房地产租赁合同书》及《补充协议》三份协议中，《某大厦裙楼租赁合同》《深圳市房地产租赁合同书》是双方当事人的真实意思表示，合同内容不违反法律和行政法规的强制性规定，合同合法有效；而《补充协议》所涉某大厦裙楼第三层夹层和第四层属违章建筑，故其相应部分的约定因违反法律强制性规定而无效。从双方签订的《补充协议》第二条关于“2007年6月9日租赁合同的确切面积按实际使用面积确定，该面积包括有产权证面积和无产权证面积两部分”的约定看，本案双方当事人对案涉租赁房产部分面积尚未取得合法手续是明知的。亦即，知某投资公司明知三层夹层和四层未获得合法手续，仍为获利而出租；郑某青作为承租人对此明知但仍与知某投资公司订立租赁合同。可见，双方对《补充协议》部分无效均存在过错，知某投资公司与郑某青应当对合同无效后的损失在各自过错范围内承担责任。\n关于各方的过错程度，知某公司作为案涉租赁房屋的提供方，对租赁房产具有控制、处分的能力，应当提供合法房产并办理房租租赁的合法手续，其将未取得合法手续的违章建筑出租，系违反法律、行政法规强制性规定的主导方，理应承担合同无效的主要责任；而承租方郑某青虽然对涉案违章建筑部分未取得合法手续的情况知情，但其过错程度明显小于出租方，应承担合同无效的次要责任。原审确定双方各半负担案涉合同部分无效的损失，存在不当。综合本案具体情况及双方当事人的过错程度，最高人民法院再审确定知某投资公司承担损失的70%，郑某青自行承担损失的30%，以规范房屋租赁市场秩序，引导各方主体严格依法经营。",
+    "propositionCount": 26,
+    "relationCount": 23,
+    "propositions": [
+      {
+        "propId": "P1",
+        "sequenceNo": 1,
+        "startPos": 44,
+        "endPos": 191,
+        "selectedText": "《中华人民共和国合同法》（已废止）第五十八条规定：“合同无效或者被撤销后，因该合同取得的财产，应当予以返还；不能返还或者没有必要返还的，应当折价补偿。有过错的一方应当赔偿对方因此所受到的损失，双方都有过错的，应当各自承担相应的责任。”（《中华人民共和国民法典》第一百五十七条沿袭了上述规定精神）",
+        "referenceText": "《中华人民共和国合同法》（已废止）第五十八条规定：“合同无效或者被撤销后，因该合同取得的财产，应当予以返还；不能返还或者没有必要返还的，应当折价补偿。有过错的一方应当赔偿对方因此所受到的损失，双方都有过错的，应当各自承担相应的责任。”（《中华人民共和国民法典》第一百五十七条沿袭了上述规定精神）",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P2",
+        "sequenceNo": 2,
+        "startPos": 194,
+        "endPos": 255,
+        "selectedText": "对于因违反法律、行政法规的强制性规定导致合同无效的，应当区分双方当事人对造成合同无效部分的过错程度，确定承担损失的责任比例",
+        "referenceText": "对于因违反法律、行政法规的强制性规定导致合同无效的，应当区分双方当事人对造成合同无效部分的过错程度，确定承担损失的责任比例",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P3",
+        "sequenceNo": 3,
+        "startPos": 256,
+        "endPos": 286,
+        "selectedText": "具体应让违反法律、行政法规的发起方承担较被动接受方更重的责任",
+        "referenceText": "具体应让违反法律、行政法规的发起方承担较被动接受方更重的责任",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P4",
+        "sequenceNo": 4,
+        "startPos": 298,
+        "endPos": 335,
+        "selectedText": "案涉《某大厦裙楼租赁合同》《深圳市房地产租赁合同书》及《补充协议》三份协议",
+        "referenceText": "案涉《某大厦裙楼租赁合同》《深圳市房地产租赁合同书》及《补充协议》三份协议",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P5",
+        "sequenceNo": 5,
+        "startPos": 337,
+        "endPos": 374,
+        "selectedText": "《某大厦裙楼租赁合同》《深圳市房地产租赁合同书》是双方当事人的真实意思表示",
+        "referenceText": "《某大厦裙楼租赁合同》《深圳市房地产租赁合同书》是双方当事人的真实意思表示",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P6",
+        "sequenceNo": 6,
+        "startPos": 375,
+        "endPos": 395,
+        "selectedText": "合同内容不违反法律和行政法规的强制性规定",
+        "referenceText": "合同内容不违反法律和行政法规的强制性规定",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P7",
+        "sequenceNo": 7,
+        "startPos": 396,
+        "endPos": 402,
+        "selectedText": "合同合法有效",
+        "referenceText": "合同合法有效",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P8",
+        "sequenceNo": 8,
+        "startPos": 404,
+        "endPos": 431,
+        "selectedText": "《补充协议》所涉某大厦裙楼第三层夹层和第四层属违章建筑",
+        "referenceText": "《补充协议》所涉某大厦裙楼第三层夹层和第四层属违章建筑",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P9",
+        "sequenceNo": 9,
+        "startPos": 433,
+        "endPos": 454,
+        "selectedText": "其相应部分的约定因违反法律强制性规定而无效",
+        "referenceText": "其相应部分的约定因违反法律强制性规定而无效",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P10",
+        "sequenceNo": 10,
+        "startPos": 455,
+        "endPos": 527,
+        "selectedText": "从双方签订的《补充协议》第二条关于“2007年6月9日租赁合同的确切面积按实际使用面积确定，该面积包括有产权证面积和无产权证面积两部分”的约定看",
+        "referenceText": "从双方签订的《补充协议》第二条关于“2007年6月9日租赁合同的确切面积按实际使用面积确定，该面积包括有产权证面积和无产权证面积两部分”的约定看",
+        "labelL1": "GM",
+        "labelL2": "GM-C",
+        "labelPath": "GM-C"
+      },
+      {
+        "propId": "P11",
+        "sequenceNo": 11,
+        "startPos": 528,
+        "endPos": 558,
+        "selectedText": "本案双方当事人对案涉租赁房产部分面积尚未取得合法手续是明知的",
+        "referenceText": "本案双方当事人对案涉租赁房产部分面积尚未取得合法手续是明知的",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P12",
+        "sequenceNo": 12,
+        "startPos": 562,
+        "endPos": 592,
+        "selectedText": "知某投资公司明知三层夹层和四层未获得合法手续，仍为获利而出租",
+        "referenceText": "知某投资公司明知三层夹层和四层未获得合法手续，仍为获利而出租",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P13",
+        "sequenceNo": 13,
+        "startPos": 593,
+        "endPos": 620,
+        "selectedText": "郑某青作为承租人对此明知但仍与知某投资公司订立租赁合同",
+        "referenceText": "郑某青作为承租人对此明知但仍与知某投资公司订立租赁合同",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P14",
+        "sequenceNo": 14,
+        "startPos": 624,
+        "endPos": 642,
+        "selectedText": "双方对《补充协议》部分无效均存在过错",
+        "referenceText": "双方对《补充协议》部分无效均存在过错",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P15",
+        "sequenceNo": 15,
+        "startPos": 643,
+        "endPos": 676,
+        "selectedText": "知某投资公司与郑某青应当对合同无效后的损失在各自过错范围内承担责任",
+        "referenceText": "知某投资公司与郑某青应当对合同无效后的损失在各自过错范围内承担责任",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P16",
+        "sequenceNo": 16,
+        "startPos": 688,
+        "endPos": 704,
+        "selectedText": "知某公司作为案涉租赁房屋的提供方",
+        "referenceText": "知某公司作为案涉租赁房屋的提供方",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P17",
+        "sequenceNo": 17,
+        "startPos": 705,
+        "endPos": 720,
+        "selectedText": "对租赁房产具有控制、处分的能力",
+        "referenceText": "对租赁房产具有控制、处分的能力",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P18",
+        "sequenceNo": 18,
+        "startPos": 721,
+        "endPos": 741,
+        "selectedText": "应当提供合法房产并办理房租租赁的合法手续",
+        "referenceText": "应当提供合法房产并办理房租租赁的合法手续",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P19",
+        "sequenceNo": 19,
+        "startPos": 742,
+        "endPos": 758,
+        "selectedText": "其将未取得合法手续的违章建筑出租",
+        "referenceText": "其将未取得合法手续的违章建筑出租",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P20",
+        "sequenceNo": 20,
+        "startPos": 759,
+        "endPos": 778,
+        "selectedText": "系违反法律、行政法规强制性规定的主导方",
+        "referenceText": "系违反法律、行政法规强制性规定的主导方",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P21",
+        "sequenceNo": 21,
+        "startPos": 779,
+        "endPos": 792,
+        "selectedText": "理应承担合同无效的主要责任",
+        "referenceText": "理应承担合同无效的主要责任",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P22",
+        "sequenceNo": 22,
+        "startPos": 793,
+        "endPos": 823,
+        "selectedText": "而承租方郑某青虽然对涉案违章建筑部分未取得合法手续的情况知情",
+        "referenceText": "承租方郑某青虽然对涉案违章建筑部分未取得合法手续的情况知情",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P23",
+        "sequenceNo": 23,
+        "startPos": 824,
+        "endPos": 837,
+        "selectedText": "但其过错程度明显小于出租方",
+        "referenceText": "但其过错程度明显小于出租方",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P24",
+        "sequenceNo": 24,
+        "startPos": 838,
+        "endPos": 850,
+        "selectedText": "应承担合同无效的次要责任",
+        "referenceText": "应承担合同无效的次要责任",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P25",
+        "sequenceNo": 25,
+        "startPos": 851,
+        "endPos": 877,
+        "selectedText": "原审确定双方各半负担案涉合同部分无效的损失，存在不当",
+        "referenceText": "原审确定双方各半负担案涉合同部分无效的损失，存在不当",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P26",
+        "sequenceNo": 26,
+        "startPos": 878,
+        "endPos": 961,
+        "selectedText": "综合本案具体情况及双方当事人的过错程度，最高人民法院再审确定知某投资公司承担损失的70%，郑某青自行承担损失的30%，以规范房屋租赁市场秩序，引导各方主体严格依法经营",
+        "referenceText": "综合本案具体情况及双方当事人的过错程度，最高人民法院再审确定知某投资公司承担损失的70%，郑某青自行承担损失的30%，以规范房屋租赁市场秩序，引导各方主体严格依法经营",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      }
+    ],
+    "relations": [
+      {
+        "relId": "R1",
+        "sequenceNo": 1,
+        "relationType": "S",
+        "expression": "S(P1, P2)",
+        "rawCanonical": "S(P1,P2)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P1",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R2",
+        "sequenceNo": 2,
+        "relationType": "S",
+        "expression": "S(P2, P3)",
+        "rawCanonical": "S(P2,P3)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R3",
+        "sequenceNo": 3,
+        "relationType": "J",
+        "expression": "J(P5, P6)",
+        "rawCanonical": "J(P5,P6)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R4",
+        "sequenceNo": 4,
+        "relationType": "S",
+        "expression": "S(R3, P7)",
+        "rawCanonical": "S(J(P5,P6),P7)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R3",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R5",
+        "sequenceNo": 5,
+        "relationType": "S",
+        "expression": "S(P8, P9)",
+        "rawCanonical": "S(P8,P9)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P9",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R6",
+        "sequenceNo": 6,
+        "relationType": "S",
+        "expression": "S(P10, P11)",
+        "rawCanonical": "S(P10,P11)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P11",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R7",
+        "sequenceNo": 7,
+        "relationType": "J",
+        "expression": "J(P12, P13)",
+        "rawCanonical": "J(P12,P13)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P12",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P13",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R8",
+        "sequenceNo": 8,
+        "relationType": "S",
+        "expression": "S(P11, P13)",
+        "rawCanonical": "S(P11,P13)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P11",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P13",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R9",
+        "sequenceNo": 9,
+        "relationType": "S",
+        "expression": "S(R7, P14)",
+        "rawCanonical": "S(J(P12,P13),P14)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R7",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P14",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R10",
+        "sequenceNo": 10,
+        "relationType": "M",
+        "expression": "M(P14, P2)",
+        "rawCanonical": "M(P14,P2)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P14",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R11",
+        "sequenceNo": 11,
+        "relationType": "S",
+        "expression": "S(R10, P15)",
+        "rawCanonical": "S(M(P14,P2),P15)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R10",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P15",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R12",
+        "sequenceNo": 12,
+        "relationType": "S",
+        "expression": "S(P16, P17)",
+        "rawCanonical": "S(P16,P17)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P16",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P17",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R13",
+        "sequenceNo": 13,
+        "relationType": "S",
+        "expression": "S(P17, P18)",
+        "rawCanonical": "S(P17,P18)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P17",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P18",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R14",
+        "sequenceNo": 14,
+        "relationType": "J",
+        "expression": "J(P18, P19)",
+        "rawCanonical": "J(P18,P19)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P18",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P19",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R15",
+        "sequenceNo": 15,
+        "relationType": "S",
+        "expression": "S(R14, P20)",
+        "rawCanonical": "S(J(P18,P19),P20)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R14",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P20",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R16",
+        "sequenceNo": 16,
+        "relationType": "M",
+        "expression": "M(R15, P3)",
+        "rawCanonical": "M(S(J(P18,P19),P20),P3)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R15",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R17",
+        "sequenceNo": 17,
+        "relationType": "S",
+        "expression": "S(R16, P21)",
+        "rawCanonical": "S(M(S(J(P18,P19),P20),P3),P21)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R16",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P21",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R18",
+        "sequenceNo": 18,
+        "relationType": "J",
+        "expression": "J(P22, P23)",
+        "rawCanonical": "J(P22,P23)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P22",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P23",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R19",
+        "sequenceNo": 19,
+        "relationType": "M",
+        "expression": "M(R18, P3)",
+        "rawCanonical": "M(J(P22,P23),P3)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R18",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R20",
+        "sequenceNo": 20,
+        "relationType": "S",
+        "expression": "S(R19, P24)",
+        "rawCanonical": "S(M(J(P22,P23),P3),P24)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R19",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P24",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R21",
+        "sequenceNo": 21,
+        "relationType": "J",
+        "expression": "J(P21, P24)",
+        "rawCanonical": "J(P21,P24)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P21",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P24",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R22",
+        "sequenceNo": 22,
+        "relationType": "S",
+        "expression": "S(R21, P25)",
+        "rawCanonical": "S(J(P21,P24),P25)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R21",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P25",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R23",
+        "sequenceNo": 23,
+        "relationType": "S",
+        "expression": "S(P25, P26)",
+        "rawCanonical": "S(P25,P26)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P25",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P26",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "case_4.txt",
+    "code": "CASE-05",
+    "title": "徐工集团工程机械公司诉成都川交工贸等买卖合同纠纷案",
+    "subtitle": "最高法指导案例15号：关联公司人员、业务、财务混同与法人人格否认",
+    "caseNo": "最高法指导案例15号",
+    "category": "买卖合同与公司人格混同纠纷",
+    "caseType": "民事",
+    "difficulty": "高级",
+    "estimatedMinutes": 35,
+    "course": "公司法 / 商法实务研习",
+    "disputeFocus": "川交机械公司、瑞路公司与川交工贸公司是否构成人格混同，应否对川交工贸公司的巨额外部债务承担连带清偿责任。",
+    "learningGoal": "掌握树状归纳论证（人员混同+业务混同+财务混同 → 人格混同）与类推参照适用（《公司法》第20条第3款 + 诚实信用原则 GM-M）的复合双图结构。",
+    "teacherNote": "法学院学生必读的最高法指导性案例！本案不仅展示了三层事实汇总归纳结构，还罕见地包含了「道德与基本原则判断(GM-M)」在填补关联公司连带责任漏洞中的关键作用。",
+    "cleanText": "法院生效裁判认为：针对上诉范围，二审争议焦点为川交机械公司、瑞路公司与川交工贸公司是否人格混同，应否对川交工贸公司的债务承担连带清偿责任。\n川交工贸公司与川交机械公司、瑞路公司人格混同。 一是三个公司人员混同。 三个公司的经理、财务负责人、出纳会计、工商手续经办人均相同， 其他管理人员亦存在交叉任职的情形， 川交工贸公司的人事任免存在由川交机械公司决定的情形。 二是三个公司业务混同。 三个公司实际经营中均涉及工程机械相关业务， 经销过程中存在共用销售手册、经销协议的情形； 对外进行宣传时信息混同。 三是三个公司财务混同。 三个公司使用共同账户，以王永礼的签字作为具体用款依据， 对其中的资金及支配无法证明已作区分； 三个公司与徐工机械公司之间的债权债务、业绩、账务及返利均计算在川交工贸公司名下。 因此，三个公司之间表征人格的因素（人员、业务、财务等）高度混同， 导致各自财产无法区分，已丧失独立人格，构成人格混同。\n川交机械公司、瑞路公司应当对川交工贸公司的债务承担连带清偿责任。公司人格独立是其作为法人独立承担责任的前提。 《中华人民共和国公司法》（以下简称《公司法》）第三条第一款规定：“公司是企业法人，有独立的法人财产，享有法人财产权。公司以其全部财产对公司的债务承担责任。” 公司的独立财产是公司独立承担责任的物质保证，公司的独立人格也突出地表现在财产的独立上。 当关联公司的财产无法区分，丧失独立人格时，就丧失了独立承担责任的基础。 《公司法》第二十条第三款规定：“公司股东滥用公司法人独立地位和股东有限责任， 逃避债务， 严重损害公司债权人利益的，应当对公司债务承担连带责任。”本案中，三个公司虽在工商登记部门登记为彼此独立的企业法人， 但实际上相互之间界线模糊、人格混同，其中川交工贸公司承担所有关联公司的债务却无力清偿， 又使其他关联公司逃避巨额债务， 严重损害了债权人的利益。 上述行为违背了法人制度设立的宗旨，违背了诚实信用原则， 其行为本质和危害结果与《公司法》第二十条第三款规定的情形相当， 故参照《公司法》第二十条第三款的规定，川交机械公司、瑞路公司对川交工贸公司的债务应当承担连带清偿责任。",
+    "propositionCount": 33,
+    "relationCount": 21,
+    "propositions": [
+      {
+        "propId": "P1",
+        "sequenceNo": 1,
+        "startPos": 70,
+        "endPos": 92,
+        "selectedText": "川交工贸公司与川交机械公司、瑞路公司人格混同",
+        "referenceText": "川交工贸公司与川交机械公司、瑞路公司人格混同",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P2",
+        "sequenceNo": 2,
+        "startPos": 94,
+        "endPos": 104,
+        "selectedText": "一是三个公司人员混同",
+        "referenceText": "一是三个公司人员混同",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P3",
+        "sequenceNo": 3,
+        "startPos": 106,
+        "endPos": 135,
+        "selectedText": "三个公司的经理、财务负责人、出纳会计、工商手续经办人均相同",
+        "referenceText": "三个公司的经理、财务负责人、出纳会计、工商手续经办人均相同",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P4",
+        "sequenceNo": 4,
+        "startPos": 137,
+        "endPos": 153,
+        "selectedText": "其他管理人员亦存在交叉任职的情形",
+        "referenceText": "其他管理人员亦存在交叉任职的情形",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P5",
+        "sequenceNo": 5,
+        "startPos": 155,
+        "endPos": 180,
+        "selectedText": "川交工贸公司的人事任免存在由川交机械公司决定的情形",
+        "referenceText": "川交工贸公司的人事任免存在由川交机械公司决定的情形",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P6",
+        "sequenceNo": 6,
+        "startPos": 182,
+        "endPos": 192,
+        "selectedText": "二是三个公司业务混同",
+        "referenceText": "二是三个公司业务混同",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P7",
+        "sequenceNo": 7,
+        "startPos": 194,
+        "endPos": 214,
+        "selectedText": "三个公司实际经营中均涉及工程机械相关业务",
+        "referenceText": "三个公司实际经营中均涉及工程机械相关业务",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P8",
+        "sequenceNo": 8,
+        "startPos": 216,
+        "endPos": 237,
+        "selectedText": "经销过程中存在共用销售手册、经销协议的情形",
+        "referenceText": "经销过程中存在共用销售手册、经销协议的情形",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P9",
+        "sequenceNo": 9,
+        "startPos": 239,
+        "endPos": 250,
+        "selectedText": "对外进行宣传时信息混同",
+        "referenceText": "对外进行宣传时信息混同",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P10",
+        "sequenceNo": 10,
+        "startPos": 252,
+        "endPos": 262,
+        "selectedText": "三是三个公司财务混同",
+        "referenceText": "三是三个公司财务混同",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P11",
+        "sequenceNo": 11,
+        "startPos": 264,
+        "endPos": 274,
+        "selectedText": "三个公司使用共同账户",
+        "referenceText": "三个公司使用共同账户",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P12",
+        "sequenceNo": 12,
+        "startPos": 275,
+        "endPos": 290,
+        "selectedText": "以王永礼的签字作为具体用款依据",
+        "referenceText": "以王永礼的签字作为具体用款依据",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P13",
+        "sequenceNo": 13,
+        "startPos": 292,
+        "endPos": 309,
+        "selectedText": "对其中的资金及支配无法证明已作区分",
+        "referenceText": "对其中的资金及支配无法证明已作区分",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P14",
+        "sequenceNo": 14,
+        "startPos": 311,
+        "endPos": 350,
+        "selectedText": "三个公司与徐工机械公司之间的债权债务、业绩、账务及返利均计算在川交工贸公司名下",
+        "referenceText": "三个公司与徐工机械公司之间的债权债务、业绩、账务及返利均计算在川交工贸公司名下",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P15",
+        "sequenceNo": 15,
+        "startPos": 355,
+        "endPos": 383,
+        "selectedText": "三个公司之间表征人格的因素（人员、业务、财务等）高度混同",
+        "referenceText": "三个公司之间表征人格的因素（人员、业务、财务等）高度混同",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P16",
+        "sequenceNo": 16,
+        "startPos": 385,
+        "endPos": 410,
+        "selectedText": "导致各自财产无法区分，已丧失独立人格，构成人格混同",
+        "referenceText": "导致各自财产无法区分，已丧失独立人格，构成人格混同。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P17",
+        "sequenceNo": 17,
+        "startPos": 412,
+        "endPos": 443,
+        "selectedText": "川交机械公司、瑞路公司应当对川交工贸公司的债务承担连带清偿责任",
+        "referenceText": "川交机械公司、瑞路公司应当对川交工贸公司的债务承担连带清偿责任",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P18",
+        "sequenceNo": 18,
+        "startPos": 444,
+        "endPos": 465,
+        "selectedText": "公司人格独立是其作为法人独立承担责任的前提",
+        "referenceText": "公司人格独立是其作为法人独立承担责任的前提",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P19",
+        "sequenceNo": 19,
+        "startPos": 467,
+        "endPos": 545,
+        "selectedText": "《中华人民共和国公司法》（以下简称《公司法》）第三条第一款规定：“公司是企业法人，有独立的法人财产，享有法人财产权。公司以其全部财产对公司的债务承担责任。”",
+        "referenceText": "《中华人民共和国公司法》（以下简称《公司法》）第三条第一款规定：“公司是企业法人，有独立的法人财产，享有法人财产权。公司以其全部财产对公司的债务承担责任。”",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P20",
+        "sequenceNo": 20,
+        "startPos": 546,
+        "endPos": 588,
+        "selectedText": "公司的独立财产是公司独立承担责任的物质保证，公司的独立人格也突出地表现在财产的独立上",
+        "referenceText": "公司的独立财产是公司独立承担责任的物质保证，公司的独立人格也突出地表现在财产的独立上",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P21",
+        "sequenceNo": 21,
+        "startPos": 590,
+        "endPos": 624,
+        "selectedText": "当关联公司的财产无法区分，丧失独立人格时，就丧失了独立承担责任的基础",
+        "referenceText": "当关联公司的财产无法区分，丧失独立人格时，就丧失了独立承担责任的基础",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P22",
+        "sequenceNo": 22,
+        "startPos": 626,
+        "endPos": 663,
+        "selectedText": "《公司法》第二十条第三款规定：“公司股东滥用公司法人独立地位和股东有限责任",
+        "referenceText": "《公司法》第二十条第三款规定：“公司股东滥用公司法人独立地位和股东有限责任",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P23",
+        "sequenceNo": 23,
+        "startPos": 665,
+        "endPos": 669,
+        "selectedText": "逃避债务",
+        "referenceText": "逃避债务",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P24",
+        "sequenceNo": 24,
+        "startPos": 671,
+        "endPos": 683,
+        "selectedText": "严重损害公司债权人利益的",
+        "referenceText": "严重损害公司债权人利益的",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P25",
+        "sequenceNo": 25,
+        "startPos": 684,
+        "endPos": 697,
+        "selectedText": "应当对公司债务承担连带责任",
+        "referenceText": "应当对公司债务承担连带责任",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P26",
+        "sequenceNo": 26,
+        "startPos": 703,
+        "endPos": 727,
+        "selectedText": "三个公司虽在工商登记部门登记为彼此独立的企业法人",
+        "referenceText": "三个公司虽在工商登记部门登记为彼此独立的企业法人",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P27",
+        "sequenceNo": 27,
+        "startPos": 729,
+        "endPos": 746,
+        "selectedText": "但实际上相互之间界线模糊、人格混同",
+        "referenceText": "但实际上相互之间界线模糊、人格混同",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P28",
+        "sequenceNo": 28,
+        "startPos": 747,
+        "endPos": 771,
+        "selectedText": "其中川交工贸公司承担所有关联公司的债务却无力清偿",
+        "referenceText": "其中川交工贸公司承担所有关联公司的债务却无力清偿",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P29",
+        "sequenceNo": 29,
+        "startPos": 773,
+        "endPos": 787,
+        "selectedText": "又使其他关联公司逃避巨额债务",
+        "referenceText": "又使其他关联公司逃避巨额债务",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P30",
+        "sequenceNo": 30,
+        "startPos": 789,
+        "endPos": 800,
+        "selectedText": "严重损害了债权人的利益",
+        "referenceText": "严重损害了债权人的利益",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P31",
+        "sequenceNo": 31,
+        "startPos": 802,
+        "endPos": 828,
+        "selectedText": "上述行为违背了法人制度设立的宗旨，违背了诚实信用原则",
+        "referenceText": "上述行为违背了法人制度设立的宗旨，违背了诚实信用原则",
+        "labelL1": "GM",
+        "labelL2": "GM-M",
+        "labelPath": "GM-M"
+      },
+      {
+        "propId": "P32",
+        "sequenceNo": 32,
+        "startPos": 830,
+        "endPos": 860,
+        "selectedText": "其行为本质和危害结果与《公司法》第二十条第三款规定的情形相当",
+        "referenceText": "其行为本质和危害结果与《公司法》第二十条第三款规定的情形相当",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P33",
+        "sequenceNo": 33,
+        "startPos": 862,
+        "endPos": 912,
+        "selectedText": "故参照《公司法》第二十条第三款的规定，川交机械公司、瑞路公司对川交工贸公司的债务应当承担连带清偿责任",
+        "referenceText": "故参照《公司法》第二十条第三款的规定，川交机械公司、瑞路公司对川交工贸公司的债务应当承担连带清偿责任",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      }
+    ],
+    "relations": [
+      {
+        "relId": "R1",
+        "sequenceNo": 1,
+        "relationType": "J",
+        "expression": "J(P3, P4, P5)",
+        "rawCanonical": "J(P3,P4,P5)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R2",
+        "sequenceNo": 2,
+        "relationType": "J",
+        "expression": "J(P7, P8, P9)",
+        "rawCanonical": "J(P7,P8,P9)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P9",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R3",
+        "sequenceNo": 3,
+        "relationType": "J",
+        "expression": "J(P11, P12, P13, P14)",
+        "rawCanonical": "J(P11,P12,P13,P14)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P11",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P12",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P13",
+            "role": "MEMBER",
+            "order": 3
+          },
+          {
+            "memberType": "P",
+            "targetId": "P14",
+            "role": "MEMBER",
+            "order": 4
+          }
+        ]
+      },
+      {
+        "relId": "R4",
+        "sequenceNo": 4,
+        "relationType": "S",
+        "expression": "S(R1, P2)",
+        "rawCanonical": "S(J(P3,P4,P5),P2)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R1",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R5",
+        "sequenceNo": 5,
+        "relationType": "S",
+        "expression": "S(R2, P6)",
+        "rawCanonical": "S(J(P7,P8,P9),P6)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R2",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R6",
+        "sequenceNo": 6,
+        "relationType": "S",
+        "expression": "S(R3, P10)",
+        "rawCanonical": "S(J(P11,P12,P13,P14),P10)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R3",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R7",
+        "sequenceNo": 7,
+        "relationType": "J",
+        "expression": "J(P2, P6, P10)",
+        "rawCanonical": "J(P2,P6,P10)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R8",
+        "sequenceNo": 8,
+        "relationType": "S",
+        "expression": "S(R7, P15)",
+        "rawCanonical": "S(J(P2,P6,P10),P15)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R7",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P15",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R9",
+        "sequenceNo": 9,
+        "relationType": "S",
+        "expression": "S(P15, P16)",
+        "rawCanonical": "S(P15,P16)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P15",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P16",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R10",
+        "sequenceNo": 10,
+        "relationType": "J",
+        "expression": "J(P18, P19, P20)",
+        "rawCanonical": "J(P18,P19,P20)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P18",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P19",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P20",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R11",
+        "sequenceNo": 11,
+        "relationType": "S",
+        "expression": "S(R10, P21)",
+        "rawCanonical": "S(J(P18,P19,P20),P21)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R10",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P21",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R12",
+        "sequenceNo": 12,
+        "relationType": "M",
+        "expression": "M(P16, P21)",
+        "rawCanonical": "M(P16,P21)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P16",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P21",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R13",
+        "sequenceNo": 13,
+        "relationType": "J",
+        "expression": "J(P26, P27)",
+        "rawCanonical": "J(P26,P27)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P26",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P27",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R14",
+        "sequenceNo": 14,
+        "relationType": "M",
+        "expression": "M(R13, P22)",
+        "rawCanonical": "M(J(P26,P27),P22)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R13",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P22",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R15",
+        "sequenceNo": 15,
+        "relationType": "J",
+        "expression": "J(P28, P29)",
+        "rawCanonical": "J(P28,P29)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P28",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P29",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R16",
+        "sequenceNo": 16,
+        "relationType": "M",
+        "expression": "M(R15, P23)",
+        "rawCanonical": "M(J(P28,P29),P23)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R15",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P23",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R17",
+        "sequenceNo": 17,
+        "relationType": "M",
+        "expression": "M(P30, P24)",
+        "rawCanonical": "M(P30,P24)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P30",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P24",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R18",
+        "sequenceNo": 18,
+        "relationType": "J",
+        "expression": "J(R14, R16, R17)",
+        "rawCanonical": "J(M(J(P26,P27),P22),M(J(P28,P29),P23),M(P30,P24))",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R14",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "R",
+            "targetId": "R16",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "R",
+            "targetId": "R17",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R19",
+        "sequenceNo": 19,
+        "relationType": "S",
+        "expression": "S(R18, P31)",
+        "rawCanonical": "S(J(M(J(P26,P27),P22),M(J(P28,P29),P23),M(P30,P24)),P31)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R18",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P31",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R20",
+        "sequenceNo": 20,
+        "relationType": "S",
+        "expression": "S(P31, P32)",
+        "rawCanonical": "S(P31,P32)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P31",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R21",
+        "sequenceNo": 21,
+        "relationType": "S",
+        "expression": "S(P32, P33)",
+        "rawCanonical": "S(P32,P33)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P33",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "case_2.txt",
+    "code": "CASE-06",
+    "title": "北京某科技公司诉成都某科技公司、李某技术合同纠纷案",
+    "subtitle": "换文签约签字效力、“让渡/赠与”股权对价性质及违约溢价损失认定",
+    "caseNo": "最高法知识产权与商事再审案",
+    "category": "技术合作与股权激励纠纷",
+    "caseType": "民事",
+    "difficulty": "高级",
+    "estimatedMinutes": 40,
+    "course": "合同法 / 公司法综合实训",
+    "disputeFocus": "一、法定代表人李某个人是否受协议约束；二、“赠与”股权实为服务对价还是无偿赠与；三、违约股权损失应按审计净资产还是后续转股溢价计算。",
+    "learningGoal": "训练多争议焦点长文书的模块化拆解能力，综合运用合同体系解释(GM-C)、公司章程(GM-O)与可得利益赔偿规则(GM-L)。",
+    "teacherNote": "涵盖3大争议焦点、32个命题的商事综合大案，完整呈现法院如何穿透合同表面“赠与”字眼探求真实商业对价，并防止违约方从违约中获利。",
+    "cleanText": "（一）关于李某是否受《技术合作协议》约束的问题\n经查，《技术合作协议》首部列明成都某公司为甲方，北京某公司为乙方，李某为丙方。具体条款中有多项为李某设置义务。落款处仅有“甲方”和“乙方”签章处，而无“丙方”签章处。“甲方”签章处盖有成都某公司印鉴，并在“代表”栏签有“李某”二字。首先，李某系成都某公司法定代表人，就公司对外合作、签订合同和公章使用都负有管理责任。其次，从协议签订过程来看，《技术合作协议》以换文方式签订，即北京某公司起草合同，发给成都某公司后由其修改并签章，再寄回北京某公司供北京某公司签字确认。在成都某公司未能举证证明其寄给北京某公司的协议上仅有公司印鉴而无李某签名的情况下，应对协议上“李某”签名的真实性负责的是成都某公司和李某本人。且李某亦无证据证明签名系伪造。再次，李某和时任北京某公司法定代表人刘某韬的聊天记录可以反映，李某有认可北京某公司股东身份的意思表示，可与《技术合作协议》第2.3 “股权合作”的约定相对应。因此，李某有关自己对《技术合作协议》不知情，不是协议当事人的主张，不能成立。\n（二）关于《技术合作协议》第2.3.3的性质及条件是否成就问题\n《技术合作协议》第2.3.3在第2.3“股权合作”项下，与其并列的另一子条款是第2.1“现金支付”，两者都属于第2条“费用支付及合作方式”中的子条款。据此说明现金和股权共同构成了“费用”，“股权合作”是各方认可的一种付费方式。第2.3 “股权合作”条款也开宗明义地说明：“在双方合作过程中，北京某公司提供的各项服务，仅收取成都某公司基础人力成本费，经双方协商，开展如下的股权合作”。即股权合作或股权激励是现金付费的补充。李某承诺在特定条件下“让渡 ”给北京某公司部分股权，虽在用语上使用了“赠与”，但实质上并不具有无偿给予的性质，相应的股权属于北京某公司向成都某公司提供软件开发、系统维护服务的对价，李某无权在成都某公司接受了北京某公司提供的上述服务后撤销所谓“赠与”。另外，根据一审查明的事实,北京某公司就成都某公司的开发工作实际进行到了2016年6月30日。北京某公司开发出V0.5至V1.5版本且上线运行，在此过程中没有证据证明成都某公司曾向北京某公司提出过系统存在运转问题。成都某公司与北京某公司的往来邮件显示出双方截至2016年6月30日并未发生合作不顺利的状态。因此，一审认定《技术合作协议》第2.3.3约定的股权转让条件成就，并无不当。\n（三）关于李某应向北京某公司赔偿的损失数额问题\n首先，李某和成都某公司作为《技术合作协议》的当事人，明确知晓第2.3.3条款的内容。虽然根据《中华人民共和国公司法》和成都某公司的公司章程，股东向股东以外的人转让股权，应当经其他股东过半数同意或公司股东会批准，但本案现有证据不能证明，当第2.3.3条款约定的股权转让条件成就之后，李某就此次股权转让事项向其他股东征询意见或提交股东会讨论决议，故李某构成违约。其次，一审庭审笔录显示  ,法院多次要求成都某公司向法庭提交2016年公司财务报表或财务账册  ,但成都某公司一直未提交。李某参加了庭审活动。成都某公司无正当理由拒绝提供其所掌握的账簿、资料，而申请再审阶段又提交了基于当时的财务资料所作的《审计报告》用以推翻二审认定，法院不予采信。\n再次，原审查明，2017年10月20日、2017年 12月29日和2018年2月11日李某分别向案外人转让自身股权。2017年10 月20日成都某公司作出的股东会决议载明：全体老股东同意李某将其占注册资本0.5％的股权以对价500万元转让给成都某投资有限公司。《中华人民共和国合同法》第一百一十三条第一款规定：“当事人一方不履行合同义务或者履行合同义务不符合约定，给对方造成损失的，损失赔偿额应当相当于因违约所造成的损失，包括合同履行后可以获得的利益，但不得超过违反合同一方订立合同时预见到或者应当预见到的因违反合同可能造成的损失。”因李某的违约行为，使北京某公司本应依约受让的成都某公司股权丧失，所以李某之后就该股权转让所获收益包括股权溢价转让价格，都属于北京某公司受到的实际损失。如果以《审计报告》确认的2016年6月30日成都某公司的股东所有者权益为计算本案股价损失的依据，则会导致违约方李某获利的不公正结果。二审法院按照与2016年6月30日最为接近的时间节点，即以 2017年10月20日的股权转让价格为依据，按此计算0.07％的股权价值为70万元，理据充分，予以支持。",
+    "propositionCount": 32,
+    "relationCount": 25,
+    "propositions": [
+      {
+        "propId": "P1",
+        "sequenceNo": 1,
+        "startPos": 27,
+        "endPos": 62,
+        "selectedText": "《技术合作协议》首部列明成都某公司为甲方，北京某公司为乙方，李某为丙方",
+        "referenceText": "《技术合作协议》首部列明成都某公司为甲方，北京某公司为乙方，李某为丙方。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P2",
+        "sequenceNo": 2,
+        "startPos": 63,
+        "endPos": 78,
+        "selectedText": "具体条款中有多项为李某设置义务",
+        "referenceText": "具体条款中有多项为李某设置义务。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P3",
+        "sequenceNo": 3,
+        "startPos": 79,
+        "endPos": 139,
+        "selectedText": "落款处仅有“甲方”和“乙方”签章处，而无“丙方”签章处。“甲方”签章处盖有成都某公司印鉴，并在“代表”栏签有“李某”二字",
+        "referenceText": "落款处虽无“丙方”签章处，但“甲方”签章处盖有成都某公司印鉴，并在“代表”栏签有“李某”二字。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P4",
+        "sequenceNo": 4,
+        "startPos": 140,
+        "endPos": 181,
+        "selectedText": "首先，李某系成都某公司法定代表人，就公司对外合作、签订合同和公章使用都负有管理责任",
+        "referenceText": "李某系成都某公司法定代表人，就公司对外合作、签订合同和公章使用都负有管理责任。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P5",
+        "sequenceNo": 5,
+        "startPos": 182,
+        "endPos": 256,
+        "selectedText": "其次，从协议签订过程来看，《技术合作协议》以换文方式签订，即北京某公司起草合同，发给成都某公司后由其修改并签章，再寄回北京某公司供北京某公司签字确认",
+        "referenceText": "《技术合作协议》以换文方式签订，即北京某公司起草合同，发给成都某公司后由其修改并签章，再寄回北京某公司供北京某公司签字确认。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P6",
+        "sequenceNo": 6,
+        "startPos": 257,
+        "endPos": 327,
+        "selectedText": "在成都某公司未能举证证明其寄给北京某公司的协议上仅有公司印鉴而无李某签名的情况下，应对协议上“李某”签名的真实性负责的是成都某公司和李某本人",
+        "referenceText": "按此签约流程，在成都某公司未能举证证明其寄给北京某公司的协议上仅有公司印鉴而无李某签名的情况下，应对协议上“李某”签名的真实性负责的是成都某公司和李某本人。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P7",
+        "sequenceNo": 7,
+        "startPos": 329,
+        "endPos": 342,
+        "selectedText": "李某亦无证据证明签名系伪造",
+        "referenceText": "李某亦无证据证明签名系伪造。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P8",
+        "sequenceNo": 8,
+        "startPos": 346,
+        "endPos": 393,
+        "selectedText": "李某和时任北京某公司法定代表人刘某韬的聊天记录可以反映，李某有认可北京某公司股东身份的意思表示",
+        "referenceText": "李某和时任北京某公司法定代表人刘某韬的聊天记录可以反映，李某有认可北京某公司股东身份的意思表示。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P9",
+        "sequenceNo": 9,
+        "startPos": 394,
+        "endPos": 421,
+        "selectedText": "可与《技术合作协议》第2.3 “股权合作”的约定相对应",
+        "referenceText": "该意思表示可与《技术合作协议》第2.3“股权合作”的约定相对应。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P10",
+        "sequenceNo": 10,
+        "startPos": 422,
+        "endPos": 459,
+        "selectedText": "因此，李某有关自己对《技术合作协议》不知情，不是协议当事人的主张，不能成立",
+        "referenceText": "李某有关自己对《技术合作协议》不知情、不是协议当事人的主张，不能成立。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P11",
+        "sequenceNo": 11,
+        "startPos": 493,
+        "endPos": 567,
+        "selectedText": "《技术合作协议》第2.3.3在第2.3“股权合作”项下，与其并列的另一子条款是第2.1“现金支付”，两者都属于第2条“费用支付及合作方式”中的子条款",
+        "referenceText": "《技术合作协议》第2.3.3在第2.3“股权合作”项下，与其并列的另一子条款是第2.1“现金支付”，两者都属于第2条“费用支付及合作方式”中的子条款。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P12",
+        "sequenceNo": 12,
+        "startPos": 572,
+        "endPos": 605,
+        "selectedText": "现金和股权共同构成了“费用”，“股权合作”是各方认可的一种付费方式",
+        "referenceText": "现金和股权共同构成“费用”，“股权合作”是各方认可的一种付费方式。",
+        "labelL1": "GM",
+        "labelL2": "GM-C",
+        "labelPath": "GM-C"
+      },
+      {
+        "propId": "P13",
+        "sequenceNo": 13,
+        "startPos": 606,
+        "endPos": 682,
+        "selectedText": "第2.3 “股权合作”条款也开宗明义地说明：“在双方合作过程中，北京某公司提供的各项服务，仅收取成都某公司基础人力成本费，经双方协商，开展如下的股权合作",
+        "referenceText": "第2.3“股权合作”条款载明：在双方合作过程中，北京某公司提供的各项服务，仅收取成都某公司基础人力成本费，经双方协商，开展如下的股权合作。",
+        "labelL1": "GM",
+        "labelL2": "GM-C",
+        "labelPath": "GM-C"
+      },
+      {
+        "propId": "P14",
+        "sequenceNo": 14,
+        "startPos": 685,
+        "endPos": 702,
+        "selectedText": "股权合作或股权激励是现金付费的补充",
+        "referenceText": "股权合作或股权激励是现金付费的补充。",
+        "labelL1": "GM",
+        "labelL2": "GM-C",
+        "labelPath": "GM-C"
+      },
+      {
+        "propId": "P15",
+        "sequenceNo": 15,
+        "startPos": 703,
+        "endPos": 757,
+        "selectedText": "李某承诺在特定条件下“让渡 ”给北京某公司部分股权，虽在用语上使用了“赠与”，但实质上并不具有无偿给予的性质",
+        "referenceText": "李某承诺在特定条件下“让渡”给北京某公司部分股权，虽使用“赠与”表述，但实质上并不具有无偿给予的性质。",
+        "labelL1": "GM",
+        "labelL2": "GM-C",
+        "labelPath": "GM-C"
+      },
+      {
+        "propId": "P16",
+        "sequenceNo": 16,
+        "startPos": 758,
+        "endPos": 792,
+        "selectedText": "相应的股权属于北京某公司向成都某公司提供软件开发、系统维护服务的对价",
+        "referenceText": "相应股权属于北京某公司向成都某公司提供软件开发、系统维护服务的对价。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P17",
+        "sequenceNo": 17,
+        "startPos": 793,
+        "endPos": 827,
+        "selectedText": "李某无权在成都某公司接受了北京某公司提供的上述服务后撤销所谓“赠与”",
+        "referenceText": "李某无权在成都某公司接受北京某公司提供上述服务后撤销所谓“赠与”。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P18",
+        "sequenceNo": 18,
+        "startPos": 828,
+        "endPos": 979,
+        "selectedText": "另外，根据一审查明的事实,北京某公司就成都某公司的开发工作实际进行到了2016年6月30日。北京某公司开发出V0.5至V1.5版本且上线运行，在此过程中没有证据证明成都某公司曾向北京某公司提出过系统存在运转问题。成都某公司与北京某公司的往来邮件显示出双方截至2016年6月30日并未发生合作不顺利的状态",
+        "referenceText": "北京某公司就成都某公司的开发工作实际进行到2016年6月30日，开发出V0.5至V1.5版本且上线运行，在此过程中没有证据证明成都某公司曾提出系统存在运转问题，双方截至该日亦未发生合作不顺利的状态。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P19",
+        "sequenceNo": 19,
+        "startPos": 980,
+        "endPos": 1017,
+        "selectedText": "因此，一审认定《技术合作协议》第2.3.3约定的股权转让条件成就，并无不当",
+        "referenceText": "一审认定《技术合作协议》第2.3.3约定的股权转让条件成就，并无不当。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P20",
+        "sequenceNo": 20,
+        "startPos": 1046,
+        "endPos": 1084,
+        "selectedText": "李某和成都某公司作为《技术合作协议》的当事人，明确知晓第2.3.3条款的内容",
+        "referenceText": "李某和成都某公司作为《技术合作协议》的当事人，明确知晓第2.3.3条款的内容。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P21",
+        "sequenceNo": 21,
+        "startPos": 1087,
+        "endPos": 1101,
+        "selectedText": "根据《中华人民共和国公司法》",
+        "referenceText": "根据《中华人民共和国公司法》，股东向股东以外的人转让股权，应当经其他股东过半数同意。",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P22",
+        "sequenceNo": 22,
+        "startPos": 1101,
+        "endPos": 1112,
+        "selectedText": "和成都某公司的公司章程",
+        "referenceText": "根据成都某公司的公司章程，股东向股东以外的人转让股权，应当经公司股东会批准。",
+        "labelL1": "GM",
+        "labelL2": "GM-O",
+        "labelPath": "GM-O"
+      },
+      {
+        "propId": "P23",
+        "sequenceNo": 23,
+        "startPos": 1113,
+        "endPos": 1147,
+        "selectedText": "股东向股东以外的人转让股权，应当经其他股东过半数同意或公司股东会批准",
+        "referenceText": "股东向股东以外的人转让股权，应当经其他股东过半数同意或公司股东会批准。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P24",
+        "sequenceNo": 24,
+        "startPos": 1149,
+        "endPos": 1213,
+        "selectedText": "本案现有证据不能证明，当第2.3.3条款约定的股权转让条件成就之后，李某就此次股权转让事项向其他股东征询意见或提交股东会讨论决议",
+        "referenceText": "本案现有证据不能证明，在第2.3.3条款约定的股权转让条件成就后，李某就此次股权转让事项向其他股东征询意见或提交股东会讨论决议。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P25",
+        "sequenceNo": 25,
+        "startPos": 1215,
+        "endPos": 1221,
+        "selectedText": "李某构成违约",
+        "referenceText": "李某构成违约。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P26",
+        "sequenceNo": 26,
+        "startPos": 1222,
+        "endPos": 1292,
+        "selectedText": "其次，一审庭审笔录显示  ,法院多次要求成都某公司向法庭提交2016年公司财务报表或财务账册  ,但成都某公司一直未提交。李某参加了庭审活动",
+        "referenceText": "一审庭审笔录显示，法院多次要求成都某公司向法庭提交2016年公司财务报表或财务账册，但成都某公司一直未提交；李某参加了庭审活动。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P27",
+        "sequenceNo": 27,
+        "startPos": 1293,
+        "endPos": 1362,
+        "selectedText": "成都某公司无正当理由拒绝提供其所掌握的账簿、资料，而申请再审阶段又提交了基于当时的财务资料所作的《审计报告》用以推翻二审认定，法院不予采信",
+        "referenceText": "成都某公司无正当理由拒绝提供其所掌握的账簿、资料，而申请再审阶段又提交了基于当时财务资料所作的《审计报告》用以推翻二审认定，法院不予采信。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P28",
+        "sequenceNo": 28,
+        "startPos": 1364,
+        "endPos": 1493,
+        "selectedText": "再次，原审查明，2017年10月20日、2017年 12月29日和2018年2月11日李某分别向案外人转让自身股权。2017年10 月20日成都某公司作出的股东会决议载明：全体老股东同意李某将其占注册资本0.5％的股权以对价500万元转让给成都某投资有限公司",
+        "referenceText": "原审查明，2017年10月20日、2017年12月29日和2018年2月11日李某分别向案外人转让自身股权；其中2017年10月20日的股东会决议载明，李某将其占注册资本0.5％的股权以对价500万元转让给成都某投资有限公司。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P29",
+        "sequenceNo": 29,
+        "startPos": 1494,
+        "endPos": 1589,
+        "selectedText": "《中华人民共和国合同法》第一百一十三条第一款规定：“当事人一方不履行合同义务或者履行合同义务不符合约定，给对方造成损失的，损失赔偿额应当相当于因违约所造成的损失，包括合同履行后可以获得的利益",
+        "referenceText": "《中华人民共和国合同法》第一百一十三条第一款规定，违约损失赔偿额应当相当于因违约造成的损失，包括合同履行后可以获得的利益。",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P30",
+        "sequenceNo": 30,
+        "startPos": 1631,
+        "endPos": 1705,
+        "selectedText": "因李某的违约行为，使北京某公司本应依约受让的成都某公司股权丧失，所以李某之后就该股权转让所获收益包括股权溢价转让价格，都属于北京某公司受到的实际损失",
+        "referenceText": "因李某的违约行为，北京某公司本应依约受让的成都某公司股权丧失，李某之后就该股权转让所获收益包括股权溢价转让价格，均属于北京某公司受到的实际损失。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P31",
+        "sequenceNo": 31,
+        "startPos": 1706,
+        "endPos": 1771,
+        "selectedText": "如果以《审计报告》确认的2016年6月30日成都某公司的股东所有者权益为计算本案股价损失的依据，则会导致违约方李某获利的不公正结果",
+        "referenceText": "如果以《审计报告》确认的2016年6月30日成都某公司的股东所有者权益作为计算本案股价损失的依据，则会导致违约方李某获利的不公正结果。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P32",
+        "sequenceNo": 32,
+        "startPos": 1772,
+        "endPos": 1853,
+        "selectedText": "二审法院按照与2016年6月30日最为接近的时间节点，即以 2017年10月20日的股权转让价格为依据，按此计算0.07％的股权价值为70万元，理据充分，予以支持",
+        "referenceText": "二审法院以2017年10月20日的股权转让价格为依据，按0.07％股权价值计算70万元，理据充分，予以支持。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      }
+    ],
+    "relations": [
+      {
+        "relId": "R1",
+        "sequenceNo": 1,
+        "relationType": "J",
+        "expression": "J(P1, P2, P3)",
+        "rawCanonical": "J(P1,P2,P3)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P1",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R2",
+        "sequenceNo": 2,
+        "relationType": "S",
+        "expression": "S(R1, P10)",
+        "rawCanonical": "S(J(P1,P2,P3),P10)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R1",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R3",
+        "sequenceNo": 3,
+        "relationType": "J",
+        "expression": "J(P4, P5, P6, P7)",
+        "rawCanonical": "J(P4,P5,P6,P7)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "MEMBER",
+            "order": 3
+          },
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "MEMBER",
+            "order": 4
+          }
+        ]
+      },
+      {
+        "relId": "R4",
+        "sequenceNo": 4,
+        "relationType": "S",
+        "expression": "S(R3, P10)",
+        "rawCanonical": "S(J(P4,P5,P6,P7),P10)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R3",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R5",
+        "sequenceNo": 5,
+        "relationType": "J",
+        "expression": "J(P8, P9)",
+        "rawCanonical": "J(P8,P9)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P9",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R6",
+        "sequenceNo": 6,
+        "relationType": "S",
+        "expression": "S(R5, P10)",
+        "rawCanonical": "S(J(P8,P9),P10)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R5",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R7",
+        "sequenceNo": 7,
+        "relationType": "S",
+        "expression": "S(P11, P12)",
+        "rawCanonical": "S(P11,P12)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P11",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P12",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R8",
+        "sequenceNo": 8,
+        "relationType": "S",
+        "expression": "S(P13, P14)",
+        "rawCanonical": "S(P13,P14)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P13",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P14",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R9",
+        "sequenceNo": 9,
+        "relationType": "J",
+        "expression": "J(P12, P14)",
+        "rawCanonical": "J(P12,P14)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P12",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P14",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R10",
+        "sequenceNo": 10,
+        "relationType": "S",
+        "expression": "S(R9, P15)",
+        "rawCanonical": "S(J(P12,P14),P15)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R9",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P15",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R11",
+        "sequenceNo": 11,
+        "relationType": "S",
+        "expression": "S(P15, P16)",
+        "rawCanonical": "S(P15,P16)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P15",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P16",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R12",
+        "sequenceNo": 12,
+        "relationType": "S",
+        "expression": "S(P16, P17)",
+        "rawCanonical": "S(P16,P17)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P16",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P17",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R13",
+        "sequenceNo": 13,
+        "relationType": "S",
+        "expression": "S(P18, P19)",
+        "rawCanonical": "S(P18,P19)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P18",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P19",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R14",
+        "sequenceNo": 14,
+        "relationType": "J",
+        "expression": "J(P21, P22)",
+        "rawCanonical": "J(P21,P22)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P21",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P22",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R15",
+        "sequenceNo": 15,
+        "relationType": "S",
+        "expression": "S(R14, P23)",
+        "rawCanonical": "S(J(P21,P22),P23)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R14",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P23",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R16",
+        "sequenceNo": 16,
+        "relationType": "J",
+        "expression": "J(P20, P23, P24)",
+        "rawCanonical": "J(P20,P23,P24)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P20",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P23",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P24",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R17",
+        "sequenceNo": 17,
+        "relationType": "S",
+        "expression": "S(R16, P25)",
+        "rawCanonical": "S(J(P20,P23,P24),P25)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R16",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P25",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R18",
+        "sequenceNo": 18,
+        "relationType": "S",
+        "expression": "S(P26, P27)",
+        "rawCanonical": "S(P26,P27)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P26",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P27",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R19",
+        "sequenceNo": 19,
+        "relationType": "J",
+        "expression": "J(P25, P28)",
+        "rawCanonical": "J(P25,P28)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P25",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P28",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R20",
+        "sequenceNo": 20,
+        "relationType": "S",
+        "expression": "S(R19, P30)",
+        "rawCanonical": "S(J(P25,P28),P30)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R19",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P30",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R21",
+        "sequenceNo": 21,
+        "relationType": "M",
+        "expression": "M(P30, P29)",
+        "rawCanonical": "M(P30,P29)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P30",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P29",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R22",
+        "sequenceNo": 22,
+        "relationType": "S",
+        "expression": "S(R21, P32)",
+        "rawCanonical": "S(M(P30,P29),P32)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R21",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R23",
+        "sequenceNo": 23,
+        "relationType": "S",
+        "expression": "S(P27, P32)",
+        "rawCanonical": "S(P27,P32)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P27",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R24",
+        "sequenceNo": 24,
+        "relationType": "S",
+        "expression": "S(P31, P32)",
+        "rawCanonical": "S(P31,P32)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P31",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R25",
+        "sequenceNo": 25,
+        "relationType": "S",
+        "expression": "S(P28, P32)",
+        "rawCanonical": "S(P28,P32)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P28",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "case_1.txt",
+    "code": "CASE-07",
+    "title": "刘某、赵某甲诉南京某医疗公司服务合同纠纷案",
+    "subtitle": "老年预付式健康保养消费：主体混同、欺诈抗辩与情势变更解除退款",
+    "caseNo": "（2025）预付式消费典型判决",
+    "category": "医疗与预付式服务合同纠纷",
+    "caseType": "民事",
+    "difficulty": "高级",
+    "estimatedMinutes": 45,
+    "course": "消费者权益保护 / 侵权与合同实务",
+    "disputeFocus": "一、混同关联主体共同担责；二、慢性病推销是否构成欺诈；三、高龄消费者能否基于预付式消费新司法解释解除合同并计算返还金额与利息。",
+    "learningGoal": "全面演练支持(S)、反对/驳斥(A)、组合(J)、要件匹配(M)与语义同一(I)全部5种关系类型！",
+    "teacherNote": "唯一同时囊括全部5类逻辑关系（含反对关系A与同一关系I）的全要素实战案例，非常适合高阶综合测评。",
+    "cleanText": "本院认为，本案的争议焦点为：一、案涉服务合同的相对方如何认定；二、被告在订立合同过程中是否存在欺诈行为；二原告是否有权解除合同；三、若合同解除，服务费应如何返还，利息如何计算。\n关于争议焦点一。本案，二被告的法定代表人、经营场所相同，二原告向二被告账户均有支付款项，且二被告共同对外提供案涉体检及后续保养服务，经营主体存在混同。二原告作为普通消费者，基于对整体服务提供方的信赖而付费，二被告应作为共同服务主体承担责任。故二被告辩称与诊所公司无关、诉讼主体有误的意见，本院不予采纳。\n关于争议焦点二。依法成立的合同受法律保护。当事人一方以欺诈手段，使对方在违背真实意思的情况下实施的民事法律行为，受欺诈方有权请求人民法院予以撤销。本案中，二原告主张被告工作人员在推销过程中承诺“能彻底治愈高血糖、高脂血症等慢性疾病”构成欺诈，但未能提供充分证据证明被告曾做出上述具体、明确的治愈保证。而根据《会员申请表》、《服务记录表》内容，双方约定的服务内容为“保养”及“干预”，项目名称亦未体现“治疗”或“治愈”慢性疾病的含义。结合二原告系经保险公司介绍进行体检，在了解服务内容后填写申请表、多次接受服务的事实，难以认定被告在缔约时实施了故意告知虚假情况或隐瞒真实情况的欺诈行为。\n《最高人民法院关于审理预付式消费民事纠纷案件适用法律若干问题的解释》第一条规定，在零售、住宿、餐饮、健身、出行、理发、美容、培训、养老、旅游等生活消费领域，经营者收取预付款后多次或者持续向消费者兑付商品或者提供服务产生的纠纷属于预付式消费。本案，二原告预付费用后，被告采用会员制管理形式，多次向二原告提供服务，虽部分服务项目通过输液等医疗形式实施，但主要目的系健康保养而非治疗，不同于一般医疗项目一次性完成、治疗为目的的特点，故二原告的消费符合预付式消费特征，应适用相关预付式消费的法律规定。\n预付式消费合同成立后，消费者身体健康等合同的基础条件发生了当事人在订立合同时无法预见、不属于商业风险的重大变化，继续履行合同对于消费者明显不公平的，消费者可以与经营者重新协商；在合理期限内协商不成，消费者请求人民法院变更或者解除预付式消费合同的，人民法院应予支持。原、被告的服务合同具有较强的人身属性，其履行以双方信任为基础。二原告在接受部分服务后，以身体不适（头晕）、经济困难等为由要求终止服务，被告虽曾提出替代方案，但双方最终未能协商一致。考虑到二原告年事已高，其因主观感受及客观经济原因不愿继续履行合同，若强制履行不符合服务合同的性质，亦不利于双方权利义务的稳定。故本院对二原告要求解除合同的诉讼请求予以支持。\n关于争议焦点三，根据相关法律规定，预付式消费合同解除、无效、被撤销或者确定不发生效力，消费者请求经营者返还剩余预付款并支付利息的，人民法院应予支持；返还预付款本金应为预付款扣减已兑付商品或者提供服务的价款后的余额。因消费者原因返还预付款，经营者向消费者提供折扣商品、服务或者向消费者赠送消费金额的，人民法院应当按商品或者服务打折前的价格计算已兑付商品或者提供服务的价款。本案，除刘某填写的《会员申请表》外，被告未与二原告订立书面合同，现二被告未提交证据予以证实双方约定季卡服务系提供固定次数的服务，故本院对被告辩称应按次数扣除已做完项目款项的意见不予采信，二被告应按打折前的项目价格扣除已服务一个月的主项目款项，返还剩余2个月的主项目服务费用。关于已完成的赠送项目，双方未有就合同解除时赠送的项目是否计收费用及计收的标准进行明确约定，考虑已经赠送服务的价值、合同标的金额、合同履行情况、退款原因等因素，应酌情扣除部分费用。综上，本院酌定二被告返还二原告服务费共30000元。\n关于二原告主张被告支付利息的问题，预付式消费合同解除、无效、被撤销或者确定不发生效力，消费者请求返还预付款的，自合同解除、被确认无效、被撤销或者确定不发生效力时起计算利息。本案，原、被告对返还预付款利息计付标准没有约定，返还预付款系因二原告原因，本院确定二被告应自本案起诉状副本送达之日按照合同成立时（即2024年9月）中国人民银行公布的一年定期存款基准利率计算利息至实际清偿之日止。",
+    "propositionCount": 48,
+    "relationCount": 28,
+    "propositions": [
+      {
+        "propId": "P1",
+        "sequenceNo": 1,
+        "startPos": 100,
+        "endPos": 116,
+        "selectedText": "二被告的法定代表人、经营场所相同",
+        "referenceText": "被告的法定代表人、经营场所相同",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P2",
+        "sequenceNo": 2,
+        "startPos": 117,
+        "endPos": 132,
+        "selectedText": "二原告向二被告账户均有支付款项",
+        "referenceText": "二原告向二被告账户均有支付款项",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P3",
+        "sequenceNo": 3,
+        "startPos": 133,
+        "endPos": 154,
+        "selectedText": "且二被告共同对外提供案涉体检及后续保养服务",
+        "referenceText": "且二被告共同对外提供案涉体检及后续保养服务",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P4",
+        "sequenceNo": 4,
+        "startPos": 155,
+        "endPos": 163,
+        "selectedText": "经营主体存在混同",
+        "referenceText": "经营主体存在混同",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P5",
+        "sequenceNo": 5,
+        "startPos": 164,
+        "endPos": 174,
+        "selectedText": "二原告作为普通消费者",
+        "referenceText": "二原告作为普通消费者",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P6",
+        "sequenceNo": 6,
+        "startPos": 175,
+        "endPos": 191,
+        "selectedText": "基于对整体服务提供方的信赖而付费",
+        "referenceText": "基于对整体服务提供方的信赖而付费",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P7",
+        "sequenceNo": 7,
+        "startPos": 192,
+        "endPos": 208,
+        "selectedText": "二被告应作为共同服务主体承担责任",
+        "referenceText": "二被告应作为共同服务主体承担责任",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P8",
+        "sequenceNo": 8,
+        "startPos": 209,
+        "endPos": 239,
+        "selectedText": "故二被告辩称与诊所公司无关、诉讼主体有误的意见，本院不予采纳",
+        "referenceText": "故二被告辩称与诊所公司无关、诉讼主体有误的意见，本院不予采纳",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P9",
+        "sequenceNo": 9,
+        "startPos": 249,
+        "endPos": 261,
+        "selectedText": "依法成立的合同受法律保护",
+        "referenceText": "依法成立的合同受法律保护",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P10",
+        "sequenceNo": 10,
+        "startPos": 262,
+        "endPos": 313,
+        "selectedText": "当事人一方以欺诈手段，使对方在违背真实意思的情况下实施的民事法律行为，受欺诈方有权请求人民法院予以撤销",
+        "referenceText": "当事人一方以欺诈手段，使对方在违背真实意思的情况下实施的民事法律行为，受欺诈方有权请求人民法院予以撤销",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P11",
+        "sequenceNo": 11,
+        "startPos": 318,
+        "endPos": 361,
+        "selectedText": "二原告主张被告工作人员在推销过程中承诺“能彻底治愈高血糖、高脂血症等慢性疾病”构成欺诈",
+        "referenceText": "二原告主张被告工作人员在推销过程中承诺“能彻底治愈高血糖、高脂血症等慢性疾病”构成欺诈",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P12",
+        "sequenceNo": 12,
+        "startPos": 362,
+        "endPos": 390,
+        "selectedText": "但未能提供充分证据证明被告曾做出上述具体、明确的治愈保证",
+        "referenceText": "但未能提供充分证据证明被告曾做出上述具体、明确的治愈保证",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P13",
+        "sequenceNo": 13,
+        "startPos": 391,
+        "endPos": 431,
+        "selectedText": "而根据《会员申请表》、《服务记录表》内容，双方约定的服务内容为“保养”及“干预”",
+        "referenceText": "而根据《会员申请表》、《服务记录表》内容，双方约定的服务内容为“保养”及“干预”",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P14",
+        "sequenceNo": 14,
+        "startPos": 432,
+        "endPos": 456,
+        "selectedText": "项目名称亦未体现“治疗”或“治愈”慢性疾病的含义",
+        "referenceText": "项目名称未体现“治疗”或“治愈”慢性疾病的含义",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P15",
+        "sequenceNo": 15,
+        "startPos": 457,
+        "endPos": 495,
+        "selectedText": "结合二原告系经保险公司介绍进行体检，在了解服务内容后填写申请表、多次接受服务",
+        "referenceText": "二原告系经保险公司介绍进行体检，在了解服务内容后填写申请表、多次接受服务",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P16",
+        "sequenceNo": 16,
+        "startPos": 499,
+        "endPos": 532,
+        "selectedText": "难以认定被告在缔约时实施了故意告知虚假情况或隐瞒真实情况的欺诈行为",
+        "referenceText": "难以认定被告在缔约时实施了故意告知虚假情况或隐瞒真实情况的欺诈行为",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P17",
+        "sequenceNo": 17,
+        "startPos": 534,
+        "endPos": 653,
+        "selectedText": "《最高人民法院关于审理预付式消费民事纠纷案件适用法律若干问题的解释》第一条规定，在零售、住宿、餐饮、健身、出行、理发、美容、培训、养老、旅游等生活消费领域，经营者收取预付款后多次或者持续向消费者兑付商品或者提供服务产生的纠纷属于预付式消费",
+        "referenceText": "《最高人民法院关于审理预付式消费民事纠纷案件适用法律若干问题的解释》第一条规定，在零售、住宿、餐饮、健身、出行、理发、美容、培训、养老、旅游等生活消费领域，经营者收取预付款后多次或者持续向消费者兑付商品或者提供服务产生的纠纷属于预付式消费",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P18",
+        "sequenceNo": 18,
+        "startPos": 657,
+        "endPos": 664,
+        "selectedText": "二原告预付费用",
+        "referenceText": "二原告预付费用",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P19",
+        "sequenceNo": 19,
+        "startPos": 666,
+        "endPos": 688,
+        "selectedText": "被告采用会员制管理形式，多次向二原告提供服务",
+        "referenceText": "被告采用会员制管理形式，多次向二原告提供服务",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P20",
+        "sequenceNo": 20,
+        "startPos": 689,
+        "endPos": 707,
+        "selectedText": "虽部分服务项目通过输液等医疗形式实施",
+        "referenceText": "部分服务项目通过输液等医疗形式实施",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P21",
+        "sequenceNo": 21,
+        "startPos": 708,
+        "endPos": 722,
+        "selectedText": "但主要目的系健康保养而非治疗",
+        "referenceText": "服务的主要目的系健康保养而非治疗",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P22",
+        "sequenceNo": 22,
+        "startPos": 723,
+        "endPos": 746,
+        "selectedText": "不同于一般医疗项目一次性完成、治疗为目的的特点",
+        "referenceText": "服务不同于一般医疗项目一次性完成、治疗为目的的特点",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P23",
+        "sequenceNo": 23,
+        "startPos": 747,
+        "endPos": 779,
+        "selectedText": "故二原告的消费符合预付式消费特征，应适用相关预付式消费的法律规定",
+        "referenceText": "二原告的消费符合预付式消费特征，应适用相关预付式消费的法律规定",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P24",
+        "sequenceNo": 24,
+        "startPos": 781,
+        "endPos": 868,
+        "selectedText": "预付式消费合同成立后，消费者身体健康等合同的基础条件发生了当事人在订立合同时无法预见、不属于商业风险的重大变化，继续履行合同对于消费者明显不公平的，消费者可以与经营者重新协商",
+        "referenceText": "预付式消费合同成立后，消费者身体健康等合同的基础条件发生了当事人在订立合同时无法预见、不属于商业风险的重大变化，继续履行合同对于消费者明显不公平的，消费者可以与经营者重新协商",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P25",
+        "sequenceNo": 25,
+        "startPos": 869,
+        "endPos": 912,
+        "selectedText": "在合理期限内协商不成，消费者请求人民法院变更或者解除预付式消费合同的，人民法院应予支持",
+        "referenceText": "在合理期限内协商不成，消费者请求人民法院变更或者解除预付式消费合同的，人民法院应予支持",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P26",
+        "sequenceNo": 26,
+        "startPos": 913,
+        "endPos": 931,
+        "selectedText": "原、被告的服务合同具有较强的人身属性",
+        "referenceText": "原、被告的服务合同具有较强的人身属性",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P27",
+        "sequenceNo": 27,
+        "startPos": 932,
+        "endPos": 943,
+        "selectedText": "其履行以双方信任为基础",
+        "referenceText": "合同的履行以双方信任为基础",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P28",
+        "sequenceNo": 28,
+        "startPos": 944,
+        "endPos": 979,
+        "selectedText": "二原告在接受部分服务后，以身体不适（头晕）、经济困难等为由要求终止服务",
+        "referenceText": "二原告在接受部分服务后，以身体不适（头晕）、经济困难等为由要求终止服务",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P29",
+        "sequenceNo": 29,
+        "startPos": 980,
+        "endPos": 990,
+        "selectedText": "被告虽曾提出替代方案",
+        "referenceText": "被告曾提出替代方案",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P30",
+        "sequenceNo": 30,
+        "startPos": 991,
+        "endPos": 1002,
+        "selectedText": "但双方最终未能协商一致",
+        "referenceText": "双方最终未能协商一致",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P31",
+        "sequenceNo": 31,
+        "startPos": 1003,
+        "endPos": 1035,
+        "selectedText": "考虑到二原告年事已高，其因主观感受及客观经济原因不愿继续履行合同",
+        "referenceText": "二原告年事已高，其因主观感受及客观经济原因不愿继续履行合同",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P32",
+        "sequenceNo": 32,
+        "startPos": 1036,
+        "endPos": 1051,
+        "selectedText": "若强制履行不符合服务合同的性质",
+        "referenceText": "若强制履行不符合服务合同的性质",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P33",
+        "sequenceNo": 33,
+        "startPos": 1052,
+        "endPos": 1065,
+        "selectedText": "亦不利于双方权利义务的稳定",
+        "referenceText": "亦不利于双方权利义务的稳定",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P34",
+        "sequenceNo": 34,
+        "startPos": 1066,
+        "endPos": 1088,
+        "selectedText": "故本院对二原告要求解除合同的诉讼请求予以支持",
+        "referenceText": "本院对二原告要求解除合同的诉讼请求予以支持",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P35",
+        "sequenceNo": 35,
+        "startPos": 1098,
+        "endPos": 1163,
+        "selectedText": "根据相关法律规定，预付式消费合同解除、无效、被撤销或者确定不发生效力，消费者请求经营者返还剩余预付款并支付利息的，人民法院应予支持",
+        "referenceText": "根据相关法律规定，预付式消费合同解除、无效、被撤销或者确定不发生效力，消费者请求经营者返还剩余预付款并支付利息的，人民法院应予支持",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P36",
+        "sequenceNo": 36,
+        "startPos": 1164,
+        "endPos": 1196,
+        "selectedText": "返还预付款本金应为预付款扣减已兑付商品或者提供服务的价款后的余额",
+        "referenceText": "返还预付款本金应为预付款扣减已兑付商品或者提供服务的价款后的余额",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P37",
+        "sequenceNo": 37,
+        "startPos": 1197,
+        "endPos": 1274,
+        "selectedText": "因消费者原因返还预付款，经营者向消费者提供折扣商品、服务或者向消费者赠送消费金额的，人民法院应当按商品或者服务打折前的价格计算已兑付商品或者提供服务的价款",
+        "referenceText": "因消费者原因返还预付款，经营者向消费者提供折扣商品、服务或者向消费者赠送消费金额的，人民法院应当按商品或者服务打折前的价格计算已兑付商品或者提供服务的价款",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P38",
+        "sequenceNo": 38,
+        "startPos": 1278,
+        "endPos": 1306,
+        "selectedText": "除刘某填写的《会员申请表》外，被告未与二原告订立书面合同",
+        "referenceText": "除刘某填写的《会员申请表》外，被告未与二原告订立书面合同",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P39",
+        "sequenceNo": 39,
+        "startPos": 1307,
+        "endPos": 1338,
+        "selectedText": "现二被告未提交证据予以证实双方约定季卡服务系提供固定次数的服务",
+        "referenceText": "现二被告未提交证据予以证实双方约定季卡服务系提供固定次数的服务",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P40",
+        "sequenceNo": 40,
+        "startPos": 1339,
+        "endPos": 1367,
+        "selectedText": "故本院对被告辩称应按次数扣除已做完项目款项的意见不予采信",
+        "referenceText": "故本院对被告辩称应按次数扣除已做完项目款项的意见不予采信",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P41",
+        "sequenceNo": 41,
+        "startPos": 1368,
+        "endPos": 1411,
+        "selectedText": "二被告应按打折前的项目价格扣除已服务一个月的主项目款项，返还剩余2个月的主项目服务费用",
+        "referenceText": "二被告应按打折前的项目价格扣除已服务一个月的主项目款项，返还剩余2个月的主项目服务费用",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P42",
+        "sequenceNo": 42,
+        "startPos": 1412,
+        "endPos": 1456,
+        "selectedText": "关于已完成的赠送项目，双方未有就合同解除时赠送的项目是否计收费用及计收的标准进行明确约定",
+        "referenceText": "双方未就合同解除时赠送的项目是否计收费用及计收的标准进行明确约定",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P43",
+        "sequenceNo": 43,
+        "startPos": 1457,
+        "endPos": 1500,
+        "selectedText": "考虑已经赠送服务的价值、合同标的金额、合同履行情况、退款原因等因素，应酌情扣除部分费用",
+        "referenceText": "考虑已经赠送服务的价值、合同标的金额、合同履行情况、退款原因等因素，应酌情扣除部分费用",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P44",
+        "sequenceNo": 44,
+        "startPos": 1501,
+        "endPos": 1526,
+        "selectedText": "综上，本院酌定二被告返还二原告服务费共30000元",
+        "referenceText": "本院酌定二被告返还二原告服务费共30000元",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P45",
+        "sequenceNo": 45,
+        "startPos": 1545,
+        "endPos": 1613,
+        "selectedText": "预付式消费合同解除、无效、被撤销或者确定不发生效力，消费者请求返还预付款的，自合同解除、被确认无效、被撤销或者确定不发生效力时起计算利息",
+        "referenceText": "预付式消费合同解除，消费者请求返还预付款的，自合同解除时起计算利息",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P46",
+        "sequenceNo": 46,
+        "startPos": 1617,
+        "endPos": 1637,
+        "selectedText": "原、被告对返还预付款利息计付标准没有约定",
+        "referenceText": "原、被告对返还预付款利息计付标准没有约定",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P47",
+        "sequenceNo": 47,
+        "startPos": 1638,
+        "endPos": 1650,
+        "selectedText": "返还预付款系因二原告原因",
+        "referenceText": "返还预付款系因二原告原因",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P48",
+        "sequenceNo": 48,
+        "startPos": 1651,
+        "endPos": 1719,
+        "selectedText": "本院确定二被告应自本案起诉状副本送达之日按照合同成立时（即2024年9月）中国人民银行公布的一年定期存款基准利率计算利息至实际清偿之日止",
+        "referenceText": "本院确定二被告应自本案起诉状副本送达之日按照合同成立时（即2024年9月）中国人民银行公布的一年定期存款基准利率计算利息至实际清偿之日止",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      }
+    ],
+    "relations": [
+      {
+        "relId": "R1",
+        "sequenceNo": 1,
+        "relationType": "J",
+        "expression": "J(P1, P2, P3)",
+        "rawCanonical": "J(P1,P2,P3)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P1",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R2",
+        "sequenceNo": 2,
+        "relationType": "S",
+        "expression": "S(R1, P4)",
+        "rawCanonical": "S(J(P1,P2,P3),P4)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R1",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R3",
+        "sequenceNo": 3,
+        "relationType": "J",
+        "expression": "J(P4, P5, P6)",
+        "rawCanonical": "J(P4,P5,P6)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R4",
+        "sequenceNo": 4,
+        "relationType": "S",
+        "expression": "S(R3, P7)",
+        "rawCanonical": "S(J(P4,P5,P6),P7)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R3",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R5",
+        "sequenceNo": 5,
+        "relationType": "A",
+        "expression": "A(P7, P8)",
+        "rawCanonical": "A(P7,P8)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R6",
+        "sequenceNo": 6,
+        "relationType": "J",
+        "expression": "J(P12, P13, P14, P15)",
+        "rawCanonical": "J(P12,P13,P14,P15)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P12",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P13",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P14",
+            "role": "MEMBER",
+            "order": 3
+          },
+          {
+            "memberType": "P",
+            "targetId": "P15",
+            "role": "MEMBER",
+            "order": 4
+          }
+        ]
+      },
+      {
+        "relId": "R7",
+        "sequenceNo": 7,
+        "relationType": "S",
+        "expression": "S(R6, P16)",
+        "rawCanonical": "S(J(P12,P13,P14,P15),P16)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R6",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P16",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R8",
+        "sequenceNo": 8,
+        "relationType": "A",
+        "expression": "A(P16, P11)",
+        "rawCanonical": "A(P16,P11)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P16",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P11",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R9",
+        "sequenceNo": 9,
+        "relationType": "J",
+        "expression": "J(P18, P19, P20, P21, P22)",
+        "rawCanonical": "J(P18,P19,P20,P21,P22)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P18",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P19",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P20",
+            "role": "MEMBER",
+            "order": 3
+          },
+          {
+            "memberType": "P",
+            "targetId": "P21",
+            "role": "MEMBER",
+            "order": 4
+          },
+          {
+            "memberType": "P",
+            "targetId": "P22",
+            "role": "MEMBER",
+            "order": 5
+          }
+        ]
+      },
+      {
+        "relId": "R10",
+        "sequenceNo": 10,
+        "relationType": "M",
+        "expression": "M(R9, P17)",
+        "rawCanonical": "M(J(P18,P19,P20,P21,P22),P17)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R9",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P17",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R11",
+        "sequenceNo": 11,
+        "relationType": "S",
+        "expression": "S(R10, P23)",
+        "rawCanonical": "S(M(J(P18,P19,P20,P21,P22),P17),P23)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R10",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P23",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R12",
+        "sequenceNo": 12,
+        "relationType": "I",
+        "expression": "I(P28, P31)",
+        "rawCanonical": "I(P28,P31)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P28",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P31",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R13",
+        "sequenceNo": 13,
+        "relationType": "M",
+        "expression": "M(P28, P24)",
+        "rawCanonical": "M(P28,P24)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P28",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P24",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R14",
+        "sequenceNo": 14,
+        "relationType": "M",
+        "expression": "M(P30, P25)",
+        "rawCanonical": "M(P30,P25)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P30",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P25",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R15",
+        "sequenceNo": 15,
+        "relationType": "J",
+        "expression": "J(P26, P27, P29, P30, P31)",
+        "rawCanonical": "J(P26,P27,P29,P30,P31)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P26",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P27",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P29",
+            "role": "MEMBER",
+            "order": 3
+          },
+          {
+            "memberType": "P",
+            "targetId": "P30",
+            "role": "MEMBER",
+            "order": 4
+          },
+          {
+            "memberType": "P",
+            "targetId": "P31",
+            "role": "MEMBER",
+            "order": 5
+          }
+        ]
+      },
+      {
+        "relId": "R16",
+        "sequenceNo": 16,
+        "relationType": "S",
+        "expression": "S(R15, P32)",
+        "rawCanonical": "S(J(P26,P27,P29,P30,P31),P32)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R15",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R17",
+        "sequenceNo": 17,
+        "relationType": "J",
+        "expression": "J(P32, P33)",
+        "rawCanonical": "J(P32,P33)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P33",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R18",
+        "sequenceNo": 18,
+        "relationType": "S",
+        "expression": "S(R17, P34)",
+        "rawCanonical": "S(J(P32,P33),P34)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R17",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P34",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R19",
+        "sequenceNo": 19,
+        "relationType": "J",
+        "expression": "J(P38, P39)",
+        "rawCanonical": "J(P38,P39)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P38",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P39",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R20",
+        "sequenceNo": 20,
+        "relationType": "S",
+        "expression": "S(R19, P40)",
+        "rawCanonical": "S(J(P38,P39),P40)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R19",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P40",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R21",
+        "sequenceNo": 21,
+        "relationType": "S",
+        "expression": "S(P40, P41)",
+        "rawCanonical": "S(P40,P41)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P40",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P41",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R22",
+        "sequenceNo": 22,
+        "relationType": "M",
+        "expression": "M(P41, P36)",
+        "rawCanonical": "M(P41,P36)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P41",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P36",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R23",
+        "sequenceNo": 23,
+        "relationType": "M",
+        "expression": "M(P43, P37)",
+        "rawCanonical": "M(P43,P37)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P43",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P37",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R24",
+        "sequenceNo": 24,
+        "relationType": "J",
+        "expression": "J(P41, P42, P43)",
+        "rawCanonical": "J(P41,P42,P43)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P41",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P42",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P43",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R25",
+        "sequenceNo": 25,
+        "relationType": "S",
+        "expression": "S(R24, P44)",
+        "rawCanonical": "S(J(P41,P42,P43),P44)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R24",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P44",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R26",
+        "sequenceNo": 26,
+        "relationType": "J",
+        "expression": "J(P46, P47)",
+        "rawCanonical": "J(P46,P47)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P46",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P47",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R27",
+        "sequenceNo": 27,
+        "relationType": "S",
+        "expression": "S(R26, P48)",
+        "rawCanonical": "S(J(P46,P47),P48)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R26",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P48",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R28",
+        "sequenceNo": 28,
+        "relationType": "M",
+        "expression": "M(P48, P45)",
+        "rawCanonical": "M(P48,P45)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P48",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P45",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "case_7.txt",
+    "code": "CASE-08",
+    "title": "郭某存诉某铁路公司、某铁路局财产损害补偿纠纷案",
+    "subtitle": "重点铁路建设项目压覆矿产资源：侵权赔偿还是无过错补偿及范围界定",
+    "caseNo": "最高法矿业权压覆补偿典型案",
+    "category": "物权保护与财产损害补偿纠纷",
+    "caseType": "民事",
+    "difficulty": "高级",
+    "estimatedMinutes": 50,
+    "course": "物权法 / 侵权责任法进阶",
+    "disputeFocus": "一、压覆达95%是否视为全部压覆；二、合法公共工程压覆应承担侵权赔偿还是行政补偿；三、未经评审备案储量及代建单位责任认定。",
+    "learningGoal": "挑战53个命题的超长复杂裁判说理解构，训练多层级行政规范性文件(GM-O)、物权法与侵权法要件排除论证。",
+    "teacherNote": "压轴高难挑战卷。通过本案可深度训练长篇二审/再审改判文书中“逐项核减损失、纠偏一审错误认定”的精细化论证剖析能力。",
+    "cleanText": "本案的争议焦点有三：一是案涉压覆系全部压覆抑或部分压覆；若部分压覆，压覆的范围应如何确定；二是压覆补偿的范围、标准、金额及利息应如何认定；三是某铁路局应否与某铁路公司共同承担给付案涉压覆补偿款责任。\n一、关于案涉压覆系全部压覆抑或部分压覆；若部分压覆，压覆的范围应如何确定的问题\n建设项目即便没有全部压覆但客观上导致勘查作业区或者矿区内矿产资源全部不能开发利用的，亦应视为全部压覆。本案中，基于2009年9月23日原河北省国土资源厅批复的《新建张家口至唐山铁路建设项目用地压覆矿产资源调查评估报告》，某采矿厂并不在压覆范围内。但是，2015年1月21日，河北省人民政府办公厅发布《关于张唐铁路压覆矿评估补偿工作的通知》，将张唐铁路压覆矿评估补偿范围调整至铁路两侧1000米范围内，致张唐铁路压覆某采矿厂矿区面积达95.04%，矿区内矿产资源不能继续开发利用，某采矿厂的矿业权不能正常行使。二审过程中各方对上述压覆范围无争议，某铁路公司和某铁路局均认可案涉压覆构成全部压覆，予以确认。\n二、关于案涉压覆补偿的范围、标准、金额及利息应如何认定的问题\n1.关于赔偿或者补偿的问题。原《中华人民共和国物权法》第一百二十三条规定：“依法取得的探矿权、采矿权、取水权和使用水域、滩涂从事养殖、捕捞的权利受法律保护。”本案中，郭某存受让某采矿厂，其采矿许可证有效期至2011年5月4日。后因张唐铁路压覆，采矿权未再延续。原《中华人民共和国侵权责任法》第六条规定，“行为人因过错侵害他人民事权益，应当承担侵权责任。”案涉张唐铁路系经国家发展和改革委员会批准立项的国家重大建设工程项目，具有社会公益性质；某铁路公司作为建设单位对沿线矿产资源压覆情况依法委托第三方进行了调查评估，并经过了自然资源主管部门的压覆审批；某铁路局作为代建单位受托依法进行施工建设，两主体对案涉压覆行为不具有过错，不应承担侵权赔偿责任。某采矿厂（郭某存）因张唐铁路项目压覆导致其采矿权不能继续行使，合法利益受损，依法有权获得相应补偿。\n2.关于本案具体补偿范围、标准及数额的问题。双方对因投资建设张唐铁路导致某采矿厂被压覆而不能继续开采经营，应对由此造成的各项直接损失依法给予补偿，均无异议，但对具体的补偿范围、标准、金额有异议。\n（1）采矿权价值损失。根据相关规定，矿产资源储量评审备案，是自然资源主管部门落实矿产资源国家所有的法律要求、履行矿产资源所有者职责，依申请对申请人申报的矿产资源储量进行审查确认，纳入国家矿产资源实物账户，作为国家管理矿产资源重要依据的行政行为。矿业权人未依法申报矿产资源储量评审备案，将导致相应矿产资源储量的真实性无法确认，进而将会产生对己不利的法律后果。本案中，郭某存自行委托出具的储量核实报告和评审意见书，并未依法送交自然资源主管部门评审备案，评审意见书也不是自然资源主管部门组织专家进行评审后出具的，而郭某存对于为何不报送自然资源主管部门评审备案也没有给予合理解释，其真实性难以确认。一审判决根据未经自然资源主管部门评审备案的储量核实报告载明的资源储量116.97万吨，认定补偿案涉采矿权价值损失664.52万元有误，应予纠正。\n（2）竖井、巷道工程价值损失。压覆补偿的范围亦包括“所压覆的矿产资源分担的勘查投资、已建的开采设施投入”的损失。郭某存主张的竖井、巷道工程可归入到该类直接损失之中。2006年某采矿厂整合时，经自然资源主管部门评审备案的储量核实报告评审意见书及开发利用方案均载明，整合区内有竖井十几个，仅1#、2#、3#井在生产。整合后的某采矿厂矿区包括I-4矿体和Ⅱ矿体，其中I-4矿体保有122b经济基础储量6.41万吨，全部分布在矿区内；Ⅱ矿体保有储量1.78万吨，井口和前期开采范围在矿区之内，目前保有储量已分布在整合区之外。由此，Ⅱ矿体剩余资源储量已超出矿区（整合区）范围，某采矿厂对其并无实体权利，请求对Ⅱ矿体所对应的井巷工程予以补偿，理据不足。至于RFe矿体涉及的竖井、巷道，即使是郭某存自行委托出具的储量核实报告中亦载明“本次资源储量计算另有4条Rfe矿体资源储量（约60万t）的TFe小于25%，因此本次核实未进行估算”，且某采矿厂2006年整合时并未涉及或者包括RFe矿体，故RFe矿体所涉竖井、巷道亦应不属于案涉压覆补偿范围。况且，某采矿厂（郭某存）未提交证据证明其实际投资建设了Ⅱ矿体、RFe矿体所涉井巷工程，以及具体投资建设的时间、投入金额、施工验收图纸等具体事项。综上，就案涉Ⅱ矿体、RFe矿体所涉竖井、巷道损失不予补偿，有相应的事实依据，亦符合本案实际情况。就I-4矿体而言，具有经自然资源主管部门评审备案的矿产资源储量6.41万吨，相关开发利用方案及评估报告载明，仅1#井、2#井、3#井尚可使用，5#井因被设计利用作为开采I-4矿体资源的风井，亦可视为I-4矿体部分的井巷工程予以补偿，上述井巷工程价值合计为24425652元，应由某铁路公司予以补偿。\n（3）前期投入费用。《关于遵化市石家口某采矿厂和某选矿厂的前期费用和投入及停业损失的价格评估结论书》载明的前期投入费用的第2项“补偿因炮震造成居民住宅损失费16笔1103880元”与某铁路公司压覆行为之间没有因果关系，不予补偿；第4项某采矿厂征地征树补偿款，第5项征树补偿款系为后续开采而支付的必要费用，本可在后续开采经营中予以抵扣，但因某铁路公司后续压覆导致无法开采，由某铁路公司予以补偿符合常理；第6项某选矿厂征地、征树补偿款一审判决没有支持，郭某存没有上诉，予以确认。上述前期费用合计为9596000元。\n3.关于利息的问题。双方虽签订补偿意向书，但就压覆补偿标准、数额经协商未达成一致。一审法院基于本案实际情况认为某采矿厂客观上存在资金利息损失，从公平原则考虑，酌情判决自本案起诉之日即2017年1月17日起按中国人民银行同期同类贷款利率(或者全国银行间同业拆借中心公布的同期贷款市场报价利率）支付补偿款的利息，并无不当，予以维持。\n三、关于某铁路局应否与某铁路公司共同承担给付案涉压覆补偿款责任的问题\n根据《中华人民共和国矿产资源法》第三十三条、原国土资源部137号文第四条的规定，矿产资源压覆报批系由建设单位申请办理，相关压覆补偿事宜亦由建设单位负责。矿业权人同时起诉建设单位和代建单位承担压覆补偿责任，在无证据证明代建单位知道或者应当知道受托事项违法而继续实施，或者建设单位知道或者应当知道代建行为违法未作反对表示的情形下，由委托人建设单位承担压覆补偿责任、受托代建单位不承担责任有相应的法律依据，亦符合委托代理的一般法理。本案中，某铁路局承担张唐铁路项目的建设管理，负责被压覆企业补偿款的拨付，均属于合法受托从事的工作，一审判决据此认定某铁路局应与某铁路公司共同承担压覆补偿责任，缺乏事实和法律依据，应予纠正。",
+    "propositionCount": 53,
+    "relationCount": 32,
+    "propositions": [
+      {
+        "propId": "P1",
+        "sequenceNo": 1,
+        "startPos": 140,
+        "endPos": 190,
+        "selectedText": "建设项目即便没有全部压覆但客观上导致勘查作业区或者矿区内矿产资源全部不能开发利用的，亦应视为全部压覆",
+        "referenceText": "建设项目即便没有全部压覆但客观上导致勘查作业区或者矿区内矿产资源全部不能开发利用的，亦应视为全部压覆",
+        "labelL1": "GM",
+        "labelL2": "GM-I",
+        "labelPath": "GM-I"
+      },
+      {
+        "propId": "P2",
+        "sequenceNo": 2,
+        "startPos": 195,
+        "endPos": 249,
+        "selectedText": "基于2009年9月23日原河北省国土资源厅批复的《新建张家口至唐山铁路建设项目用地压覆矿产资源调查评估报告》",
+        "referenceText": "基于2009年9月23日原河北省国土资源厅批复的《新建张家口至唐山铁路建设项目用地压覆矿产资源调查评估报告》",
+        "labelL1": "GM",
+        "labelL2": "GM-O",
+        "labelPath": "GM-O"
+      },
+      {
+        "propId": "P3",
+        "sequenceNo": 3,
+        "startPos": 250,
+        "endPos": 262,
+        "selectedText": "某采矿厂并不在压覆范围内",
+        "referenceText": "某采矿厂并不在压覆范围内",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P4",
+        "sequenceNo": 4,
+        "startPos": 266,
+        "endPos": 339,
+        "selectedText": "2015年1月21日，河北省人民政府办公厅发布《关于张唐铁路压覆矿评估补偿工作的通知》，将张唐铁路压覆矿评估补偿范围调整至铁路两侧1000米范围内",
+        "referenceText": "2015年1月21日，河北省人民政府办公厅发布《关于张唐铁路压覆矿评估补偿工作的通知》，将张唐铁路压覆矿评估补偿范围调整至铁路两侧1000米范围内",
+        "labelL1": "GM",
+        "labelL2": "GM-O",
+        "labelPath": "GM-O"
+      },
+      {
+        "propId": "P5",
+        "sequenceNo": 5,
+        "startPos": 340,
+        "endPos": 393,
+        "selectedText": "致张唐铁路压覆某采矿厂矿区面积达95.04%，矿区内矿产资源不能继续开发利用，某采矿厂的矿业权不能正常行使",
+        "referenceText": "致张唐铁路压覆某采矿厂矿区面积达95.04%，矿区内矿产资源不能继续开发利用，某采矿厂的矿业权不能正常行使",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P6",
+        "sequenceNo": 6,
+        "startPos": 394,
+        "endPos": 435,
+        "selectedText": "二审过程中各方对上述压覆范围无争议，某铁路公司和某铁路局均认可案涉压覆构成全部压覆",
+        "referenceText": "二审过程中各方对上述压覆范围无争议，某铁路公司和某铁路局均认可案涉压覆构成全部压覆",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P7",
+        "sequenceNo": 7,
+        "startPos": 436,
+        "endPos": 440,
+        "selectedText": "予以确认",
+        "referenceText": "予以确认",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P8",
+        "sequenceNo": 8,
+        "startPos": 487,
+        "endPos": 552,
+        "selectedText": "原《中华人民共和国物权法》第一百二十三条规定：“依法取得的探矿权、采矿权、取水权和使用水域、滩涂从事养殖、捕捞的权利受法律保护。”",
+        "referenceText": "原《中华人民共和国物权法》第一百二十三条规定：“依法取得的探矿权、采矿权、取水权和使用水域、滩涂从事养殖、捕捞的权利受法律保护。”",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P9",
+        "sequenceNo": 9,
+        "startPos": 552,
+        "endPos": 585,
+        "selectedText": "本案中，郭某存受让某采矿厂，其采矿许可证有效期至2011年5月4日",
+        "referenceText": "本案中，郭某存受让某采矿厂，其采矿许可证有效期至2011年5月4日",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P10",
+        "sequenceNo": 10,
+        "startPos": 586,
+        "endPos": 602,
+        "selectedText": "后因张唐铁路压覆，采矿权未再延续",
+        "referenceText": "后因张唐铁路压覆，采矿权未再延续",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P11",
+        "sequenceNo": 11,
+        "startPos": 603,
+        "endPos": 650,
+        "selectedText": "原《中华人民共和国侵权责任法》第六条规定，“行为人因过错侵害他人民事权益，应当承担侵权责任。”",
+        "referenceText": "原《中华人民共和国侵权责任法》第六条规定，“行为人因过错侵害他人民事权益，应当承担侵权责任。”",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P12",
+        "sequenceNo": 12,
+        "startPos": 650,
+        "endPos": 692,
+        "selectedText": "案涉张唐铁路系经国家发展和改革委员会批准立项的国家重大建设工程项目，具有社会公益性质",
+        "referenceText": "案涉张唐铁路系经国家发展和改革委员会批准立项的国家重大建设工程项目，具有社会公益性质",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P13",
+        "sequenceNo": 13,
+        "startPos": 693,
+        "endPos": 747,
+        "selectedText": "某铁路公司作为建设单位对沿线矿产资源压覆情况依法委托第三方进行了调查评估，并经过了自然资源主管部门的压覆审批",
+        "referenceText": "某铁路公司作为建设单位对沿线矿产资源压覆情况依法委托第三方进行了调查评估，并经过了自然资源主管部门的压覆审批",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P14",
+        "sequenceNo": 14,
+        "startPos": 748,
+        "endPos": 768,
+        "selectedText": "某铁路局作为代建单位受托依法进行施工建设",
+        "referenceText": "某铁路局作为代建单位受托依法进行施工建设",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P15",
+        "sequenceNo": 15,
+        "startPos": 769,
+        "endPos": 795,
+        "selectedText": "两主体对案涉压覆行为不具有过错，不应承担侵权赔偿责任",
+        "referenceText": "两主体对案涉压覆行为不具有过错，不应承担侵权赔偿责任",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P16",
+        "sequenceNo": 16,
+        "startPos": 796,
+        "endPos": 844,
+        "selectedText": "某采矿厂（郭某存）因张唐铁路项目压覆导致其采矿权不能继续行使，合法利益受损，依法有权获得相应补偿",
+        "referenceText": "某采矿厂（郭某存）因张唐铁路项目压覆导致其采矿权不能继续行使，合法利益受损，依法有权获得相应补偿。",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P17",
+        "sequenceNo": 17,
+        "startPos": 868,
+        "endPos": 923,
+        "selectedText": "双方对因投资建设张唐铁路导致某采矿厂被压覆而不能继续开采经营，应对由此造成的各项直接损失依法给予补偿，均无异议",
+        "referenceText": "双方对因投资建设张唐铁路导致某采矿厂被压覆而不能继续开采经营，应对由此造成的各项直接损失依法给予补偿，均无异议",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P18",
+        "sequenceNo": 18,
+        "startPos": 924,
+        "endPos": 942,
+        "selectedText": "但对具体的补偿范围、标准、金额有异议",
+        "referenceText": "但对具体的补偿范围、标准、金额有异议。",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P19",
+        "sequenceNo": 19,
+        "startPos": 955,
+        "endPos": 1065,
+        "selectedText": "根据相关规定，矿产资源储量评审备案，是自然资源主管部门落实矿产资源国家所有的法律要求、履行矿产资源所有者职责，依申请对申请人申报的矿产资源储量进行审查确认，纳入国家矿产资源实物账户，作为国家管理矿产资源重要依据的行政行为",
+        "referenceText": "根据相关规定，矿产资源储量评审备案，是自然资源主管部门落实矿产资源国家所有的法律要求、履行矿产资源所有者职责，依申请对申请人申报的矿产资源储量进行审查确认，纳入国家矿产资源实物账户，作为国家管理矿产资源重要依据的行政行为",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P20",
+        "sequenceNo": 20,
+        "startPos": 1066,
+        "endPos": 1121,
+        "selectedText": "矿业权人未依法申报矿产资源储量评审备案，将导致相应矿产资源储量的真实性无法确认，进而将会产生对己不利的法律后果",
+        "referenceText": "矿业权人未依法申报矿产资源储量评审备案，将导致相应矿产资源储量的真实性无法确认，进而将会产生对己不利的法律后果",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P21",
+        "sequenceNo": 21,
+        "startPos": 1126,
+        "endPos": 1167,
+        "selectedText": "郭某存自行委托出具的储量核实报告和评审意见书，并未依法送交自然资源主管部门评审备案",
+        "referenceText": "郭某存自行委托出具的储量核实报告和评审意见书，并未依法送交自然资源主管部门评审备案",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P22",
+        "sequenceNo": 22,
+        "startPos": 1168,
+        "endPos": 1196,
+        "selectedText": "评审意见书也不是自然资源主管部门组织专家进行评审后出具的",
+        "referenceText": "评审意见书也不是自然资源主管部门组织专家进行评审后出具的",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P23",
+        "sequenceNo": 23,
+        "startPos": 1197,
+        "endPos": 1229,
+        "selectedText": "而郭某存对于为何不报送自然资源主管部门评审备案也没有给予合理解释",
+        "referenceText": "而郭某存对于为何不报送自然资源主管部门评审备案也没有给予合理解释",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P24",
+        "sequenceNo": 24,
+        "startPos": 1230,
+        "endPos": 1238,
+        "selectedText": "其真实性难以确认",
+        "referenceText": "其真实性难以确认",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P25",
+        "sequenceNo": 25,
+        "startPos": 1239,
+        "endPos": 1310,
+        "selectedText": "一审判决根据未经自然资源主管部门评审备案的储量核实报告载明的资源储量116.97万吨，认定补偿案涉采矿权价值损失664.52万元有误，应予纠正",
+        "referenceText": "一审判决根据未经自然资源主管部门评审备案的储量核实报告载明的资源储量116.97万吨，认定补偿案涉采矿权价值损失664.52万元有误，应予纠正",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P26",
+        "sequenceNo": 26,
+        "startPos": 1327,
+        "endPos": 1367,
+        "selectedText": "压覆补偿的范围亦包括“所压覆的矿产资源分担的勘查投资、已建的开采设施投入”的损失",
+        "referenceText": "压覆补偿的范围亦包括“所压覆的矿产资源分担的勘查投资、已建的开采设施投入”的损失",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P27",
+        "sequenceNo": 27,
+        "startPos": 1368,
+        "endPos": 1393,
+        "selectedText": "郭某存主张的竖井、巷道工程可归入到该类直接损失之中",
+        "referenceText": "郭某存主张的竖井、巷道工程可归入到该类直接损失之中",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P28",
+        "sequenceNo": 28,
+        "startPos": 1394,
+        "endPos": 1467,
+        "selectedText": "2006年某采矿厂整合时，经自然资源主管部门评审备案的储量核实报告评审意见书及开发利用方案均载明，整合区内有竖井十几个，仅1#、2#、3#井在生产",
+        "referenceText": "2006年某采矿厂整合时，经自然资源主管部门评审备案的储量核实报告评审意见书及开发利用方案均载明，整合区内有竖井十几个，仅1#、2#、3#井在生产",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P29",
+        "sequenceNo": 29,
+        "startPos": 1468,
+        "endPos": 1524,
+        "selectedText": "整合后的某采矿厂矿区包括I-4矿体和Ⅱ矿体，其中I-4矿体保有122b经济基础储量6.41万吨，全部分布在矿区内",
+        "referenceText": "整合后的某采矿厂矿区包括I-4矿体和Ⅱ矿体，其中I-4矿体保有122b经济基础储量6.41万吨，全部分布在矿区内",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P30",
+        "sequenceNo": 30,
+        "startPos": 1525,
+        "endPos": 1569,
+        "selectedText": "Ⅱ矿体保有储量1.78万吨，井口和前期开采范围在矿区之内，目前保有储量已分布在整合区之外",
+        "referenceText": "Ⅱ矿体保有储量1.78万吨，井口和前期开采范围在矿区之内，目前保有储量已分布在整合区之外",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P31",
+        "sequenceNo": 31,
+        "startPos": 1570,
+        "endPos": 1631,
+        "selectedText": "由此，Ⅱ矿体剩余资源储量已超出矿区（整合区）范围，某采矿厂对其并无实体权利，请求对Ⅱ矿体所对应的井巷工程予以补偿，理据不足",
+        "referenceText": "由此，Ⅱ矿体剩余资源储量已超出矿区（整合区）范围，某采矿厂对其并无实体权利，请求对Ⅱ矿体所对应的井巷工程予以补偿，理据不足",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P32",
+        "sequenceNo": 32,
+        "startPos": 1632,
+        "endPos": 1722,
+        "selectedText": "至于RFe矿体涉及的竖井、巷道，即使是郭某存自行委托出具的储量核实报告中亦载明“本次资源储量计算另有4条Rfe矿体资源储量（约60万t）的TFe小于25%，因此本次核实未进行估算”",
+        "referenceText": "至于RFe矿体涉及的竖井、巷道，即使是郭某存自行委托出具的储量核实报告中亦载明“本次资源储量计算另有4条Rfe矿体资源储量（约60万t）的TFe小于25%，因此本次核实未进行估算”",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P33",
+        "sequenceNo": 33,
+        "startPos": 1723,
+        "endPos": 1749,
+        "selectedText": "且某采矿厂2006年整合时并未涉及或者包括RFe矿体",
+        "referenceText": "且某采矿厂2006年整合时并未涉及或者包括RFe矿体",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P34",
+        "sequenceNo": 34,
+        "startPos": 1750,
+        "endPos": 1776,
+        "selectedText": "故RFe矿体所涉竖井、巷道亦应不属于案涉压覆补偿范围",
+        "referenceText": "故RFe矿体所涉竖井、巷道亦应不属于案涉压覆补偿范围",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P35",
+        "sequenceNo": 35,
+        "startPos": 1777,
+        "endPos": 1848,
+        "selectedText": "况且，某采矿厂（郭某存）未提交证据证明其实际投资建设了Ⅱ矿体、RFe矿体所涉井巷工程，以及具体投资建设的时间、投入金额、施工验收图纸等具体事项",
+        "referenceText": "况且，某采矿厂（郭某存）未提交证据证明其实际投资建设了Ⅱ矿体、RFe矿体所涉井巷工程，以及具体投资建设的时间、投入金额、施工验收图纸等具体事项",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P36",
+        "sequenceNo": 36,
+        "startPos": 1849,
+        "endPos": 1896,
+        "selectedText": "综上，就案涉Ⅱ矿体、RFe矿体所涉竖井、巷道损失不予补偿，有相应的事实依据，亦符合本案实际情况",
+        "referenceText": "综上，就案涉Ⅱ矿体、RFe矿体所涉竖井、巷道损失不予补偿，有相应的事实依据，亦符合本案实际情况",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P37",
+        "sequenceNo": 37,
+        "startPos": 1897,
+        "endPos": 1934,
+        "selectedText": "就I-4矿体而言，具有经自然资源主管部门评审备案的矿产资源储量6.41万吨",
+        "referenceText": "就I-4矿体而言，具有经自然资源主管部门评审备案的矿产资源储量6.41万吨",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P38",
+        "sequenceNo": 38,
+        "startPos": 1935,
+        "endPos": 2012,
+        "selectedText": "相关开发利用方案及评估报告载明，仅1#井、2#井、3#井尚可使用，5#井因被设计利用作为开采I-4矿体资源的风井，亦可视为I-4矿体部分的井巷工程予以补偿",
+        "referenceText": "相关开发利用方案及评估报告载明，仅1#井、2#井、3#井尚可使用，5#井因被设计利用作为开采I-4矿体资源的风井，亦可视为I-4矿体部分的井巷工程予以补偿",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P39",
+        "sequenceNo": 39,
+        "startPos": 2013,
+        "endPos": 2045,
+        "selectedText": "上述井巷工程价值合计为24425652元，应由某铁路公司予以补偿",
+        "referenceText": "上述井巷工程价值合计为24425652元，应由某铁路公司予以补偿",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P40",
+        "sequenceNo": 40,
+        "startPos": 2057,
+        "endPos": 2155,
+        "selectedText": "《关于遵化市石家口某采矿厂和某选矿厂的前期费用和投入及停业损失的价格评估结论书》载明的前期投入费用的第2项“补偿因炮震造成居民住宅损失费16笔1103880元”与某铁路公司压覆行为之间没有因果关系",
+        "referenceText": "《关于遵化市石家口某采矿厂和某选矿厂的前期费用和投入及停业损失的价格评估结论书》载明的前期投入费用的第2项“补偿因炮震造成居民住宅损失费16笔1103880元”与某铁路公司压覆行为之间没有因果关系",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P41",
+        "sequenceNo": 41,
+        "startPos": 2156,
+        "endPos": 2160,
+        "selectedText": "不予补偿",
+        "referenceText": "不予补偿",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P42",
+        "sequenceNo": 42,
+        "startPos": 2161,
+        "endPos": 2231,
+        "selectedText": "第4项某采矿厂征地征树补偿款，第5项征树补偿款系为后续开采而支付的必要费用，本可在后续开采经营中予以抵扣，但因某铁路公司后续压覆导致无法开采",
+        "referenceText": "第4项某采矿厂征地征树补偿款，第5项征树补偿款系为后续开采而支付的必要费用，本可在后续开采经营中予以抵扣，但因某铁路公司后续压覆导致无法开采",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P43",
+        "sequenceNo": 43,
+        "startPos": 2232,
+        "endPos": 2246,
+        "selectedText": "由某铁路公司予以补偿符合常理",
+        "referenceText": "由某铁路公司予以补偿符合常理",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P44",
+        "sequenceNo": 44,
+        "startPos": 2247,
+        "endPos": 2278,
+        "selectedText": "第6项某选矿厂征地、征树补偿款一审判决没有支持，郭某存没有上诉",
+        "referenceText": "第6项某选矿厂征地、征树补偿款一审判决没有支持，郭某存没有上诉",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P45",
+        "sequenceNo": 45,
+        "startPos": 2279,
+        "endPos": 2283,
+        "selectedText": "予以确认",
+        "referenceText": "予以确认",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P46",
+        "sequenceNo": 46,
+        "startPos": 2284,
+        "endPos": 2301,
+        "selectedText": "上述前期费用合计为9596000元",
+        "referenceText": "上述前期费用合计为9596000元",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P47",
+        "sequenceNo": 47,
+        "startPos": 2313,
+        "endPos": 2343,
+        "selectedText": "双方虽签订补偿意向书，但就压覆补偿标准、数额经协商未达成一致",
+        "referenceText": "双方虽签订补偿意向书，但就压覆补偿标准、数额经协商未达成一致",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P48",
+        "sequenceNo": 48,
+        "startPos": 2344,
+        "endPos": 2456,
+        "selectedText": "一审法院基于本案实际情况认为某采矿厂客观上存在资金利息损失，从公平原则考虑，酌情判决自本案起诉之日即2017年1月17日起按中国人民银行同期同类贷款利率(或者全国银行间同业拆借中心公布的同期贷款市场报价利率）支付补偿款的利息",
+        "referenceText": "一审法院基于本案实际情况认为某采矿厂客观上存在资金利息损失，从公平原则考虑，酌情判决自本案起诉之日即2017年1月17日起按中国人民银行同期同类贷款利率(或者全国银行间同业拆借中心公布的同期贷款市场报价利率）支付补偿款的利息",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P49",
+        "sequenceNo": 49,
+        "startPos": 2457,
+        "endPos": 2466,
+        "selectedText": "并无不当，予以维持",
+        "referenceText": "并无不当，予以维持",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      },
+      {
+        "propId": "P50",
+        "sequenceNo": 50,
+        "startPos": 2503,
+        "endPos": 2578,
+        "selectedText": "根据《中华人民共和国矿产资源法》第三十三条、原国土资源部137号文第四条的规定，矿产资源压覆报批系由建设单位申请办理，相关压覆补偿事宜亦由建设单位负责",
+        "referenceText": "根据《中华人民共和国矿产资源法》第三十三条、原国土资源部137号文第四条的规定，矿产资源压覆报批系由建设单位申请办理，相关压覆补偿事宜亦由建设单位负责",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P51",
+        "sequenceNo": 51,
+        "startPos": 2579,
+        "endPos": 2715,
+        "selectedText": "矿业权人同时起诉建设单位和代建单位承担压覆补偿责任，在无证据证明代建单位知道或者应当知道受托事项违法而继续实施，或者建设单位知道或者应当知道代建行为违法未作反对表示的情形下，由委托人建设单位承担压覆补偿责任、受托代建单位不承担责任有相应的法律依据，亦符合委托代理的一般法理",
+        "referenceText": "矿业权人同时起诉建设单位和代建单位承担压覆补偿责任，在无证据证明代建单位知道或者应当知道受托事项违法而继续实施，或者建设单位知道或者应当知道代建行为违法未作反对表示的情形下，由委托人建设单位承担压覆补偿责任、受托代建单位不承担责任有相应的法律依据，亦符合委托代理的一般法理。",
+        "labelL1": "GM",
+        "labelL2": "GM-L",
+        "labelPath": "GM-L"
+      },
+      {
+        "propId": "P52",
+        "sequenceNo": 52,
+        "startPos": 2716,
+        "endPos": 2764,
+        "selectedText": "本案中，某铁路局承担张唐铁路项目的建设管理，负责被压覆企业补偿款的拨付，均属于合法受托从事的工作",
+        "referenceText": "本案中，某铁路局承担张唐铁路项目的建设管理，负责被压覆企业补偿款的拨付，均属于合法受托从事的工作",
+        "labelL1": "SF",
+        "labelL2": null,
+        "labelPath": "SF"
+      },
+      {
+        "propId": "P53",
+        "sequenceNo": 53,
+        "startPos": 2765,
+        "endPos": 2809,
+        "selectedText": "一审判决据此认定某铁路局应与某铁路公司共同承担压覆补偿责任，缺乏事实和法律依据，应予纠正",
+        "referenceText": "一审判决据此认定某铁路局应与某铁路公司共同承担压覆补偿责任，缺乏事实和法律依据，应予纠正",
+        "labelL1": "SM",
+        "labelL2": null,
+        "labelPath": "SM"
+      }
+    ],
+    "relations": [
+      {
+        "relId": "R1",
+        "sequenceNo": 1,
+        "relationType": "S",
+        "expression": "S(P2, P3)",
+        "rawCanonical": "S(P2,P3)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P2",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P3",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R2",
+        "sequenceNo": 2,
+        "relationType": "S",
+        "expression": "S(P4, P5)",
+        "rawCanonical": "S(P4,P5)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P4",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R3",
+        "sequenceNo": 3,
+        "relationType": "M",
+        "expression": "M(P5, P1)",
+        "rawCanonical": "M(P5,P1)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P5",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P1",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R4",
+        "sequenceNo": 4,
+        "relationType": "S",
+        "expression": "S(R3, P6)",
+        "rawCanonical": "S(M(P5,P1),P6)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R3",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R5",
+        "sequenceNo": 5,
+        "relationType": "S",
+        "expression": "S(P6, P7)",
+        "rawCanonical": "S(P6,P7)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P6",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P7",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R6",
+        "sequenceNo": 6,
+        "relationType": "J",
+        "expression": "J(P9, P10)",
+        "rawCanonical": "J(P9,P10)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P9",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P10",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R7",
+        "sequenceNo": 7,
+        "relationType": "M",
+        "expression": "M(R6, P8)",
+        "rawCanonical": "M(J(P9,P10),P8)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R6",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P8",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R8",
+        "sequenceNo": 8,
+        "relationType": "S",
+        "expression": "S(R7, P16)",
+        "rawCanonical": "S(M(J(P9,P10),P8),P16)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R7",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P16",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R9",
+        "sequenceNo": 9,
+        "relationType": "J",
+        "expression": "J(P12, P13, P14)",
+        "rawCanonical": "J(P12,P13,P14)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P12",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P13",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P14",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R10",
+        "sequenceNo": 10,
+        "relationType": "M",
+        "expression": "M(R9, P11)",
+        "rawCanonical": "M(J(P12,P13,P14),P11)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R9",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P11",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R11",
+        "sequenceNo": 11,
+        "relationType": "S",
+        "expression": "S(R10, P15)",
+        "rawCanonical": "S(M(J(P12,P13,P14),P11),P15)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R10",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P15",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R12",
+        "sequenceNo": 12,
+        "relationType": "J",
+        "expression": "J(P21, P22, P23)",
+        "rawCanonical": "J(P21,P22,P23)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P21",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P22",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P23",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R13",
+        "sequenceNo": 13,
+        "relationType": "S",
+        "expression": "S(R12, P24)",
+        "rawCanonical": "S(J(P21,P22,P23),P24)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R12",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P24",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R14",
+        "sequenceNo": 14,
+        "relationType": "M",
+        "expression": "M(P24, P20)",
+        "rawCanonical": "M(P24,P20)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P24",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P20",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R15",
+        "sequenceNo": 15,
+        "relationType": "S",
+        "expression": "S(R14, P25)",
+        "rawCanonical": "S(M(P24,P20),P25)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R14",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P25",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R16",
+        "sequenceNo": 16,
+        "relationType": "M",
+        "expression": "M(P27, P26)",
+        "rawCanonical": "M(P27,P26)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P27",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P26",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R17",
+        "sequenceNo": 17,
+        "relationType": "J",
+        "expression": "J(P28, P29, P30)",
+        "rawCanonical": "J(P28,P29,P30)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P28",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P29",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P30",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R18",
+        "sequenceNo": 18,
+        "relationType": "S",
+        "expression": "S(R17, P31)",
+        "rawCanonical": "S(J(P28,P29,P30),P31)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R17",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P31",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R19",
+        "sequenceNo": 19,
+        "relationType": "J",
+        "expression": "J(P32, P33)",
+        "rawCanonical": "J(P32,P33)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P32",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P33",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R20",
+        "sequenceNo": 20,
+        "relationType": "S",
+        "expression": "S(R19, P34)",
+        "rawCanonical": "S(J(P32,P33),P34)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R19",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P34",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R21",
+        "sequenceNo": 21,
+        "relationType": "J",
+        "expression": "J(P34, P35)",
+        "rawCanonical": "J(P34,P35)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P34",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P35",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R22",
+        "sequenceNo": 22,
+        "relationType": "S",
+        "expression": "S(R21, P36)",
+        "rawCanonical": "S(J(P34,P35),P36)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R21",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P36",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R23",
+        "sequenceNo": 23,
+        "relationType": "J",
+        "expression": "J(P37, P38)",
+        "rawCanonical": "J(P37,P38)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P37",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P38",
+            "role": "MEMBER",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R24",
+        "sequenceNo": 24,
+        "relationType": "S",
+        "expression": "S(R23, P39)",
+        "rawCanonical": "S(J(P37,P38),P39)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R23",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P39",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R25",
+        "sequenceNo": 25,
+        "relationType": "S",
+        "expression": "S(P40, P41)",
+        "rawCanonical": "S(P40,P41)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P40",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P41",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R26",
+        "sequenceNo": 26,
+        "relationType": "S",
+        "expression": "S(P42, P43)",
+        "rawCanonical": "S(P42,P43)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P42",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P43",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R27",
+        "sequenceNo": 27,
+        "relationType": "S",
+        "expression": "S(P44, P45)",
+        "rawCanonical": "S(P44,P45)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P44",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P45",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R28",
+        "sequenceNo": 28,
+        "relationType": "J",
+        "expression": "J(P41, P43, P45)",
+        "rawCanonical": "J(P41,P43,P45)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P41",
+            "role": "MEMBER",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P43",
+            "role": "MEMBER",
+            "order": 2
+          },
+          {
+            "memberType": "P",
+            "targetId": "P45",
+            "role": "MEMBER",
+            "order": 3
+          }
+        ]
+      },
+      {
+        "relId": "R29",
+        "sequenceNo": 29,
+        "relationType": "S",
+        "expression": "S(R28, P46)",
+        "rawCanonical": "S(J(P41,P43,P45),P46)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R28",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P46",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R30",
+        "sequenceNo": 30,
+        "relationType": "S",
+        "expression": "S(P48, P49)",
+        "rawCanonical": "S(P48,P49)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P48",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P49",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R31",
+        "sequenceNo": 31,
+        "relationType": "M",
+        "expression": "M(P52, P51)",
+        "rawCanonical": "M(P52,P51)",
+        "members": [
+          {
+            "memberType": "P",
+            "targetId": "P52",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P51",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      },
+      {
+        "relId": "R32",
+        "sequenceNo": 32,
+        "relationType": "S",
+        "expression": "S(R31, P53)",
+        "rawCanonical": "S(M(P52,P51),P53)",
+        "members": [
+          {
+            "memberType": "R",
+            "targetId": "R31",
+            "role": "SOURCE",
+            "order": 1
+          },
+          {
+            "memberType": "P",
+            "targetId": "P53",
+            "role": "TARGET",
+            "order": 2
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nju.jap.mapper.SegmentationSnapshotMapper">
+    <select id="selectByTaskAndDoc" resultType="edu.nju.jap.model.po.SegmentationSnapshot">
+        SELECT * FROM segmentation_snapshot WHERE task_id=#{taskId} AND task_document_id=#{taskDocumentId}
+    </select>
+    <select id="selectByTaskIds" resultType="edu.nju.jap.model.po.SegmentationSnapshot">
+        SELECT * FROM segmentation_snapshot WHERE task_id IN
+        <foreach collection="taskIds" item="taskId" open="(" separator="," close=")">#{taskId}</foreach>
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO segmentation_snapshot(task_id, task_document_id, arbitrator_id, annotation_id,
+          adopted_from_user_id, final_result, arbitrated_at)
+        VALUES (#{taskId}, #{taskDocumentId}, #{arbitratorId}, #{annotationId},
+          #{adoptedFromUserId}, #{finalResult}, #{arbitratedAt})
+    </insert>
+    <update id="update">
+        UPDATE segmentation_snapshot SET arbitrator_id=#{arbitratorId}, annotation_id=#{annotationId},
+          adopted_from_user_id=#{adoptedFromUserId}, final_result=#{finalResult}, arbitrated_at=#{arbitratedAt}
+        WHERE id=#{id}
+    </update>
+    <delete id="deleteByTaskAndDoc">
+        DELETE FROM segmentation_snapshot WHERE task_id=#{taskId} AND task_document_id=#{taskDocumentId}
+    </delete>
+    <delete id="deleteByTaskId">DELETE FROM segmentation_snapshot WHERE task_id=#{taskId}</delete>
+</mapper>

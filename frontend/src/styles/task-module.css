@@ -1,0 +1,738 @@
+/* ==========================================================================
+   Mingfa Peer-Debate & Collaborative Task Hub — Blue & White Academic System
+   Replaces dense legacy tables with intuitive deadline-first cards & clean views
+   ========================================================================== */
+
+/* ── 1. HUB CONTAINER ── */
+.mf-task-hub {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 26px 32px 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.mf-hub-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.mf-hub-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mf-hub-title {
+  position: relative;
+  padding-left: 14px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--ink-900);
+}
+
+.mf-hub-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 5px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--cinnabar);
+}
+
+.mf-hub-subtitle {
+  margin: 0;
+  padding-left: 14px;
+  font-size: 13.5px;
+  color: var(--ink-500);
+}
+
+/* ── 2. QUICK-LOCK FILTER & SORT TOOLBAR ── */
+.mf-quick-bar {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-xs);
+}
+
+.mf-lock-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #f3f7fe;
+  padding: 4px;
+  border-radius: 10px;
+}
+
+.mf-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #475874;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.mf-lock-pill:hover {
+  color: var(--cinnabar);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.mf-lock-pill.active {
+  background: #ffffff;
+  color: var(--cinnabar-dark);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(16, 29, 67, 0.08);
+}
+
+.mf-lock-pill.is-urgent.active {
+  color: #dc2626;
+}
+
+.mf-lock-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e2ecfc;
+  color: #175cd3;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mf-lock-pill.is-urgent .mf-lock-count {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.mf-quick-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ── 3. SCANNABLE HORIZONTAL TASK CARDS ── */
+.mf-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mf-task-card {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 18px 22px 18px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 216px auto;
+  align-items: center;
+  gap: 20px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  overflow: hidden;
+}
+
+.mf-task-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: #1769f5;
+}
+
+.mf-task-card.urgency-urgent::before { background: #ef4444; }
+.mf-task-card.urgency-soon::before { background: #f59e0b; }
+.mf-task-card.urgency-completed::before { background: #10b981; }
+.mf-task-card.urgency-expired::before { background: #94a3b8; }
+
+.mf-task-card:hover {
+  border-color: #b7cff8;
+  box-shadow: 0 8px 24px rgba(23, 105, 245, 0.08);
+  transform: translateY(-1px);
+}
+
+.mf-task-card.is-highlight {
+  border-color: #1769f5;
+  background: #f8fbff;
+  box-shadow: 0 0 0 3px rgba(23, 105, 245, 0.12);
+}
+
+/* Card Left Zone: Title + Role + Concise Progress */
+.mf-task-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.mf-task-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mf-task-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ink-900);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.mf-task-title:hover {
+  color: var(--cinnabar);
+}
+
+.mf-task-sub {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--ink-500);
+}
+
+.mf-task-sub-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mf-task-sub-item.is-warn {
+  color: #d97706;
+  font-weight: 700;
+}
+
+.mf-task-sub-item.is-expired {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+/* Card Middle Zone: Visual Hotspot — Deadline & Countdown Lock Box */
+.mf-deadline-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: #f7faff;
+  border: 1px solid #e3ecfa;
+}
+
+.mf-deadline-box.urgency-urgent {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.mf-deadline-box.urgency-soon {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.mf-deadline-box.urgency-completed {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.mf-deadline-box.urgency-expired {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.mf-urgency-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #175cd3;
+  line-height: 1.25;
+}
+
+.mf-urgency-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.mf-deadline-box.urgency-urgent .mf-urgency-badge { color: #dc2626; }
+.mf-deadline-box.urgency-soon .mf-urgency-badge { color: #b45309; }
+.mf-deadline-box.urgency-completed .mf-urgency-badge { color: #047857; }
+.mf-deadline-box.urgency-expired .mf-urgency-badge { color: #64748b; }
+.mf-deadline-box.urgency-none .mf-urgency-badge { color: #475569; font-weight: 600; }
+
+.mf-deadline-date {
+  font-size: 12px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.mf-deadline-box.urgency-urgent .mf-deadline-date { color: #b91c1c; }
+.mf-deadline-box.urgency-soon .mf-deadline-date { color: #92400e; }
+
+/* Card Right Zone: Focused Actions */
+.mf-task-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mf-cta-btn {
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #2b84fc, #135ce0);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(23, 105, 245, 0.18);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.mf-cta-btn:hover {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+.mf-cta-btn.is-export {
+  background: linear-gradient(110deg, #10b981, #059669);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.18);
+}
+
+.mf-cta-btn.is-subtle {
+  background: #eef4ff;
+  color: #175cd3;
+  box-shadow: none;
+  border: 1px solid #cfe0fa;
+}
+
+.mf-cta-btn.is-subtle:hover {
+  background: #dfebff;
+}
+
+.mf-ghost-btn {
+  height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ink-700);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.mf-ghost-btn:hover {
+  border-color: #9ec0f8;
+  color: var(--cinnabar);
+  background: #f5f9ff;
+}
+
+.mf-ghost-btn.is-danger {
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.mf-ghost-btn.is-danger:hover {
+  background: #fef2f2;
+  border-color: #f87171;
+}
+
+/* ── 4. ROLE & STAGE PILLS (Unified Blue & White) ── */
+.task-role-tag,
+.task-status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.task-role-tag.role-annotate { background: #eef4ff; color: #175cd3; border: 1px solid #cfe0fa; }
+.task-role-tag.role-arbitrate { background: #f3e8ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+.task-role-tag.role-creator { background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; }
+
+.task-role-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.task-status-tag.status-progress { background: #eff6ff; color: #1d4ed8; }
+.task-status-tag.status-done { background: #ecfdf5; color: #047857; }
+.task-status-tag.status-wait { background: #f1f5f9; color: #475569; }
+
+/* ── 5. DOCUMENT OVERVIEW HEADER & CARDS (DataSelectView) ── */
+.mf-task-banner {
+  background: linear-gradient(120deg, #ffffff 0%, #f4f8ff 100%);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-xs);
+}
+
+.mf-task-banner-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mf-back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  margin-left: -10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-500);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mf-back-link:hover {
+  background: #eaf2ff;
+  color: var(--cinnabar);
+}
+
+.mf-doc-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 22px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(240px, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mf-doc-card.no-check {
+  grid-template-columns: minmax(0, 1.2fr) minmax(240px, 1fr) auto;
+}
+
+.mf-doc-card:hover {
+  border-color: #b7cff8;
+  box-shadow: 0 6px 18px rgba(23, 105, 245, 0.06);
+}
+
+.mf-doc-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mf-doc-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink-900);
+  line-height: 1.4;
+}
+
+.mf-doc-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── 6. DOC STAGE PROGRESS BAR (Blue & Emerald) ── */
+.doc-stage-progress {
+  width: 100%;
+  max-width: 520px;
+}
+
+.doc-stage-progress.compact {
+  max-width: 440px;
+}
+
+.doc-stage-progress-bar {
+  position: relative;
+  padding-top: 2px;
+}
+
+.doc-stage-progress-track {
+  position: absolute;
+  top: 7px;
+  left: calc(100% / var(--stage-count, 5) / 2);
+  right: calc(100% / var(--stage-count, 5) / 2);
+  height: 3px;
+  background: var(--border-light);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.doc-stage-progress-fill {
+  width: var(--fill-percent, 0%);
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb 0%, #10b981 100%);
+  border-radius: 2px;
+  transition: width 0.25s var(--ease-out);
+}
+
+.doc-stage-progress-nodes {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.doc-stage-progress-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.doc-stage-progress-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: #ffffff;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.doc-stage-progress-label {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--ink-300);
+  text-align: center;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.doc-stage-progress-node.done .doc-stage-progress-dot {
+  border-color: #10b981;
+  background: #10b981;
+}
+
+.doc-stage-progress-node.done .doc-stage-progress-label {
+  color: var(--ink-500);
+}
+
+.doc-stage-progress-node.active .doc-stage-progress-dot {
+  border-color: #1769f5;
+  background: #1769f5;
+  box-shadow: 0 0 0 3px rgba(23, 105, 245, 0.18);
+}
+
+.doc-stage-progress-node.active .doc-stage-progress-label {
+  color: #175cd3;
+  font-weight: 700;
+}
+
+/* ── 7. UNIFIED WORKBENCH LAYOUT SWITCHER (Annotate / Review / Results) ── */
+.mf-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5fc;
+  border: 1px solid #dce6f7;
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.mf-mode-btn {
+  border: 0;
+  background: transparent;
+  color: #4b5e7d;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.mf-mode-btn:hover {
+  color: #1769f5;
+}
+
+.mf-mode-btn.active {
+  background: #ffffff;
+  color: #175cd3;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(16, 29, 67, 0.08);
+}
+
+.mf-wb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mf-wb-badge {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #eaf2ff;
+  color: #175cd3;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ── 8. DRAWER & DETAIL PANEL CLEANUP ── */
+.task-detail-panel {
+  padding: 4px 2px 12px;
+  border-top: none;
+}
+
+.task-detail-panel-title {
+  font-size: 16px;
+  font-weight: 700;
+  font-family: var(--font-display);
+  margin-bottom: 16px;
+  color: var(--ink-900);
+}
+
+.task-detail-form {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 12px 16px;
+  align-items: start;
+}
+
+.task-detail-form label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-500);
+  padding-top: 4px;
+}
+
+.task-detail-form .field-value {
+  font-size: 14px;
+  color: var(--ink-900);
+}
+
+.task-detail-stage {
+  display: inline-block;
+  padding: 4px 10px;
+  background: #eaf2ff;
+  color: #175cd3;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.task-detail-actions {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-light);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.task-page-status {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--ink-400);
+}
+
+.mf-empty-state {
+  background: #ffffff;
+  border: 1px dashed var(--border-strong);
+  border-radius: 16px;
+  padding: 52px 24px;
+  text-align: center;
+  color: var(--ink-500);
+}
+
+.mf-empty-state strong {
+  display: block;
+  font-size: 16px;
+  color: var(--ink-900);
+  margin-bottom: 6px;
+}
+
+@media (max-width: 980px) {
+  .mf-task-hub {
+    padding: 18px 16px 36px;
+  }
+
+  .mf-task-card {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .mf-task-actions {
+    justify-content: flex-start;
+  }
+
+  .mf-doc-card,
+  .mf-doc-card.no-check {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}

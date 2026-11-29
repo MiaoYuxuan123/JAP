@@ -1,0 +1,5 @@
+.recovery-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f1f5fb; }
+.recovery-card { width: min(100%, 480px); padding: 32px; border: 1px solid #dbe3ef; border-radius: 18px; background: white; box-shadow: 0 12px 40px #1f3b6410; }
+.recovery-card h1 { margin-top: 0; color: #233f6b; }
+.recovery-card p { line-height: 1.7; color: #4c5c73; }
+.recovery-card .el-alert { margin-bottom: 20px; }
