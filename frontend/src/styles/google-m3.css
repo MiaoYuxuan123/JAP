@@ -30,12 +30,15 @@
   box-sizing: border-box;
 }
 
+body, button, input, select, textarea {
+  font-family: var(--g-font) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
 body {
   margin: 0;
   background: var(--g-bg);
   color: var(--g-text-primary);
-  font-family: var(--g-font);
-  -webkit-font-smoothing: antialiased;
 }
 
 /* Global Shell */
@@ -90,6 +93,11 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
+}
+
+.g-brand > *:first-child {
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .g-brand-title {

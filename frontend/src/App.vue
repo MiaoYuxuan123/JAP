@@ -10,17 +10,21 @@ import {
   Menu,
   Search,
   Bell,
+  Home,
+  BookOpen,
   ClipboardList,
   BookX,
-  Network,
-  TrendingUp,
+  UserRound,
+  FolderOpen,
+  FileDown,
+  Users,
   Sparkles
 } from 'lucide-vue-next'
 
 const role = ref(sessionStorage.getItem('mingfa-demo-role') === 'teacher' ? 'teacher' : 'student')
 const isStudent = computed(() => role.value === 'student')
 
-const activeTab = ref('tasks')
+const activeTab = ref('home')
 const workspaceOpen = ref(false)
 const activeCaseTitle = ref('（2024）京0105民初12840号 · 房屋租赁合同解除纠纷')
 const railCollapsed = ref(false)
@@ -113,55 +117,42 @@ function toggleRole() {
     <!-- Navigation Rail + Main Content -->
     <div v-else class="g-body">
       <aside class="g-rail" :class="{ collapsed: railCollapsed }">
-        <button
-          class="g-nav-item"
-          :class="{ active: activeTab === 'tasks' }"
-          type="button"
-          @click="selectTab('tasks')"
-        >
-          <ClipboardList :size="20" />
-          <span v-if="!railCollapsed">学习任务</span>
-        </button>
-
-        <button
-          class="g-nav-item"
-          :class="{ active: activeTab === 'mistakes' }"
-          type="button"
-          @click="selectTab('mistakes')"
-        >
-          <BookX :size="20" />
-          <span v-if="!railCollapsed">错题本</span>
-        </button>
-
-        <button
-          class="g-nav-item"
-          :class="{ active: activeTab === 'cases' }"
-          type="button"
-          @click="selectTab('cases')"
-        >
-          <Network :size="20" />
-          <span v-if="!railCollapsed">案例与图谱</span>
-        </button>
-
-        <button
-          class="g-nav-item"
-          :class="{ active: activeTab === 'growth' }"
-          type="button"
-          @click="selectTab('growth')"
-        >
-          <TrendingUp :size="20" />
-          <span v-if="!railCollapsed">成长档案</span>
-        </button>
+        <template v-if="isStudent">
+          <button class="g-nav-item" :class="{ active: activeTab === 'home' }" type="button" @click="selectTab('home')">
+            <Home :size="20" /><span v-if="!railCollapsed">首页</span>
+          </button>
+          <button class="g-nav-item" :class="{ active: activeTab === 'cases' }" type="button" @click="selectTab('cases')">
+            <BookOpen :size="20" /><span v-if="!railCollapsed">案例学习</span>
+          </button>
+          <button class="g-nav-item" :class="{ active: activeTab === 'tasks' }" type="button" @click="selectTab('tasks')">
+            <ClipboardList :size="20" /><span v-if="!railCollapsed">我的任务</span>
+          </button>
+          <button class="g-nav-item" :class="{ active: activeTab === 'mistakes' }" type="button" @click="selectTab('mistakes')">
+            <BookX :size="20" /><span v-if="!railCollapsed">错题本</span>
+          </button>
+          <button class="g-nav-item" :class="{ active: activeTab === 'profile' }" type="button" @click="selectTab('profile')">
+            <UserRound :size="20" /><span v-if="!railCollapsed">个人中心</span>
+          </button>
+        </template>
+        <template v-else>
+          <button class="g-nav-item" :class="{ active: activeTab === 'home' }" type="button" @click="selectTab('home')">
+            <Home :size="20" /><span v-if="!railCollapsed">首页概览</span>
+          </button>
+          <button class="g-nav-item" :class="{ active: activeTab === 'cases' }" type="button" @click="selectTab('cases')">
+            <FolderOpen :size="20" /><span v-if="!railCollapsed">案例素材库</span>
+          </button>
+          <button class="g-nav-item" :class="{ active: activeTab === 'tasks' }" type="button" @click="selectTab('tasks')">
+            <FileDown :size="20" /><span v-if="!railCollapsed">任务管理</span>
+          </button>
+          <button class="g-nav-item" :class="{ active: activeTab === 'profile' }" type="button" @click="selectTab('profile')">
+            <Users :size="20" /><span v-if="!railCollapsed">班级与学生</span>
+          </button>
+        </template>
       </aside>
 
       <main class="g-main">
-        <StudentTasksView
-          v-if="activeTab === 'tasks'"
-          @open-workspace="openWorkspace"
-          @go-mistakes="selectTab('mistakes')"
-        />
-        <MistakesView
-          v-else-if="activeTab === 'mistakes'"
+        <GrowthProfileView
+          v-if="activeTab === 'home' || activeTab === 'profile'"
           @open-workspace="openWorkspace"
         />
         <CasesGraphView
@@ -169,8 +160,13 @@ function toggleRole() {
           :initial-query="globalSearch"
           @open-workspace="openWorkspace"
         />
-        <GrowthProfileView
-          v-else-if="activeTab === 'growth'"
+        <StudentTasksView
+          v-else-if="activeTab === 'tasks'"
+          @open-workspace="openWorkspace"
+          @go-mistakes="selectTab('mistakes')"
+        />
+        <MistakesView
+          v-else-if="activeTab === 'mistakes'"
           @open-workspace="openWorkspace"
         />
       </main>

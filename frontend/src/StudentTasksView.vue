@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { ArrowRight, CheckCircle2, Clock, AlertCircle, Sparkles } from 'lucide-vue-next'
+import CaseIllustration from './mingfa-ui/CaseIllustration.vue'
 
 const emit = defineEmits(['open-workspace', 'go-mistakes'])
 
@@ -119,7 +120,7 @@ const filteredTasks = computed(() => {
       </div>
     </section>
 
-    <!-- 3-Column Google Classroom Style Cards -->
+    <!-- 3-Column Google Classroom Style Cards with CaseIllustration -->
     <section style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px;">
       <article
         v-for="task in filteredTasks"
@@ -144,11 +145,18 @@ const filteredTasks = computed(() => {
             ><Clock :size="12" /> {{ task.due }}</span>
           </div>
 
-          <h3 style="margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.45;">
-            {{ task.title }}
-          </h3>
-          <div style="font-size: 13px; color: var(--g-text-secondary);">
-            {{ task.stepLabel }}
+          <div style="display: flex; align-items: flex-start; gap: 14px;">
+            <div style="width: 52px; height: 52px; flex-shrink: 0; border-radius: 12px; overflow: hidden;">
+              <CaseIllustration style="width: 100%; height: 100%;" />
+            </div>
+            <div>
+              <h3 style="margin: 0 0 6px; font-size: 16px; font-weight: 600; line-height: 1.45;">
+                {{ task.title }}
+              </h3>
+              <div style="font-size: 13px; color: var(--g-text-secondary);">
+                {{ task.stepLabel }}
+              </div>
+            </div>
           </div>
         </div>
 
