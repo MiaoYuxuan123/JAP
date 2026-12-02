@@ -24,6 +24,153 @@ const aiOpen = ref(false)
 const submitted = ref(false)
 const aiInput = ref('')
 
+// Interactive Argumentation Graph state for Step 3
+const graphNodes = ref([
+  { id: 'P1', label: 'P1 · 催告后未维修', type: 'fact', x: 70, y: 60 },
+  { id: 'P2', label: 'P2 · 系楼上住户所致', type: 'defense', x: 350, y: 60 },
+  { id: 'P3', label: 'P3 · 法定维修义务', type: 'rule', x: 350, y: 180 },
+  { id: 'C1', label: 'C1 · 支持解除合同', type: 'claim', x: 70, y: 180 }
+])
+const activeRelation = ref('Attack') // 'Support' | 'Attack'
+const connectMode = ref(false)
+const connectSource = ref(null)
+const draggingId = ref(null)
+const dragOffset = ref({ x: 0, y: 0 })
+
+const graphEdges = ref([
+  { id: 'e1', from: 'P1', to: 'C1', type: 'Support' },
+  { id: 'e2', from: 'P3', to: 'P2', type: 'Attack' }
+])
+
+function getNodeCenter(id) {
+  const n = graphNodes.value.find((item) => item.id === id)
+  return n ? { x: n.x + 77, y: n.y + 17 } : { x: 0, y: 0 }
+}
+
+function addGraphNode() {
+  const idx = graphNodes.value.length + 1
+  graphNodes.value.push({
+    id: `N${idx}`,
+    label: `N${idx} · 新论证节点`,
+    type: 'fact',
+    x: 180 + (idx % 3) * 40,
+    y: 110 + (idx % 2) * 35
+  })
+}
+
+function onNodeMouseDown(node, e) {
+  if (connectMode.value) {
+    if (!connectSource.value) {
+      connectSource.value = node.id
+    } else if (connectSource.value !== node.id) {
+      graphEdges.value.push({
+        id: `e${Date.now()}`,
+        from: connectSource.value,
+        to: node.id,
+        type: activeRelation.value
+      })
+      connectSource.value = null
+      connectMode.value = false
+    }
+    return
+  }
+  draggingId.value = node.id
+  const svg = e.currentTarget.ownerSVGElement.getBoundingClientRect()
+  const scaleX = 540 / svg.width
+  const scaleY = 240 / svg.height
+  dragOffset.value = {
+    x: (e.clientX - svg.left) * scaleX - node.x,
+    y: (e.clientY - svg.top) * scaleY - node.y
+  }
+}
+
+function onCanvasMouseMove(e) {
+  if (!draggingId.value) return
+  const svg = e.currentTarget.getBoundingClientRect()
+  const scaleX = 540 / svg.width
+  const scaleY = 240 / svg.height
+  const node = graphNodes.value.find((n) => n.id === draggingId.value)
+  if (node) {
+    node.x = Math.max(8, Math.min(375, (e.clientX - svg.left) * scaleX - dragOffset.value.x))
+    node.y = Math.max(8, Math.min(198, (e.clientY - svg.top) * scaleY - dragOffset.value.y))
+  }
+}
+
+function onCanvasMouseUp() {
+  draggingId.value = null
+}
+
+function toggleEdgeType(edge) {
+  edge.type = edge.type === 'Attack' ? 'Support' : 'Attack'
+}
+
+// Text selection -> Segment extraction (Step 1)
+const selectedText = ref('')
+const fullText = computed(() => paragraphs.map((p) => p.text).join('\n'))
+
+const segmentedElements = ref([
+  {
+    id: 1,
+    text: '案涉房屋卫生间主管道于2023年10月发生严重渗漏，导致地板大面积起翘。',
+    tag: '要件事实',
+    start: 46
+  },
+  {
+    id: 2,
+    text: '渗漏系楼上住户装修所致，并非被告原因造成',
+    tag: '抗辩理由',
+    start: 120
+  }
+])
+
+// Auto-sort by position in original text so sequence numbers adjust automatically
+const orderedSegments = computed(() => {
+  return [...segmentedElements.value]
+    .sort((a, b) => a.start - b.start)
+    .map((item, idx) => ({ ...item, seq: idx + 1 }))
+})
+
+function renderHighlightedParagraph(pText) {
+  const segs = orderedSegments.value.filter((s) => pText.includes(s.text))
+  if (!segs.length) return [{ text: pText, seq: null }]
+
+  const parts = []
+  let cursor = 0
+  for (const seg of segs) {
+    const idx = pText.indexOf(seg.text, cursor)
+    if (idx === -1) continue
+    if (idx > cursor) parts.push({ text: pText.slice(cursor, idx), seq: null })
+    parts.push({ text: seg.text, seq: seg.seq, tag: seg.tag })
+    cursor = idx + seg.text.length
+  }
+  if (cursor < pText.length) parts.push({ text: pText.slice(cursor), seq: null })
+  return parts
+}
+
+function handleTextSelect() {
+  const txt = window.getSelection()?.toString().trim() || ''
+  if (txt.length >= 2) {
+    selectedText.value = txt
+  }
+}
+
+function cutSelectedElement(tag = '要件事实') {
+  if (!selectedText.value) return
+  const pos = fullText.value.indexOf(selectedText.value)
+  segmentedElements.value.push({
+    id: Date.now(),
+    text: selectedText.value,
+    tag,
+    start: pos === -1 ? 9999 : pos
+  })
+  selectedText.value = ''
+  window.getSelection()?.removeAllRanges()
+}
+
+function removeSegment(id) {
+  segmentedElements.value = segmentedElements.value.filter((s) => s.id !== id)
+}
+
 const steps = [
   { id: 1, label: '要素划分' },
   { id: 2, label: '标签判别（选择题）' },
@@ -169,10 +316,39 @@ function askAi(promptText) {
         <div class="g-card" style="max-width: 780px; margin: 0 auto; padding: 36px 44px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
             <span class="g-badge g-badge-blue">裁判文书原文</span>
-            <span style="font-size: 12px; color: var(--g-text-muted);">划选文本可快速标记要素</span>
+            <span style="font-size: 12px; color: var(--g-text-muted);">用鼠标划选任意文本，即可切分为独立要素</span>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 20px;">
+          <!-- Floating Selection Action Bar -->
+          <div
+            v-if="selectedText"
+            style="
+              margin-bottom: 16px;
+              padding: 10px 14px;
+              border-radius: 12px;
+              background: var(--g-blue-tonal);
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 12px;
+              flex-wrap: wrap;
+            "
+          >
+            <div style="font-size: 12px; color: var(--g-blue-text); max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              已选中：「{{ selectedText }}」
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="g-btn-primary" style="height: 30px; font-size: 12px; padding: 0 12px;" @click="cutSelectedElement('要件事实')">
+                ✂️ 切分为要件事实
+              </button>
+              <button class="g-btn-tonal" style="height: 30px; font-size: 12px; padding: 0 12px; background: #fff;" @click="cutSelectedElement('抗辩理由')">
+                切分为抗辩理由
+              </button>
+              <button class="g-btn-text" style="height: 30px; font-size: 12px;" @click="selectedText = ''">取消</button>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 20px;" @mouseup="handleTextSelect">
             <div
               v-for="p in paragraphs"
               :key="p.id"
@@ -181,8 +357,16 @@ function askAi(promptText) {
               <div style="margin-bottom: 8px;">
                 <span class="g-badge g-badge-gray" style="font-size: 11px;">{{ p.highlight }}</span>
               </div>
-              <p style="margin: 0; font-size: 15px; line-height: 1.85; color: var(--g-text-primary);">
-                {{ p.text }}
+              <p style="margin: 0; font-size: 15px; line-height: 1.9; color: var(--g-text-primary);">
+                <template v-for="(part, idx) in renderHighlightedParagraph(p.text)" :key="idx">
+                  <mark
+                    v-if="part.seq !== null"
+                    style="background: #e8f0fe; color: #1967d2; padding: 2px 6px; border-radius: 6px; border-bottom: 2px solid #1a73e8; margin: 0 2px;"
+                  >
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 999px; background: #1a73e8; color: #fff; font-size: 11px; font-weight: 700; margin-right: 4px; vertical-align: 1px;">{{ part.seq }}</span>{{ part.text }}
+                  </mark>
+                  <span v-else>{{ part.text }}</span>
+                </template>
               </p>
             </div>
           </div>
@@ -191,6 +375,132 @@ function askAi(promptText) {
 
       <!-- Right 40%: Structured Quiz & Instant Auto-Grading -->
       <div style="flex: 1; border-left: 1px solid var(--g-border); background: var(--g-surface); overflow-y: auto; padding: 24px;">
+        <!-- Step 1: Segmented Elements List (No Multiple Choice) -->
+        <div v-if="currentStep === 1" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <strong style="font-size: 16px;">已划分要素（{{ orderedSegments.length }}）</strong>
+            <span class="g-badge g-badge-blue">按原文顺序自动编号</span>
+          </div>
+          <div
+            v-for="seg in orderedSegments"
+            :key="seg.id"
+            class="g-card"
+            style="padding: 14px 16px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;"
+          >
+            <div style="display: flex; gap: 10px; align-items: flex-start;">
+              <span style="width: 22px; height: 22px; border-radius: 999px; background: var(--g-blue); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;">
+                {{ seg.seq }}
+              </span>
+              <div>
+                <span class="g-badge g-badge-blue" style="margin-bottom: 6px; font-size: 11px;">{{ seg.tag }}</span>
+                <div style="font-size: 14px; color: var(--g-text-primary); line-height: 1.55;">{{ seg.text }}</div>
+              </div>
+            </div>
+            <button class="g-icon-btn" style="width: 28px; height: 28px; flex-shrink: 0;" @click="removeSegment(seg.id)">
+              <X :size="14" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Argumentation Graph Editor (Step 3) -->
+        <div
+          v-if="currentStep === 3"
+          class="g-card"
+          style="margin-bottom: 20px; padding: 16px; background: #fafbfc;"
+        >
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px;">
+            <span class="g-badge g-badge-blue">论证画布（可拖拽/连线）</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="g-chip" style="height: 26px; font-size: 12px;" @click="addGraphNode">+ 节点</button>
+              <button
+                class="g-chip"
+                :class="{ active: connectMode }"
+                style="height: 26px; font-size: 12px;"
+                @click="connectMode = !connectMode; connectSource = null"
+              >
+                {{ connectMode ? (connectSource ? '选目标节点' : '选起点') : '连线模式' }}
+              </button>
+              <button
+                class="g-chip"
+                :class="{ active: activeRelation === 'Support' }"
+                style="height: 26px; font-size: 12px;"
+                @click="activeRelation = 'Support'; questions[1].selected = 'A'"
+              >
+                支持
+              </button>
+              <button
+                class="g-chip"
+                :class="{ active: activeRelation === 'Attack' }"
+                style="height: 26px; font-size: 12px;"
+                @click="activeRelation = 'Attack'; questions[1].selected = 'B'"
+              >
+                反驳
+              </button>
+            </div>
+          </div>
+
+          <svg
+            viewBox="0 0 540 240"
+            style="width: 100%; height: 220px; background-image: radial-gradient(#d2d6dc 1px, transparent 1px); background-size: 16px 16px; border-radius: 10px; user-select: none;"
+            @mousemove="onCanvasMouseMove"
+            @mouseup="onCanvasMouseUp"
+            @mouseleave="onCanvasMouseUp"
+          >
+            <g
+              v-for="edge in graphEdges"
+              :key="edge.id"
+              style="cursor: pointer;"
+              @click="toggleEdgeType(edge)"
+            >
+              <line
+                :x1="getNodeCenter(edge.from).x"
+                :y1="getNodeCenter(edge.from).y"
+                :x2="getNodeCenter(edge.to).x"
+                :y2="getNodeCenter(edge.to).y"
+                :stroke="edge.type === 'Attack' ? '#d93025' : '#1e8e3e'"
+                stroke-width="2.4"
+                :stroke-dasharray="edge.type === 'Attack' ? '5 4' : 'none'"
+              />
+              <text
+                :x="(getNodeCenter(edge.from).x + getNodeCenter(edge.to).x) / 2 + 6"
+                :y="(getNodeCenter(edge.from).y + getNodeCenter(edge.to).y) / 2"
+                font-size="10"
+                font-weight="600"
+                :fill="edge.type === 'Attack' ? '#d93025' : '#1e8e3e'"
+              >
+                {{ edge.type }}
+              </text>
+            </g>
+
+            <g
+              v-for="n in graphNodes"
+              :key="n.id"
+              style="cursor: grab;"
+              @mousedown="onNodeMouseDown(n, $event)"
+            >
+              <rect
+                :x="n.x"
+                :y="n.y"
+                width="155"
+                height="34"
+                rx="10"
+                fill="#ffffff"
+                :stroke="connectSource === n.id ? '#f9ab00' : n.type === 'claim' ? '#1a73e8' : n.type === 'defense' ? '#d93025' : '#1e8e3e'"
+                :stroke-width="connectSource === n.id ? 2.6 : 1.8"
+              />
+              <text
+                :x="n.x + 77"
+                :y="n.y + 21"
+                text-anchor="middle"
+                font-size="11"
+                font-weight="600"
+                fill="#1f1f1f"
+              >
+                {{ n.label }}
+              </text>
+            </g>
+          </svg>
+        </div>
         <div v-if="submitted" class="g-card" style="margin-bottom: 20px; background: var(--g-blue-tonal); border-color: transparent;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
@@ -205,7 +515,7 @@ function askAi(promptText) {
           </div>
         </div>
 
-        <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div v-if="currentStep !== 1" style="display: flex; flex-direction: column; gap: 20px;">
           <div
             v-for="(q, idx) in questions"
             :key="q.id"
