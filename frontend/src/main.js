@@ -7,6 +7,7 @@ import './legacy-styles.css'
 import './styles/task-module.css'
 import './mingfa-ui/style.css'
 import './styles/mingfa-theme.css'
+import './styles/google-m3.css'
 import App from './App.vue'
 import router from './router'
 

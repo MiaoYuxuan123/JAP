@@ -1,71 +1,181 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Search, ArrowRight, ChevronDown, FileText, BookOpen, Check, X, ClipboardList } from 'lucide-vue-next'
-import './student-tasks.css'
+import { ArrowRight, CheckCircle2, Clock, AlertCircle, Sparkles } from 'lucide-vue-next'
 
-const tasks = [
-  { id: 1, type: '文书标注', title: '校园服务合同争议', description: '从原文中划分具有独立含义的论证片段。', meta: '2 篇文书 · 11 月 20 日截止', status: '待切割', tab: 'pending', action: '开始切割' },
-  { id: 2, type: '文书标注', title: '网络购物纠纷分析', description: '切割已提交，等待其他成员完成后统一裁定。', meta: '1 篇文书 · 切割阶段', status: '等待裁定', tab: 'waiting', action: '查看我的提交' },
-  { id: 3, type: '论证实训', title: '民间借贷的论证结构', description: '最终裁定已确认，可回顾个人标注与统一成果。', meta: '1 篇文书 · 已有教师反馈', status: '已完成', tab: 'done', action: '查看成果' },
-  { id: 4, type: '文书标注', title: '劳动报酬争议', description: '识别事实与依据，完成文书论证片段标注。', meta: '2 篇文书 · 11 月 24 日截止', status: '待切割', tab: 'pending', action: '开始切割' },
-  { id: 5, type: '论证实训', title: '交通事故责任分析', description: '比较不同论证路径，整理裁定理由。', meta: '1 篇文书 · 已有教师反馈', status: '已完成', tab: 'done', action: '查看成果' },
-  { id: 6, type: '文书标注', title: '商品退货纠纷', description: '切割已提交，等待小组统一裁定。', meta: '1 篇文书 · 切割阶段', status: '等待裁定', tab: 'waiting', action: '查看我的提交' },
-]
-const activeTab = ref('all')
-const search = ref('')
-const sort = ref('recent')
-const page = ref(1)
-const selected = ref(null)
-const tabs = [ ['all','全部任务'], ['pending','待我处理'], ['waiting','等待裁定'], ['done','已完成'] ]
-const filtered = computed(() => {
-  let rows = tasks.filter(task => (activeTab.value === 'all' || task.tab === activeTab.value) && `${task.title}${task.type}${task.description}`.includes(search.value.trim()))
-  return sort.value === 'recent' ? rows : [...rows].reverse()
+const emit = defineEmits(['open-workspace', 'go-mistakes'])
+
+const statusFilter = ref('all')
+const tagFilter = ref('全部')
+
+const tags = ['全部', '合同纠纷', '侵权责任', '正当防卫', '劳动争议']
+
+const tasks = ref([
+  {
+    id: 1,
+    title: '（2024）京0105民初12840号 · 房屋租赁合同解除纠纷',
+    tag: '合同纠纷',
+    status: 'in_progress',
+    stepLabel: '第 2 步：标签判别（选择题）',
+    progress: 55,
+    score: null,
+    due: '本周五 22:00 截止'
+  },
+  {
+    id: 2,
+    title: '（2024）沪0104民初6612号 · 医疗损害责任因果关系案',
+    tag: '侵权责任',
+    status: 'mistake',
+    stepLabel: '已自动批改 · 1 题待订正',
+    progress: 100,
+    score: 82,
+    due: '建议今日复盘'
+  },
+  {
+    id: 3,
+    title: '（2023）浙01刑终412号 · 夜间入户防卫过当边界案',
+    tag: '正当防卫',
+    status: 'in_progress',
+    stepLabel: '第 1 步：要素划分',
+    progress: 20,
+    score: null,
+    due: '下周一 18:00 截止'
+  },
+  {
+    id: 4,
+    title: '（2024）粤0305民初9011号 · 竞业限制违约金酌减案',
+    tag: '劳动争议',
+    status: 'completed',
+    stepLabel: '已完成 · 能力已入档',
+    progress: 100,
+    score: 94,
+    due: '已归档'
+  }
+])
+
+const filteredTasks = computed(() => {
+  return tasks.value.filter((t) => {
+    const matchStatus = statusFilter.value === 'all' || t.status === statusFilter.value
+    const matchTag = tagFilter.value === '全部' || t.tag === tagFilter.value
+    return matchStatus && matchTag
+  })
 })
-const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / 3)))
-const visible = computed(() => filtered.value.slice((page.value - 1) * 3, page.value * 3))
-function setTab(tab) { activeTab.value = tab; page.value = 1 }
-function openTask(task) { selected.value = task }
 </script>
 
 <template>
-  <main class="student-tasks">
-    <div class="tasks-heading">
-      <div><h2>我的任务</h2><p>完成文书标注，在比较与反馈中理解法律论证。</p></div>
-      <label class="tasks-search"><Search :size="23" /><input v-model="search" type="search" placeholder="搜索任务" aria-label="搜索任务" @input="page = 1" /></label>
-    </div>
-
-    <section class="current-task">
-      <span class="current-task-label">当前任务</span>
-      <div class="current-task-main">
-        <div><h3>房屋租赁纠纷的事实与论证分析</h3><p>学习目标：识别论证要素，解释事实与结论之间的关系。</p><span>当前文书 1 / 3&nbsp; · &nbsp;11 月 18 日截止</span></div>
-        <button type="button" class="task-primary" @click="openTask({ title: '房屋租赁纠纷的事实与论证分析', type: '文书标注', status: '进行中', description: '识别论证要素，解释事实与结论之间的关系。', meta: '当前文书 1 / 3 · 11 月 18 日截止', action: '继续标注' })">继续标注 <ArrowRight :size="25" /></button>
+  <div style="display: flex; flex-direction: column; gap: 24px;">
+    <!-- Macro Growth Summary Bar -->
+    <section class="g-card" style="display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 24px; align-items: center;">
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+          <span class="g-badge g-badge-blue"><Sparkles :size="13" /> 法学素养成长</span>
+          <span style="font-size: 13px; color: var(--g-text-muted);">本周已连续训练 4 天</span>
+        </div>
+        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 600;">
+          每一次要素标注，都在训练你的法律论证思维
+        </h2>
+        <p style="margin: 0; font-size: 13px; color: var(--g-text-secondary);">
+          当前综合素养：<strong>事实提炼 86%</strong> · <strong>争点识别 79%</strong> · <strong>论证构建 74%</strong>
+        </p>
       </div>
-      <div class="task-steps" aria-label="任务进度">
-        <div class="task-step finished"><span class="step-node"><Check :size="21" /></span><strong>独立切割</strong></div>
-        <div class="step-connector finished"></div>
-        <div class="task-step finished"><span class="step-node"><Check :size="21" /></span><strong>切割裁定</strong></div>
-        <div class="step-connector finished"></div>
-        <div class="task-step current"><span class="step-node"></span><strong>要素与关系</strong></div>
-        <div class="step-connector"></div>
-        <div class="task-step"><span class="step-node"></span><strong>最终裁定</strong></div>
+
+      <div style="padding: 14px 16px; background: var(--g-bg); border-radius: 12px;">
+        <div style="font-size: 12px; color: var(--g-text-muted); margin-bottom: 4px;">本周已完成案例</div>
+        <div style="font-size: 26px; font-weight: 600; color: var(--g-text-primary);">
+          3 <span style="font-size: 13px; font-weight: 400; color: var(--g-text-muted);">/ 5 篇</span>
+        </div>
+      </div>
+
+      <div
+        style="padding: 14px 16px; background: var(--g-red-tonal); border-radius: 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;"
+        @click="emit('go-mistakes')"
+      >
+        <div>
+          <div style="font-size: 12px; color: var(--g-red); margin-bottom: 4px;">待订正错题</div>
+          <div style="font-size: 26px; font-weight: 600; color: var(--g-red);">2 题</div>
+        </div>
+        <ArrowRight :size="18" color="#d93025" />
       </div>
     </section>
 
-    <div class="task-controls">
-      <div class="task-tabs" role="tablist" aria-label="任务状态"><button v-for="[key,label] in tabs" :key="key" type="button" role="tab" :aria-selected="activeTab === key" :class="{ active: activeTab === key }" @click="setTab(key)">{{ label }}</button></div>
-      <label class="task-sort"><select v-model="sort" aria-label="任务排序"><option value="recent">最近更新</option><option value="oldest">最早更新</option></select><ChevronDown :size="18" /></label>
-    </div>
+    <!-- Filter Bar -->
+    <section style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+      <div style="display: flex; gap: 8px;">
+        <button class="g-chip" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">全部任务</button>
+        <button class="g-chip" :class="{ active: statusFilter === 'in_progress' }" @click="statusFilter = 'in_progress'">进行中</button>
+        <button class="g-chip" :class="{ active: statusFilter === 'mistake' }" @click="statusFilter = 'mistake'">待订正</button>
+        <button class="g-chip" :class="{ active: statusFilter === 'completed' }" @click="statusFilter = 'completed'">已完成</button>
+      </div>
 
-    <div v-if="visible.length" class="task-card-grid">
-      <article v-for="task in visible" :key="task.id" class="task-card">
-        <div class="task-card-top"><span class="task-kind"><FileText v-if="task.type === '文书标注'" :size="25" /><BookOpen v-else :size="25" />{{ task.type }}</span><span class="task-status" :class="task.tab">{{ task.status }}</span></div>
-        <h3>{{ task.title }}</h3><p>{{ task.description }}</p><span class="task-meta">{{ task.meta }}</span>
-        <div class="task-card-actions"><button type="button" class="task-link" @click="openTask(task)">{{ task.tab === 'done' ? '学习记录' : '任务详情' }}</button><button type="button" class="task-outline" :class="{ dark: task.tab === 'waiting' }" @click="openTask(task)">{{ task.action }}</button></div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <button
+          v-for="tag in tags"
+          :key="tag"
+          class="g-chip"
+          :class="{ active: tagFilter === tag }"
+          @click="tagFilter = tag"
+        >
+          {{ tag }}
+        </button>
+      </div>
+    </section>
+
+    <!-- 3-Column Google Classroom Style Cards -->
+    <section style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px;">
+      <article
+        v-for="task in filteredTasks"
+        :key="task.id"
+        class="g-card"
+        style="display: flex; flex-direction: column; justify-content: space-between; gap: 16px; transition: box-shadow 0.15s ease;"
+      >
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <span class="g-badge g-badge-blue">{{ task.tag }}</span>
+            <span
+              v-if="task.status === 'completed'"
+              class="g-badge g-badge-green"
+            ><CheckCircle2 :size="12" /> {{ task.score }} 分</span>
+            <span
+              v-else-if="task.status === 'mistake'"
+              class="g-badge g-badge-red"
+            ><AlertCircle :size="12" /> {{ task.score }} 分 · 待订正</span>
+            <span
+              v-else
+              class="g-badge g-badge-gray"
+            ><Clock :size="12" /> {{ task.due }}</span>
+          </div>
+
+          <h3 style="margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.45;">
+            {{ task.title }}
+          </h3>
+          <div style="font-size: 13px; color: var(--g-text-secondary);">
+            {{ task.stepLabel }}
+          </div>
+        </div>
+
+        <div>
+          <div style="height: 6px; background: var(--g-surface-variant); border-radius: 999px; overflow: hidden; margin-bottom: 14px;">
+            <div
+              :style="{
+                width: task.progress + '%',
+                height: '100%',
+                background: task.status === 'completed' ? 'var(--g-green)' : task.status === 'mistake' ? 'var(--g-red)' : 'var(--g-blue)'
+              }"
+            ></div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end;">
+            <button
+              class="g-btn-primary"
+              style="width: 100%;"
+              type="button"
+              @click="emit('open-workspace', task.title)"
+            >
+              {{ task.status === 'completed' ? '回顾解析' : task.status === 'mistake' ? '进入订正' : '继续训练' }}
+              <ArrowRight :size="16" />
+            </button>
+          </div>
+        </div>
       </article>
-    </div>
-    <div v-else class="tasks-empty"><ClipboardList :size="28" /><span>没有找到符合条件的任务</span></div>
-    <div class="task-pagination"><button type="button" :disabled="page === 1" @click="page--">上一页</button><button v-for="n in pageCount" :key="n" type="button" :class="{ active: page === n }" @click="page = n">{{ n }}</button><button type="button" :disabled="page === pageCount" @click="page++">下一页</button></div>
-
-    <div v-if="selected" class="task-dialog-backdrop" @click.self="selected = null"><section class="task-dialog" role="dialog" aria-modal="true" :aria-label="selected.title"><button class="dialog-close" type="button" aria-label="关闭" @click="selected = null"><X :size="22" /></button><span class="dialog-kind">{{ selected.type }} · {{ selected.status }}</span><h2>{{ selected.title }}</h2><p>{{ selected.description }}</p><div class="dialog-meta">{{ selected.meta }}</div><button class="task-primary" type="button" @click="selected = null">{{ selected.action === '查看成果' ? '查看学习记录' : selected.action || '返回任务' }} <ArrowRight :size="21" /></button></section></div>
-  </main>
+    </section>
+  </div>
 </template>
