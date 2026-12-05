@@ -596,7 +596,7 @@ function applyNodeDragSnap(dragNodes, event) {
     const base = nodes.value.find((node) => node.id === drag.id) || drag
     return { ...base, position: { ...drag.position } }
   })
-  const { positions, hint, guides } = snapNodesGroupPositions(moving, nodes.value)
+  const { positions, hint, guides } = snapNodesGroupPositions(moving, nodes.value, undefined, edges.value)
   nodes.value = nodes.value.map((node) => {
     const nextPos = positions.get(node.id)
     if (!nextPos) return node

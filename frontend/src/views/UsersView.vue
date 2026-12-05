@@ -30,8 +30,8 @@
         </el-form-item>
         <el-form-item label="统一角色">
           <el-select v-model="batchRole" style="width:100%">
-            <el-option label="任务创建者" value="creator" />
-            <el-option label="普通用户" value="user" />
+            <el-option label="教师" value="creator" />
+            <el-option label="学生" value="user" />
           </el-select>
         </el-form-item>
         <el-form-item label="统一密码"><el-input v-model="batchPassword" type="password" show-password placeholder="默认 123456" /></el-form-item>
@@ -58,14 +58,14 @@ const batchLoading = ref(false), batchResults = ref([])
 const roleEditable = computed(() => !form.id || form.id !== auth.user?.id)
 const roleOptions = computed(() => {
   if (form.id && form.id === auth.user?.id) {
-    return [{ label: '超级管理员', value: 'admin' }]
+    return [{ label: '管理员', value: 'admin' }]
   }
   return [
-    { label: '任务创建者', value: 'creator' },
-    { label: '普通用户', value: 'user' }
+    { label: '教师', value: 'creator' },
+    { label: '学生', value: 'user' }
   ]
 })
-const roleText = (row) => row.role === 'admin' ? '超级管理员' : (row.role === 'creator' ? '任务创建者' : '普通用户')
+const roleText = (row) => row.role === 'admin' ? '管理员' : (row.canCreateTask || row.role === 'creator' ? '教师' : '学生')
 function isOnline(row) { if (!row.lastSeen) return false; return Date.now() - new Date(row.lastSeen).getTime() < 120000 }
 async function load() { users.value = await client.get('/users') }
 function open(row) { Object.keys(form).forEach((key) => delete form[key]); Object.assign(form, row ? { ...row, password: '' } : { username: '', realName: '', role: 'user', password: '123456' }); visible.value = true }

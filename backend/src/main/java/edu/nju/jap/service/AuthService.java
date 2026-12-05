@@ -18,6 +18,26 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AuthService {
+    @Transactional
+    public void register(java.util.Map<String, Object> body) {
+        String username = String.valueOf(body.getOrDefault("username", "")).trim();
+        String name = String.valueOf(body.getOrDefault("realName", "")).trim();
+        String password = String.valueOf(body.getOrDefault("password", ""));
+        if (!username.matches("[A-Za-z0-9_]{3,50}") || name.isEmpty() || name.length() > 64)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "账号须为3—50位字母、数字或下划线，并填写姓名");
+        if (password.length() < 8 || password.length() > 128 || !password.equals(body.get("confirmPassword")))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "密码须为8—128位，且两次输入一致");
+        if (sysUserMapper.selectByUsername(username) != null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "账号已存在");
+        SysUser user = new SysUser();
+        user.setUsername(username); user.setRealName(name);
+        user.setPasswordHash(passwordService.hash(password));
+        user.setRole("user"); user.setCanCreateTask(0); user.setStatus(0); user.setIsDeleted(0);
+        try { sysUserMapper.insert(user); }
+        catch (org.springframework.dao.DuplicateKeyException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "账号已存在");
+        }
+    }
     private final SysUserMapper sysUserMapper;
     private final JwtService jwtService;
     private final CurrentUserService currentUserService;

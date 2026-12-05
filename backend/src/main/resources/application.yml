@@ -35,6 +35,10 @@ spring:
       mode: never
 
 jap:
+  ai:
+    base-url: ${AI_BASE_URL:}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
   mail-admin:
     key-file: ${MAIL_CONFIG_KEY_FILE:./data/secure/mail-config.key}
   email-recovery:

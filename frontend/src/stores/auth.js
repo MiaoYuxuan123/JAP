@@ -21,11 +21,21 @@ function loadSession() {
 }
 
 export const useAuthStore = defineStore('auth', {
-  state: () => loadSession(),
+  state: () => ({ ...loadSession(), identityCheckedAt: 0, identityToken: '' }),
   getters: {
     isLoggedIn: (state) => Boolean(state.token && state.user && !isJwtExpired(state.token))
   },
   actions: {
+    async syncIdentity() {
+      const token = this.token
+      if (!this.isLoggedIn || (this.identityToken === token && Date.now() - this.identityCheckedAt < 30000)) return
+      const user = await client.get('/users/me')
+      if (this.token !== token || !user?.id || !user?.role) return
+      this.user = user
+      persistSession(token, user, hasPersistentSession())
+      this.identityToken = token
+      this.identityCheckedAt = Date.now()
+    },
     clearLocalSession() {
       this.token = ''
       this.user = null

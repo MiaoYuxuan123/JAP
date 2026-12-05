@@ -125,6 +125,7 @@ async function openMessage(msg) {
   }
   if (msg.taskId) {
     visible.value = false
+    if (msg.type?.startsWith('TEACHING_')) { router.push(`/learning/tasks/${msg.taskId}`); return }
     if (msg.dataId) {
       router.push(`/tasks/${msg.taskId}/data`)
     } else {

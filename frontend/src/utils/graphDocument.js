@@ -458,6 +458,12 @@ export function applyNodeDragDelta(nodes, edges, deltas) {
       }
     }
 
+    // 旧存档的折点未必带 customWaypoints，仍应随移动端平移。
+    if (!edge.data?.locked && edge.data?.waypoints?.length &&
+        !Object.hasOwn(edge.data, 'customWaypoints') && !edge.data?.points?.length && !edge.data?.path) {
+      const delta = sourceDelta || targetDelta
+      return { ...edge, data: { ...edge.data, waypoints: translateWaypoints(edge.data.waypoints, delta.dx, delta.dy) } }
+    }
     // 锁定的连线或用户手动拉过自定义折点的连线：保留自定义折点不强制覆盖
     if (edge.data?.locked || edge.data?.customWaypoints) {
       return edge
@@ -614,8 +620,16 @@ function collectNodeAlignAnchors(nodes, excludeIds = new Set()) {
   return anchors
 }
 
-export function getSnapAnchorExcludeIds(movingNodes) {
-  return new Set((movingNodes || []).map((node) => node.id))
+export function getSnapAnchorExcludeIds(movingNodes, edges = []) {
+  const excluded = new Set((movingNodes || []).map((node) => node.id))
+  for (const node of movingNodes || []) {
+    if (!isHubNodeType(node.type)) continue
+    for (const edge of edges) {
+      if (edge.source === node.id) excluded.add(edge.target)
+      if (edge.target === node.id) excluded.add(edge.source)
+    }
+  }
+  return excluded
 }
 
 function isHubNode(node) {
@@ -680,10 +694,10 @@ export function snapNodePosition(node, position, allNodes, excludeIds = new Set(
 }
 
 /** 多选拖动时按首个节点中心轴吸附，整组同步偏移 */
-export function snapNodesGroupPositions(movingNodes, allNodes, threshold = ORTHO_SNAP_THRESHOLD) {
+export function snapNodesGroupPositions(movingNodes, allNodes, threshold = ORTHO_SNAP_THRESHOLD, edges = []) {
   if (!movingNodes?.length) return { positions: new Map(), hint: '', guides: { x: null, y: null } }
 
-  const excludeIds = getSnapAnchorExcludeIds(movingNodes)
+  const excludeIds = getSnapAnchorExcludeIds(movingNodes, edges)
   const lead = movingNodes[0]
   const snapped = snapNodePosition(lead, lead.position, allNodes, excludeIds, threshold)
   const dx = snapped.x - lead.position.x

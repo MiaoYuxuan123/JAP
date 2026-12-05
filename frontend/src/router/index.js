@@ -13,17 +13,32 @@ const routes = [
     }
   },
   { path: '/login', component: () => import('../views/LoginView.vue'), meta: { public: true } },
+  { path: '/register', component: () => import('../views/RegisterView.vue'), meta: { public: true } },
+  { path: '/learning', component: () => import('../teaching/HomeView.vue') },
+  { path: '/learning/cases', component: () => import('../teaching/LibraryView.vue') },
+  { path: '/learning/cases/:id', component: () => import('../teaching/MaterialView.vue') },
+  { path: '/learning/tasks', component: () => import('../teaching/TaskView.vue') },
+  { path: '/learning/tasks/:id', component: () => import('../teaching/WorkbenchView.vue') },
+  { path: '/learning/submissions/:id', component: () => import('../teaching/SubmissionView.vue') },
+  { path: '/account', component: () => import('../teaching/ProfileView.vue') },
+  { path: '/teaching', component: () => import('../teaching/HomeView.vue'), meta: { teachingOnly: true } },
+  { path: '/teaching/materials', component: () => import('../teaching/LibraryView.vue'), meta: { teachingOnly: true } },
+  { path: '/teaching/materials/new', component: () => import('../teaching/MaterialView.vue'), meta: { teachingOnly: true } },
+  { path: '/teaching/materials/:id', component: () => import('../teaching/MaterialView.vue'), meta: { teachingOnly: true } },
+  { path: '/teaching/tasks', component: () => import('../teaching/TaskView.vue'), meta: { teachingOnly: true } },
+  { path: '/teaching/tasks/:id', component: () => import('../teaching/WorkbenchView.vue'), meta: { teachingOnly: true } },
+  { path: '/teaching/classes', component: () => import('../teaching/ManagementView.vue'), meta: { teachingOnly: true } },
   { path: '/verify-email', component: () => import('../views/VerifyEmailView.vue'), meta: { public: true } },
   { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { public: true } },
 
   // === 明法智辩 2.0：法学论证能力实训与说理透视核心路由 ===
-  { path: '/learn', component: () => import('../views/learn/StudentHubView.vue') },
+  { path: '/learn', redirect: '/learning' },
   { path: '/learn/cases', component: () => import('../views/learn/CaseLibraryView.vue') },
   { path: '/learn/workbench/:caseCode', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/report/:attemptId', component: () => import('../views/learn/DiagnosticReportView.vue') },
   { path: '/learn/profile', component: () => import('../views/learn/LiteracyProfileView.vue') },
   { path: '/learn/guide', component: () => import('../views/learn/InteractiveGuideView.vue') },
-  { path: '/teach', component: () => import('../views/teach/TeacherHubView.vue') },
+  { path: '/teach', redirect: '/teaching' },
 
   // === 原平台完整保留路由：双人同案思辨 / 科研协同标注与裁定 / 后台资源维护 ===
   { path: '/documents', component: () => import('../views/DocumentsView.vue') },
@@ -54,14 +69,19 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!to.meta.public) auth.ensureSession()
+  if (auth.isLoggedIn && /^\/(learning|teaching|account)(\/|$)/.test(to.path)) {
+    try { await auth.syncIdentity() } catch (e) { if (e.response?.status === 401) auth.clearLocalSession() }
+  }
   if (!to.meta.public && !auth.isLoggedIn) {
     return to.path === '/login' ? true : { path: '/login', query: { redirect: to.fullPath } }
   }
-  if (to.path === '/login' && auth.isLoggedIn) return getDefaultRoute(auth)
+  if (['/login', '/register'].includes(to.path) && auth.isLoggedIn) return getDefaultRoute(auth)
+  if (to.meta.teachingOnly && auth.user?.role !== 'admin' && !auth.user?.canCreateTask) return getDefaultRoute(auth)
   if ((to.meta.adminOnly || ['/users', '/documents', '/configs'].includes(to.path)) && auth.user?.role !== 'admin') {
+    if (to.path === '/mail-settings') return '/tasks'
     return getDefaultRoute(auth)
   }
   if (to.meta.creatorOnly && !auth.user?.canCreateTask) {

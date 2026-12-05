@@ -45,17 +45,21 @@
           <el-button class="login-submit" type="primary" size="large" :loading="loading" @click="submit">
             登录 <span class="submit-arrow">⟶</span>
           </el-button>
+        </el-form>
+          <p class="login-register-prompt">
+            <span>还没有账号？</span>
+            <RouterLink class="login-register-link" to="/register">注册</RouterLink>
+          </p>
           <div class="quick-demo-box">
             <span class="quick-demo-label">课程演示一键切换身份：</span>
             <div class="quick-demo-pills">
               <button type="button" @click="quickLogin('annotator1')">法科生 · 林知夏</button>
               <button type="button" @click="quickLogin('annotator2')">法科生 · 周明远</button>
               <button type="button" @click="quickLogin('creator')">授课教师 · 陈老师</button>
-              <button type="button" @click="quickLogin('reviewer')">裁定助教 · 张助教</button>
+              <button type="button" @click="quickLogin('reviewer')">协同裁定演示账号</button>
               <button type="button" @click="quickLogin('admin')">教研管理员</button>
             </div>
           </div>
-        </el-form>
       </div>
     </section>
 
@@ -154,3 +158,38 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped>
+.login-register-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 16px 0 0;
+  color: #536486;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.login-register-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: #1269f5;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.login-register-link:hover {
+  color: #0752cb;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.login-register-link:focus-visible {
+  outline: 2px solid #1269f5;
+  outline-offset: 2px;
+}
+</style>

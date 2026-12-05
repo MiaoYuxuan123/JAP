@@ -26,6 +26,7 @@ public final class RelationDuplicateValidator {
         Map<String, Relation> bySignature = new LinkedHashMap<>();
         for (Relation relation : relations) {
             if (relation == null) continue;
+            RelationArityValidator.validate(relation.type(), members(relation));
             String signature = signature(relation, byId, new HashSet<>());
             Relation duplicate = bySignature.putIfAbsent(signature, relation);
             if (duplicate != null) {

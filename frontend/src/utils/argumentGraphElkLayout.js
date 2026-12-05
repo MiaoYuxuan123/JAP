@@ -12,7 +12,7 @@
  * - A：反对方 -> ○ -> 被反对方，第二段带箭头。
  * - M：个别判断 -> ⊕ -> 一般判断，第二段带箭头；若个别判断本身是 J，则复用 J 的 ⊕。
  * - J：多个成员无向汇聚到 ⊕；二元横排，多元默认上方汇聚，若成员已在主链中则贴近该成员侧边展开。
- * - I：同一关系只保留在关系列表，不参与自动图示生成。
+ * - I：同一关系的命题合并为一个矩形，不创建独立关系枢纽。
  */
 
 const PROP_H = 34
@@ -77,9 +77,15 @@ class UnionFind {
   }
 }
 
-function createIdentityGroups(propositions) {
+function createIdentityGroups(propositions, relations = []) {
   const propIds = propositions.map((p) => p.propId)
-  return new UnionFind(propIds)
+  const uf = new UnionFind(propIds)
+  for (const rel of relations) {
+    if (relationType(rel) !== 'I') continue
+    const members = relationMembers(rel).filter(id => propIds.includes(id))
+    members.slice(1).forEach(id => uf.union(members[0], id))
+  }
+  return uf
 }
 
 function collectVisiblePropIds(propositions, relations) {
@@ -465,7 +471,7 @@ function boundsFromNodes(nodes) {
 
 function buildManualGraph(propositions = [], relations = []) {
   const rels = filterGraphRelations(propositions || [], relations || [])
-  const visiblePropIds = collectVisiblePropIds(propositions || [], rels)
+  const visiblePropIds = collectVisiblePropIds(propositions || [], relations || [])
   const visibleProps = (propositions || []).filter((p) => visiblePropIds.has(p.propId))
   if (!visibleProps.length && !rels.length) {
     return { nodes: [], edges: [], bounds: { width: 400, height: 220 } }
@@ -473,7 +479,7 @@ function buildManualGraph(propositions = [], relations = []) {
 
   const propMap = new Map(visibleProps.map((p) => [p.propId, p]))
   const relMap = new Map(rels.map((rel, index) => [relationKey(rel, index), rel]))
-  const identityUf = createIdentityGroups(visibleProps)
+  const identityUf = createIdentityGroups(visibleProps, relations)
   const groupedProps = new Map()
   visibleProps.forEach((p) => {
     const root = identityUf.find(p.propId)
@@ -718,6 +724,13 @@ function buildManualGraph(propositions = [], relations = []) {
     y += unit.height + GAP.component
   })
 
+  const represented = new Set(units.flatMap(unit => unit.nodes.filter(n => n.type === 'prop').map(n => n.data.stableId)))
+  for (const [root, members] of groupedProps) {
+    if (members.length < 2 || represented.has(root)) continue
+    const unit = makePropUnit(members[0].propId)
+    units.push(translateUnit(unit, GAP.padding, y))
+    y += unit.height + GAP.component
+  }
   const merged = mergeUnits(units)
   const deduped = mergeDuplicatePropNodes(merged.nodes, merged.edges)
   const dedupedRelations = mergeDuplicateRelationHubs(deduped.nodes, deduped.edges)
@@ -1139,7 +1152,7 @@ function optimizeSharedTargetBranches(nodes, edges) {
             y: (sourceCenter.y + targetCenter.y) / 2
           }
         } else {
-          const side = index % 2 === 1 ? -1 : 1
+          const side = index % 2 === 1 ? 1 : -1
           const level = Math.ceil(index / 2)
           sourceCenter = {
             x: targetCenter.x + side * sideGap * level,

@@ -6,7 +6,8 @@ export async function saveBlobAs(blob, suggestedName, options = {}) {
   const {
     extension = '.zip',
     description = 'ZIP 压缩包',
-    mimeType = 'application/zip'
+    mimeType = 'application/zip',
+    usePicker = true
   } = options
   const ext = extension.startsWith('.') ? extension : `.${extension}`
   const baseName = suggestedName || `download${ext}`
@@ -14,7 +15,7 @@ export async function saveBlobAs(blob, suggestedName, options = {}) {
     ? baseName
     : `${baseName}${ext}`
 
-  if (typeof window.showSaveFilePicker === 'function') {
+  if (usePicker && typeof window.showSaveFilePicker === 'function') {
     const handle = await window.showSaveFilePicker({
       suggestedName: name,
       types: [

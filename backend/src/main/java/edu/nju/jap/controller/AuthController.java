@@ -25,6 +25,12 @@ public class AuthController {
         return ApiResponse.ok("登录成功", authService.login(request));
     }
 
+    @PostMapping("/register")
+    ApiResponse<Void> register(@RequestBody java.util.Map<String, Object> body) {
+        authService.register(body);
+        return ApiResponse.ok("注册成功，请登录", null);
+    }
+
     @PostMapping("/logout")
     ApiResponse<Void> logout(HttpServletRequest request) {
         authService.logout(request);

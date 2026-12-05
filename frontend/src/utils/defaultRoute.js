@@ -1,8 +1,8 @@
 /** 登录后按角色返回默认首页路径 */
 export function getDefaultRoute(auth) {
   if (auth.user?.role === 'admin') return '/documents'
-  if (auth.user?.canCreateTask) return '/teach'
-  return '/learn'
+  if (auth.user?.canCreateTask) return '/teaching'
+  return '/learning'
 }
 
 /** 任务创建者 / 授课教师 */
