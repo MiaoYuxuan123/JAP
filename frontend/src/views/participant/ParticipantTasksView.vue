@@ -2,7 +2,7 @@
   <div class="mf-task-hub">
     <header class="mf-hub-header">
       <div class="mf-hub-title-wrap">
-        <h1 class="mf-hub-title">双人同案思辨任务</h1>
+        <h1 class="mf-hub-title">多人协同标注</h1>
         <p class="mf-hub-subtitle">按截止紧迫度智能排序，一眼锁定待办标注、冲突裁定与临期任务</p>
       </div>
     </header>

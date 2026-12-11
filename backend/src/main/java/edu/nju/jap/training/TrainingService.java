@@ -772,7 +772,7 @@ public class TrainingService implements ApplicationRunner {
                     "level", "success",
                     "category", "法律论证思维表现优异",
                     "title", "三段论骨架完整，事实与规范边界清晰！",
-                    "advice", "你已准确把握本案的争议焦点与说理脉络。建议尝试更高难度的指导性案例，或在『双人同案思辨』中与同学探讨复杂嵌套结构。"
+                    "advice", "你已准确把握本案的争议焦点与说理脉络。建议尝试更高难度的指导性案例，或在『多人协同标注』中与同学探讨复杂嵌套结构。"
             ));
         }
         return cards;

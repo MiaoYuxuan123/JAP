@@ -33,14 +33,15 @@ const routes = [
 
   // === 明法智辩 2.0：法学论证能力实训与说理透视核心路由 ===
   { path: '/learn', component: () => import('../views/learn/StudentHubView.vue') },
-  { path: '/learn/cases', component: () => import('../views/learn/CaseLibraryView.vue') },
+  { path: '/learn/cases', redirect: () => (useAuthStore().user?.role === 'admin' || useAuthStore().user?.canCreateTask) ? '/teaching/materials' : '/learning/cases' },
+  { path: '/learn/assignment/:assignmentId/cases/:caseId', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/workbench/:caseCode', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/report/:attemptId', component: () => import('../views/learn/DiagnosticReportView.vue') },
   { path: '/learn/profile', component: () => import('../views/learn/LiteracyProfileView.vue') },
   { path: '/learn/guide', component: () => import('../views/learn/InteractiveGuideView.vue') },
   { path: '/teach', component: () => import('../views/teach/TeacherHubView.vue'), meta: { teachingOnly: true } },
 
-  // === 原平台完整保留路由：双人同案思辨 / 科研协同标注与裁定 / 后台资源维护 ===
+  // === 独立模块：多人协同标注 / 裁定 / 后台资源维护 ===
   { path: '/documents', component: () => import('../views/DocumentsView.vue') },
   { path: '/configs', component: () => import('../views/ConfigsView.vue') },
   { path: '/users', component: () => import('../views/UsersView.vue') },

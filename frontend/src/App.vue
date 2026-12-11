@@ -4,32 +4,29 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import BrandLogo from './BrandLogo.vue'
 import GoogleAvatar from './components/GoogleAvatar.vue'
-import { Home, BookOpen, ClipboardList, UserRound, Users, FolderOpen, Settings, LogOut, Search, GraduationCap, Library, Compass, Scale } from 'lucide-vue-next'
+import { Home, BookOpen, ClipboardList, UserRound, Users, FolderOpen, Settings, LogOut, Search, Library, Compass, Scale, MessagesSquare } from 'lucide-vue-next'
 import './teaching/teaching.css'
 const auth = useAuthStore(), route = useRoute(), router = useRouter()
 const query = ref('')
 const teacher = computed(() => auth.user?.role === 'admin' || auth.user?.canCreateTask)
 const admin = computed(() => auth.user?.role === 'admin')
-const caseLinks = [['/learn/cases', '标准案例库', Library], ['/learn/guide', '说理指南', Compass]]
+const guideLink = ['/learn/guide', '说理指南', Compass]
 const links = computed(() => admin.value ? [
   ['/documents', '文书管理', FolderOpen], ['/configs', '标签与指南', BookOpen], ['/users', '账号管理', Users], ['/mail-settings', '邮件服务', Settings],
-  ['/teach', '实训看板', GraduationCap], ...caseLinks,
-  ['/teaching', '教学概览', Home], ['/teaching/materials', '案例素材库', FolderOpen], ['/teaching/tasks', '任务管理', ClipboardList], ['/teaching/classes', '班级与学生', Users]
+  ['/tasks', '协同标注', MessagesSquare],
+  ['/teaching', '教学概览', Home], ['/teaching/materials', '案例库', Library], ['/teaching/tasks', '任务管理', ClipboardList], ['/teaching/classes', '班级与学生', Users], guideLink
 ] : teacher.value ? [
-  ['/teaching', '首页', Home], ['/teach', '实训看板', GraduationCap], ...caseLinks,
-  ['/teaching/materials', '案例素材库', FolderOpen], ['/teaching/tasks', '任务管理', ClipboardList], ['/teaching/classes', '班级 / 学生管理', Users], ['/account', '个人中心', UserRound]
+  ['/teaching', '首页', Home], ['/tasks', '协同标注', MessagesSquare], ['/teaching/materials', '案例库', Library], ['/teaching/tasks', '任务管理', ClipboardList], ['/teaching/classes', '班级与学生', Users], guideLink, ['/account', '个人中心', UserRound]
 ] : [
-  ['/learning', '首页', Home], ['/learning/cases', '案例学习', BookOpen], ['/learning/tasks', '我的任务', ClipboardList],
-  ['/learn', '论证实训', GraduationCap], ['/learn/cases', '标准案例库', Library], ['/learn/profile', '素养画像', Scale], ['/learn/guide', '说理指南', Compass],
-  ['/account', '个人中心', UserRound]
+  ['/learning', '首页', Home], ['/tasks', '协同标注', MessagesSquare], ['/learning/cases', '案例库', Library], ['/learning/tasks', '我的任务', ClipboardList],
+  ['/learn/profile', '素养画像', Scale], guideLink, ['/account', '个人中心', UserRound]
 ])
 const exactNav = new Set(['/learning', '/teaching', '/learn', '/teach'])
 const focused = computed(() => Boolean(route.meta.fullscreen || route.meta.immersive))
 function active(path) { return route.path === path || (!exactNav.has(path) && route.path.startsWith(path + '/')) }
 async function logout() { await auth.logout(); await router.replace('/login') }
 function search() {
-  const training = route.path === '/teach' || route.path.startsWith('/learn')
-  const path = training ? '/learn/cases' : (teacher.value ? '/teaching/materials' : '/learning/cases')
+  const path = teacher.value ? '/teaching/materials' : '/learning/cases'
   router.push({ path, query: { q: query.value } })
 }
 watch(() => [auth.user?.role, auth.user?.canCreateTask], () => {

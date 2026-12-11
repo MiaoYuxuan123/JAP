@@ -30,10 +30,16 @@ public class TeachingController {
     @PostMapping("/materials/{id}/study") public ApiResponse<?> study(HttpServletRequest r,@PathVariable long id){materials.study(user(r),id);return ApiResponse.ok("学习记录已保存",null);}
     @PostMapping("/materials") public ApiResponse<?> createMaterial(HttpServletRequest r,@RequestBody Map<String,Object>b){return ApiResponse.ok(materials.save(user(r),null,b));}
     @PutMapping("/materials/{id}") public ApiResponse<?> editMaterial(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){return ApiResponse.ok(materials.save(user(r),id,b));}
+    @DeleteMapping("/materials/{id}") public ApiResponse<?> deleteMaterial(HttpServletRequest r,@PathVariable long id){materials.delete(user(r),id);return ApiResponse.ok("案例已删除",null);}
+    @PostMapping("/materials/{id}/gold") public ApiResponse<?> openGold(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(materials.openGold(user(r),id));}
+    @PostMapping("/materials/{id}/gold/adopt") public ApiResponse<?> adoptGold(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(materials.adoptGold(user(r),id));}
     @GetMapping("/assignments") public ApiResponse<?> tasks(HttpServletRequest r){return ApiResponse.ok(tasks.list(user(r)));}
     @GetMapping("/legacy-assignments") public ApiResponse<?> legacy(HttpServletRequest r){return ApiResponse.ok(tasks.legacy(user(r)));}
     @PostMapping("/assignments") public ApiResponse<?> create(HttpServletRequest r,@RequestBody Map<String,Object>b){return ApiResponse.ok(tasks.create(user(r),b));}
     @GetMapping("/assignments/{id}") public ApiResponse<?> detail(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(tasks.detail(user(r),id));}
+    @GetMapping("/assignments/{id}/cases/{caseId}") public ApiResponse<?> caseView(HttpServletRequest r,@PathVariable long id,@PathVariable long caseId){return ApiResponse.ok(tasks.caseView(user(r),id,caseId));}
+    @PutMapping("/assignments/{id}/cases/{caseId}/draft") public ApiResponse<?> draftCase(HttpServletRequest r,@PathVariable long id,@PathVariable long caseId,@RequestBody Map<String,Object>b){tasks.draftCase(user(r),id,caseId,b);return ApiResponse.ok("草稿已保存",null);}
+    @PostMapping("/assignments/{id}/cases/{caseId}/submissions") public ApiResponse<?> submitCase(HttpServletRequest r,@PathVariable long id,@PathVariable long caseId,@RequestBody Map<String,Object>b){return ApiResponse.ok(tasks.submitCase(user(r),id,caseId,b));}
     @PutMapping("/assignments/{id}") public ApiResponse<?> update(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){return ApiResponse.ok(tasks.update(user(r),id,b));}
     @PostMapping("/assignments/{id}/supplement") public ApiResponse<?> supplement(HttpServletRequest r,@PathVariable long id){tasks.supplement(user(r),id);return ApiResponse.ok("已向新成员补发任务",null);}
     @PutMapping("/assignments/{id}/draft") public ApiResponse<?> draft(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){tasks.draft(user(r),id,b);return ApiResponse.ok("草稿已保存",null);}

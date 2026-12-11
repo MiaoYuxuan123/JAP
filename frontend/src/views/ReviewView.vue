@@ -5,7 +5,7 @@
         <el-button class="review-back-btn" @click="goHeaderBack">
           ← {{ isComparePage ? (route.query.return === 'results' ? '返回定稿结果' : '返回裁定台') : '返回文书列表' }}
         </el-button>
-        <span class="mf-wb-badge">{{ isComparePage ? '双人差异比对' : '冲突裁定台' }}</span>
+        <span class="mf-wb-badge">{{ isComparePage ? '多人差异比对' : '冲突裁定台' }}</span>
         <h1>{{ currentDoc?.document?.title || '选择文书' }}</h1>
         <el-button v-if="guideAttachmentName" size="small" type="primary" plain @click="openAttachment">
           标注指南
@@ -38,7 +38,7 @@
             全景图谱
           </button>
         </div>
-        <el-button v-if="!isComparePage" type="primary" plain @click="openComparison">双人差异比对</el-button>
+        <el-button v-if="!isComparePage" type="primary" plain @click="openComparison">多人差异比对</el-button>
         <el-select v-model="currentDocId" class="review-doc-select" placeholder="切换文书">
           <el-option
               v-for="item in review.documents"

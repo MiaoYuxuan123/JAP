@@ -42,4 +42,80 @@ public class TeachingMaterialService {
         }
         return detail(u,id);
     }
+    @Transactional public void delete(User u,long id){
+        requireTeacher(u);
+        var row=s.one("SELECT * FROM teaching_material WHERE id=? FOR UPDATE",id);
+        owner(u,row.get("ownerId"));
+        int used=s.db.queryForObject("SELECT COUNT(*) FROM teaching_assignment_case WHERE material_id=?",Integer.class,id);
+        if(used>0)throw error(400,"该案例已被班级任务使用，不能删除");
+        s.db.update("DELETE FROM teaching_study WHERE material_id=?",id);
+        s.db.update("DELETE FROM teaching_material WHERE id=?",id);
+    }
+    @Transactional public Map<String,Object> openGold(User u,long id){
+        requireTeacher(u);
+        var row=s.one("SELECT * FROM teaching_material WHERE id=? FOR UPDATE",id);
+        owner(u,row.get("ownerId"));
+        if(str(row,"body").isBlank())throw error(400,"请先保存案例正文，再编写标准答案");
+        if(row.get("goldTaskId")!=null && row.get("goldDocumentId")!=null){
+            int existing=s.db.queryForObject("SELECT COUNT(*) FROM task_document WHERE id=? AND task_id=?",Integer.class,row.get("goldDocumentId"),row.get("goldTaskId"));
+            if(existing>0)return Map.of("taskId",num(row.get("goldTaskId")),"dataId",num(row.get("goldDocumentId")));
+        }
+        String goldTitle="标准答案："+str(row,"title"); if(goldTitle.length()>100) goldTitle=goldTitle.substring(0,100);
+        String fileName=str(row,"title"); if(fileName.isBlank()) fileName="案例正文"; if(fileName.length()>255) fileName=fileName.substring(0,255);
+        long taskId=s.insert("INSERT INTO task(title,description,status,workflow_version,creator_id,guide_version_id) VALUES(?,?,'标注中',2,?,1)",goldTitle,"教师独自完成标注后写回案例库",u.id);
+        s.db.update("INSERT INTO task_member(task_id,user_id,role_in_task) VALUES(?,?,'标注员')",taskId,u.id);
+        long dataId=s.insert("INSERT INTO task_document(task_id,source_type,file_name,extracted_text,status) VALUES(?,'UPLOAD',?,?,'标注中')",taskId,fileName,str(row,"body"));
+        s.db.update("UPDATE teaching_material SET gold_task_id=?,gold_document_id=? WHERE id=?",taskId,dataId,id);
+        return Map.of("taskId",taskId,"dataId",dataId);
+    }
+    @Transactional public Map<String,Object> adoptGold(User u,long id){
+        requireTeacher(u);
+        var row=s.one("SELECT * FROM teaching_material WHERE id=? FOR UPDATE",id);
+        owner(u,row.get("ownerId"));
+        if(row.get("goldTaskId")==null||row.get("goldDocumentId")==null)throw error(400,"请先打开标注工作台编写标准答案");
+        long taskId=num(row.get("goldTaskId")), docId=num(row.get("goldDocumentId"));
+        var annotations=s.list("SELECT id FROM annotation WHERE task_id=? AND document_id=? AND user_id=? AND record_type='ANNOTATION' ORDER BY (status='DRAFT'), id DESC",taskId,docId,u.id);
+        if(annotations.isEmpty())throw error(400,"标注工作台还没有可写回的要素，请先划选并保存");
+        long annotationId=num(annotations.get(0).get("id"));
+        var props=s.list("SELECT display_id,start_pos,end_pos,selected_text,label_l1,label_l2 FROM proposition WHERE annotation_id=? ORDER BY sequence_no",annotationId);
+        if(props.isEmpty())throw error(400,"请至少标注一个要素后再写回案例库");
+        List<Map<String,Object>> propositions=new ArrayList<>();
+        Map<String,String> propIds=new LinkedHashMap<>();
+        int n=1;
+        for(var p:props){
+            String propId=goldId(str(p,"displayId"),"P"+n);
+            String tag=goldTag(str(p,"labelL2"),str(p,"labelL1"));
+            propositions.add(Map.of("propId",propId,"text",str(p,"selectedText"),"startPos",num(p.get("startPos")),"endPos",num(p.get("endPos")),"tag",tag));
+            propIds.put(String.valueOf(p.get("displayId")),propId);
+            n++;
+        }
+        var rels=s.list("SELECT id,display_id,relation_type FROM argument_relation WHERE annotation_id=? ORDER BY sequence_no",annotationId);
+        List<Map<String,Object>> relations=new ArrayList<>();
+        int rno=1;
+        for(var rel:rels){
+            var members=s.list("SELECT p.display_id prop_display, rm.member_order FROM relation_member rm LEFT JOIN proposition p ON p.id=rm.proposition_id WHERE rm.relation_id=? ORDER BY rm.member_order",rel.get("id"));
+            List<String> ids=new ArrayList<>();
+            for(var member:members){String shown=propIds.get(String.valueOf(member.get("propDisplay"))); if(shown!=null) ids.add(shown);}
+            if(ids.size()<2) continue;
+            relations.add(Map.of("relId",goldId(str(rel,"displayId"),"R"+rno),"type",goldRelation(str(rel,"relationType")),"members",ids));
+            rno++;
+        }
+        String body=str(row,"body");
+        Map<String,Object> standard=new LinkedHashMap<>();
+        standard.put("propositions",propositions); standard.put("relations",relations);
+        TeachingGrader.validateStandard(body,standard);
+        s.db.update("UPDATE teaching_material SET standard_json=?,revision=revision+1 WHERE id=?",s.write(standard),id);
+        return detail(u,id);
+    }
+    String goldId(String raw,String fallback){
+        String value=raw==null?"":raw.trim();
+        if(!value.matches("[A-Za-z][A-Za-z0-9_-]{0,63}")) value=fallback;
+        return value;
+    }
+    String goldTag(String l2,String l1){
+        if(TeachingGrader.TAGS.contains(l2)) return l2;
+        if(TeachingGrader.TAGS.contains(l1)) return l1;
+        return switch(l1==null?"":l1){case "SF","事实"->"SF"; case "GF"->"GF"; case "SM","结论"->"SM"; default->"GM";};
+    }
+    String goldRelation(String type){String value=type==null?"":type.trim().toUpperCase(Locale.ROOT); return TeachingGrader.RELATIONS.contains(value)?value:"S";}
 }

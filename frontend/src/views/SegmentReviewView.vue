@@ -7,7 +7,7 @@
         <h1>{{ currentDoc?.document?.title || '选择文书' }}</h1>
       </div>
       <div class="review-header-right">
-        <el-button v-if="currentDoc && !compareMode" type="primary" plain @click="compareMode = true">双人差异比对</el-button>
+        <el-button v-if="currentDoc && !compareMode" type="primary" plain @click="compareMode = true">多人差异比对</el-button>
         <el-select
           v-model="currentDocId"
           class="review-doc-select"

@@ -9,10 +9,10 @@
       </div>
       <div style="display: flex; gap: 10px">
         <button type="button" class="mf-btn-outline" @click="router.push('/tasks')">
-          双人协同标注任务 →
+          多人协同标注 →
         </button>
-        <button type="button" class="mf-btn-primary" @click="createVisible = true">
-          ＋ 发布新实训任务
+        <button type="button" class="mf-btn-primary" @click="router.push('/teaching/tasks')">
+          发布班级任务
         </button>
       </div>
     </div>

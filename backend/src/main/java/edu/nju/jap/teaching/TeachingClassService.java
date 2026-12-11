@@ -53,6 +53,7 @@ public class TeachingClassService {
         s.db.update("DELETE sub FROM teaching_submission sub JOIN teaching_assignment a ON sub.assignment_id=a.id WHERE a.class_id=?",id);
         s.db.update("DELETE aa FROM teaching_assignee aa JOIN teaching_assignment a ON aa.assignment_id=a.id WHERE a.class_id=?",id);
         s.db.update("DELETE msg FROM message msg JOIN teaching_assignment a ON msg.task_id=a.id WHERE a.class_id=? AND msg.type IN ('TEACHING_TASK','TEACHING_COMMENT','TEACHING_REMINDER')",id);
+        s.db.update("DELETE c FROM teaching_assignment_case c JOIN teaching_assignment a ON c.assignment_id=a.id WHERE a.class_id=?",id);
         s.db.update("DELETE FROM teaching_assignment WHERE class_id=?",id);
         s.db.update("DELETE FROM teaching_member WHERE class_id=?",id);
         s.db.update("DELETE FROM teaching_class WHERE id=?",id);

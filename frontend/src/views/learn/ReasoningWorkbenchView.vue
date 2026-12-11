@@ -4,7 +4,7 @@
     <header class="wb-topbar">
       <div class="wb-top-left">
         <button type="button" class="wb-back-btn" @click="goBack">
-          <ArrowLeft :size="17" /> 返回案例库
+          <ArrowLeft :size="17" /> {{ route.params.assignmentId ? '返回任务' : '返回案例库' }}
         </button>
         <div class="wb-title-block">
           <span class="wb-case-code">{{ caseData.caseCode }} · {{ caseData.difficulty }}</span>
@@ -13,7 +13,7 @@
       </div>
 
       <!-- 四模式即时切换器 -->
-      <div class="wb-mode-switcher" role="tablist" aria-label="实训模式切换">
+      <div v-if="!route.params.assignmentId" class="wb-mode-switcher" role="tablist" aria-label="实训模式切换">
         <button
           v-for="m in modes"
           :key="m.key"
@@ -44,7 +44,7 @@
             <Redo2 :size="16" />
           </button>
           <button type="button" class="mf-btn-primary" :disabled="submitting" @click="openSubmitModal">
-            <Sparkles :size="15" /> 提交并对照专家图谱
+            <Sparkles :size="15" /> {{ route.params.assignmentId ? '提交作答' : '提交并对照专家图谱' }}
           </button>
         </template>
         <template v-else>
@@ -510,7 +510,11 @@ const relationTypes = [
   { code: 'I', symbol: '＝', label: '语义同一', tip: '前后重述同一判断' }
 ]
 
-const currentMode = computed(() => String(route.query.mode || 'XRAY').toUpperCase())
+const assignmentMode = ref('')
+const currentMode = computed(() => {
+  if (route.params.assignmentId) return String(assignmentMode.value || route.query.mode || 'FULL_GRAPH').toUpperCase()
+  return String(route.query.mode || 'XRAY').toUpperCase()
+})
 
 const currentModeHint = computed(() => {
   return {
@@ -873,20 +877,36 @@ function humanizeRelation(r) {
 }
 
 function switchMode(nextMode) {
+  if (route.params.assignmentId) return
   router.replace({ path: `/learn/workbench/${route.params.caseCode}`, query: { ...route.query, mode: nextMode } })
 }
 
 function goBack() {
-  router.push('/learn/cases')
+  if (route.params.assignmentId) { router.push('/learning/tasks'); return }
+  router.push('/learning/cases')
 }
 
+const hydrating = ref(false)
+let draftTimer = null
 async function loadCase() {
   loading.value = true
+  hydrating.value = true
   spotlightPropId.value = ''
   activeRelationId.value = ''
   undoStack.value = []
   redoStack.value = []
   try {
+    if (route.params.assignmentId) {
+      const data = await client.get(`/teaching/assignments/${route.params.assignmentId}/cases/${route.params.caseId}`)
+      assignmentMode.value = data.lockedMode || 'FULL_GRAPH'
+      caseData.value = data
+      const draft = data.draft
+      propositions.value = (draft?.propositions?.length || draft?.relations?.length) ? (draft.propositions || []) : (data.propositions || [])
+      relations.value = (draft?.propositions?.length || draft?.relations?.length) ? (draft.relations || []) : (data.relations || [])
+      activePropId.value = propositions.value[0]?.propId || ''
+      builderTab.value = currentMode.value === 'XRAY' ? 'list' : 'relation'
+      return
+    }
     const code = route.params.caseCode
     const res = await client.get(`/training/cases/${code}`, { params: { mode: currentMode.value } })
     const data = res?.caseCode ? res : (res?.data?.data || res?.data || {})
@@ -909,6 +929,7 @@ async function loadCase() {
     builderTab.value = currentMode.value === 'XRAY' ? 'list' : 'relation'
   } finally {
     loading.value = false
+    hydrating.value = false
   }
 }
 
@@ -923,6 +944,17 @@ function openSubmitModal() {
 async function submitAttemptNow() {
   submitting.value = true
   try {
+    if (route.params.assignmentId) {
+      const res = await client.post(`/teaching/assignments/${route.params.assignmentId}/cases/${route.params.caseId}/submissions`, {
+        requestKey: crypto.randomUUID(),
+        propositions: propositions.value,
+        relations: relations.value
+      })
+      submitModalVisible.value = false
+      ElMessage.success('已提交，可以查看批改结果')
+      router.push(`/learning/submissions/${res.id}`)
+      return
+    }
     const payload = {
       caseCode: caseData.value.caseCode,
       taskId: route.query.taskId ? Number(route.query.taskId) : null,
@@ -941,7 +973,17 @@ async function submitAttemptNow() {
   }
 }
 
-watch(() => [route.params.caseCode, route.query.mode], loadCase, { immediate: true })
+watch([propositions, relations], () => {
+  if (!route.params.assignmentId || hydrating.value || loading.value) return
+  clearTimeout(draftTimer)
+  draftTimer = setTimeout(() => {
+    client.put(`/teaching/assignments/${route.params.assignmentId}/cases/${route.params.caseId}/draft`, {
+      propositions: propositions.value,
+      relations: relations.value
+    }).catch(() => {})
+  }, 800)
+}, { deep: true })
+watch(() => [route.params.caseCode, route.params.assignmentId, route.params.caseId, route.query.mode], loadCase, { immediate: true })
 </script>
 
 <style scoped>

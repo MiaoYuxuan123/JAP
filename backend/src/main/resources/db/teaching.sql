@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS teaching_assignment (
  mode VARCHAR(32) NOT NULL, deadline TIMESTAMP NULL, allow_retry INT NOT NULL,
  snapshot_json LONGTEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS teaching_assignment_case (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, assignment_id BIGINT NOT NULL, material_id BIGINT NOT NULL,
+ sort_order INT NOT NULL DEFAULT 0, snapshot_json LONGTEXT NOT NULL,
+ UNIQUE KEY uk_assignment_material (assignment_id, material_id)
+);
 CREATE TABLE IF NOT EXISTS teaching_assignee (
  assignment_id BIGINT NOT NULL, user_id BIGINT NOT NULL, reminded INT NOT NULL DEFAULT 0,
  PRIMARY KEY(assignment_id,user_id)

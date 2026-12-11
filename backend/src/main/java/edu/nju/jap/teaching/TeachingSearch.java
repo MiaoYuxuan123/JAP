@@ -24,7 +24,7 @@ public class TeachingSearch {
     static double cosine(Map<String,Double> a,Map<String,Double> b){double aa=0,bb=0,dot=0;for(var e:a.entrySet()){aa+=e.getValue()*e.getValue();dot+=e.getValue()*b.getOrDefault(e.getKey(),0.0);}for(double v:b.values())bb+=v*v;return aa==0||bb==0?0:dot/Math.sqrt(aa*bb);}
     static String document(Map<String,Object> m){return str(m,"title")+" "+str(m,"caseNo")+" "+m.get("tags")+" "+str(m,"body");}
     Map<String,Double> idf(List<Map<String,Object>> docs){Map<String,Double> df=new HashMap<>();for(var d:docs)terms(document(d)).keySet().forEach(k->df.merge(k,1.0,Double::sum));df.replaceAll((k,v)->Math.log((docs.size()+1.0)/(v+1))+1);return df;}
-    static Map<String,Object> source(Map<String,Object> m){return new LinkedHashMap<>(Map.of("id",m.get("id"),"title",m.get("title"),"tags",m.get("tags"),"caseNo",Objects.toString(m.get("caseNo"),""),"snippet",str(m,"body").substring(0,Math.min(240,str(m,"body").length())),"url","/learning/cases/"+m.get("id")));}
+    static Map<String,Object> source(Map<String,Object> m){var row=new LinkedHashMap<String,Object>();row.put("id",m.get("id"));row.put("title",m.get("title"));row.put("tags",m.get("tags"));row.put("caseNo",Objects.toString(m.get("caseNo"),""));row.put("seedCode",Objects.toString(m.get("seedCode"),""));row.put("canEdit",m.get("canEdit"));row.put("snippet",str(m,"body").substring(0,Math.min(240,str(m,"body").length())));row.put("url","/learning/cases/"+m.get("id"));return row;}
     public List<Map<String,Object>> search(User u,String query,String tag){
         return search(u,query,tag,false);
     }

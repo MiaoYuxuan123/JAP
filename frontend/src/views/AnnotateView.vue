@@ -4,9 +4,10 @@
       <div class="annotate-workbar">
         <div class="annotate-workbar-left">
           <el-button class="annotate-back-btn" @click="goBack">
-            ← {{ isArbitration ? '返回裁定台' : '返回文书列表' }}
+            ← {{ route.query.goldMaterial ? '返回案例' : (isArbitration ? '返回裁定台' : '返回文书列表') }}
           </el-button>
-          <span class="mf-wb-badge">{{ isArbitration ? '裁定修订' : '协同标注' }}</span>
+          <el-button v-if="route.query.goldMaterial" type="primary" @click="adoptGold">写入案例标准答案</el-button>
+          <span class="mf-wb-badge">{{ route.query.goldMaterial ? '标准答案编写' : (isArbitration ? '裁定修订' : '协同标注') }}</span>
           <div class="annotate-title-group">
             <strong>{{ data.document.title }}</strong>
           </div>
@@ -502,12 +503,24 @@ async function confirmLeave() {
 async function goBack() {
   const taskId = route.params.taskId
   const dataId = route.params.dataId
-  const target = isArbitration.value
+  const target = route.query.goldMaterial
+      ? `/teaching/materials/${route.query.goldMaterial}`
+      : isArbitration.value
       ? (route.query.returnTo || `/review/${taskId}?docId=${dataId}&select=final`)
       : `/tasks/${taskId}/data`
   if (!(await confirmLeave())) return
   skipLeaveGuard.value = true
   router.push(target)
+}
+
+async function adoptGold() {
+  const materialId = route.query.goldMaterial
+  if (!materialId) return
+  await submit(true)
+  await client.post(`/teaching/materials/${materialId}/gold/adopt`)
+  skipLeaveGuard.value = true
+  ElMessage.success('标准答案已写回案例库')
+  router.push(`/teaching/materials/${materialId}`)
 }
 
 onBeforeRouteLeave(async (_to, _from, next) => {

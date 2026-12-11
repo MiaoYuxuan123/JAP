@@ -3,7 +3,7 @@
     <section class="mf-task-banner">
       <div class="mf-task-banner-left">
         <button type="button" class="mf-back-link" @click="$router.push('/tasks')">
-          ← 返回双人思辨列表
+          ← 返回协同标注列表
         </button>
         <div class="mf-task-head">
           <span
