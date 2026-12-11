@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
 import java.sql.Timestamp;
 import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import static edu.nju.jap.teaching.TeachingStore.*;
 
@@ -60,8 +61,13 @@ public class TeachingAssignmentService {
     void assign(long task,long user,String title){
         if(s.db.queryForObject("SELECT COUNT(*) FROM teaching_assignee WHERE assignment_id=? AND user_id=?",Integer.class,task,user)>0)return;
         s.db.update("INSERT INTO teaching_assignee(assignment_id,user_id) VALUES(?,?)",task,user);
-        notify(user,"TEACHING_TASK","新任务："+title,"任务已分配，请进入我的任务查看。",task);
+        notify(user,"TEACHING_TASK","新任务："+title,taskLine(taskInfo(task))+"。请打开该任务完成。",task);
     }
+    static final DateTimeFormatter DUE=DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.of("Asia/Shanghai"));
+    Map<String,Object> taskInfo(long id){return s.one("SELECT a.title,a.mode,a.deadline,c.name class_name FROM teaching_assignment a JOIN teaching_class c ON a.class_id=c.id WHERE a.id=?",id);}
+    String modeLabel(String mode){return switch(mode){case "SEGMENTATION"->"文本切割";case "LABEL"->"标签选择";case "RELATION"->"关系选择";case "FULL_GRAPH"->"综合解构";default->mode==null||mode.isBlank()?"训练任务":mode;};}
+    String dueText(Object deadline){return deadline instanceof Timestamp t?DUE.format(t.toInstant()):"不限时";}
+    String taskLine(Map<String,Object> a){return "任务「"+a.get("title")+"」· 班级「"+a.get("className")+"」· "+modeLabel(str(a,"mode"))+" · 截止 "+dueText(a.get("deadline"));}
     void notify(long user,String type,String title,String content,long task){
         messages.send(user,type,title.substring(0,Math.min(255,title.length())),content.substring(0,Math.min(1800,content.length())),Math.toIntExact(task),null,null);
     }
@@ -141,7 +147,8 @@ public class TeachingAssignmentService {
         if(comment.isBlank()||comment.length()>5000)throw error(400,"评语须为1—5000字");
         var sub=submission(u,id);owned(u,num(sub.get("assignmentId")));
         s.db.update("UPDATE teaching_submission SET teacher_comment=? WHERE id=?",comment,id);
-        notify(num(sub.get("userId")),"TEACHING_COMMENT","收到教师评语",comment,num(sub.get("assignmentId")));
+        var info=taskInfo(num(sub.get("assignmentId")));
+        notify(num(sub.get("userId")),"TEACHING_COMMENT","收到教师评语："+info.get("title"),taskLine(info)+"\n"+comment,num(sub.get("assignmentId")));
     }
     public List<Map<String,Object>> mistakes(User u){
         var rows=s.list("SELECT m.*,a.title FROM teaching_mistake m JOIN teaching_assignment a ON m.assignment_id=a.id WHERE m.user_id=? ORDER BY m.updated_at DESC,m.id DESC",u.id);
@@ -164,8 +171,8 @@ public class TeachingAssignmentService {
     @Scheduled(fixedDelay=60000, initialDelay=60000)
     public void remind(){
         // Separate tables keep teaching reminders apart from the legacy workflow.
-        var rows=s.list("SELECT a.id,a.title,aa.user_id FROM teaching_assignment a JOIN teaching_assignee aa ON a.id=aa.assignment_id JOIN teaching_class c ON a.class_id=c.id WHERE c.archived=0 AND aa.reminded=0 AND a.deadline>CURRENT_TIMESTAMP AND a.deadline<? AND NOT EXISTS(SELECT 1 FROM teaching_submission sub WHERE sub.assignment_id=a.id AND sub.user_id=aa.user_id)",Timestamp.from(Instant.now().plusSeconds(86400)));
+        var rows=s.list("SELECT a.id,a.title,a.mode,a.deadline,c.name class_name,aa.user_id FROM teaching_assignment a JOIN teaching_assignee aa ON a.id=aa.assignment_id JOIN teaching_class c ON a.class_id=c.id WHERE c.archived=0 AND aa.reminded=0 AND a.deadline>CURRENT_TIMESTAMP AND a.deadline<? AND NOT EXISTS(SELECT 1 FROM teaching_submission sub WHERE sub.assignment_id=a.id AND sub.user_id=aa.user_id)",Timestamp.from(Instant.now().plusSeconds(86400)));
         for(var r:rows)if(s.db.update("UPDATE teaching_assignee SET reminded=1 WHERE assignment_id=? AND user_id=? AND reminded=0",r.get("id"),r.get("userId"))==1)
-            notify(num(r.get("userId")),"TEACHING_REMINDER","任务即将截止："+r.get("title"),"任务将在24小时内截止，请及时提交。",num(r.get("id")));
+            notify(num(r.get("userId")),"TEACHING_REMINDER","任务即将截止："+r.get("title"),taskLine(r)+"。将在24小时内截止，请及时提交。",num(r.get("id")));
     }
 }

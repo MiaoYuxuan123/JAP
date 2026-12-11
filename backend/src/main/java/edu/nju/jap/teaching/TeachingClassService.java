@@ -18,11 +18,45 @@ public class TeachingClassService {
     Map<String,Object> owned(User u,long id){var c=s.one("SELECT * FROM teaching_class WHERE id=?",id);owner(u,c.get("ownerId"));return c;}
     @Transactional public Map<String,Object> save(User u,Long id,Map<String,Object> b){
         requireTeacher(u); String name=required(b,"name",128);
-        if(id==null)id=s.insert("INSERT INTO teaching_class(name,owner_id,join_code) VALUES(?,?,?)",name,u.id,code());
-        else {owned(u,id);s.db.update("UPDATE teaching_class SET name=?,archived=? WHERE id=?",name,yes(b.get("archived"))?1:0,id);}
-        return s.one("SELECT * FROM teaching_class WHERE id=?",id);
+        String join=normalizeCode(b.get("joinCode"));
+        try{
+            if(id==null){
+                if(join.isEmpty())join=code();
+                ensureCodeFree(join,null);
+                id=s.insert("INSERT INTO teaching_class(name,owner_id,join_code) VALUES(?,?,?)",name,u.id,join);
+            }else{
+                owned(u,id);
+                if(join.isEmpty())s.db.update("UPDATE teaching_class SET name=? WHERE id=?",name,id);
+                else{ensureCodeFree(join,id);s.db.update("UPDATE teaching_class SET name=?,join_code=? WHERE id=?",name,join,id);}
+            }
+        }catch(org.springframework.dao.DuplicateKeyException ex){throw error(400,"加入码已被使用");}
+        return s.one("SELECT c.*, (SELECT COUNT(*) FROM teaching_member m WHERE m.class_id=c.id) student_count FROM teaching_class c WHERE c.id=?",id);
+    }
+    String normalizeCode(Object raw){
+        if(raw==null)return "";
+        String value=String.valueOf(raw).trim().toUpperCase(Locale.ROOT);
+        if(value.isEmpty()||"NULL".equals(value))return "";
+        if(!value.matches("[A-Z0-9]{4,32}"))throw error(400,"加入码需为4—32位字母或数字");
+        return value;
+    }
+    void ensureCodeFree(String code,Long exceptId){
+        var rows=s.list("SELECT id FROM teaching_class WHERE join_code=?",code);
+        if(!rows.isEmpty()&&(exceptId==null||num(rows.get(0).get("id"))!=exceptId))throw error(400,"加入码已被使用");
     }
     String code(){return UUID.randomUUID().toString().replace("-","").substring(0,16).toUpperCase(Locale.ROOT);}
+    @Transactional public void delete(User u,long id){
+        requireTeacher(u);
+        s.one("SELECT id FROM teaching_class WHERE id=? FOR UPDATE",id);
+        owned(u,id);
+        s.db.update("DELETE m FROM teaching_mistake m JOIN teaching_assignment a ON m.assignment_id=a.id WHERE a.class_id=?",id);
+        s.db.update("DELETE d FROM teaching_draft d JOIN teaching_assignment a ON d.assignment_id=a.id WHERE a.class_id=?",id);
+        s.db.update("DELETE sub FROM teaching_submission sub JOIN teaching_assignment a ON sub.assignment_id=a.id WHERE a.class_id=?",id);
+        s.db.update("DELETE aa FROM teaching_assignee aa JOIN teaching_assignment a ON aa.assignment_id=a.id WHERE a.class_id=?",id);
+        s.db.update("DELETE msg FROM message msg JOIN teaching_assignment a ON msg.task_id=a.id WHERE a.class_id=? AND msg.type IN ('TEACHING_TASK','TEACHING_COMMENT','TEACHING_REMINDER')",id);
+        s.db.update("DELETE FROM teaching_assignment WHERE class_id=?",id);
+        s.db.update("DELETE FROM teaching_member WHERE class_id=?",id);
+        s.db.update("DELETE FROM teaching_class WHERE id=?",id);
+    }
     @Transactional public Map<String,Object> resetCode(User u,long id){owned(u,id);s.db.update("UPDATE teaching_class SET join_code=? WHERE id=?",code(),id);return s.one("SELECT join_code FROM teaching_class WHERE id=?",id);}
     public List<Map<String,Object>> members(User u,long id){
         owned(u,id);

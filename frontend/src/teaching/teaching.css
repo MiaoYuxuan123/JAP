@@ -29,6 +29,29 @@
   display: flex !important;
   justify-content: center !important;
 }
+.message-board .message-item { padding: 14px 0; border-bottom: 1px solid #eef0f3; }
+.message-board .message-item:last-child { border-bottom: 0; }
+.message-board .message-item.unread { background: #f8fbff; margin: 0 -12px; padding: 14px 12px; border-radius: 12px; border-bottom-color: transparent; }
+.message-item-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.message-item-top strong { font-size: 15px; line-height: 1.45; }
+.message-item-top time { color: #5f6368; font-size: 12px; white-space: nowrap; }
+.message-copy { margin: 8px 0; color: #202124; font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
+.message-task { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.message-task span { background: #e8f0fe; color: #174ea6; border-radius: 999px; padding: 4px 10px; font-size: 13px; line-height: 1.4; }
+.class-join { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.class-join .el-input { flex: 1; max-width: 420px; }
+.class-home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 20px; }
+.class-home-card { min-height: 168px; padding: 24px; border-radius: 16px; background: #f7f9fc; border: 1px solid #d9e2ec; }
+.class-home-card h3 { font-size: 22px !important; line-height: 1.35; margin: 0 0 14px; font-weight: 650; }
+.class-home-meta { display: flex; flex-wrap: wrap; gap: 18px; font-size: 16px; color: #3c4043; }
+.class-home-next { margin: 16px 0 0; font-size: 15px; line-height: 1.6; color: #3c4043; }
+.class-manage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+.class-manage-card h2, .class-editor h2 { font-size: 22px; }
+.class-count { margin: 0 0 8px; font-size: 15px; color: #3c4043; }
+.class-code { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 8px 0 16px; font-size: 15px; color: #202124; }
+.class-code code { font-size: 20px; letter-spacing: 0.06em; font-weight: 700; background: #e8f0fe; color: #174ea6; padding: 8px 12px; border-radius: 8px; }
+.class-code-edit { display: flex; gap: 10px; width: 100%; }
+.class-code-edit .el-input { flex: 1; }
 .teaching-grid .teaching-card:nth-child(4n+2) .el-tag { background: #e6f4ea !important; color: #1e8e3e !important; border-color: transparent !important; }
 .teaching-grid .teaching-card:nth-child(4n+3) .el-tag { background: #fef7e0 !important; color: #b06000 !important; border-color: transparent !important; }
 .teaching-grid .teaching-card:nth-child(4n+4) .el-tag { background: #f3e8fd !important; color: #7627bb !important; border-color: transparent !important; }
