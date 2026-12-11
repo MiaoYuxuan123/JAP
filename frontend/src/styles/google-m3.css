@@ -184,6 +184,7 @@ body {
   cursor: pointer;
   font-size: 13px;
   color: var(--g-text-primary);
+  text-decoration: none !important;
 }
 
 .g-avatar-circle {
@@ -374,3 +375,18 @@ body {
 .g-badge-red { background: var(--g-red-tonal); color: var(--g-red); }
 .g-badge-amber { background: var(--g-amber-tonal); color: #b06000; }
 .g-badge-gray { background: var(--g-surface-variant); color: var(--g-text-secondary); }
+
+/* Remove all link underlines across buttons & navigation */
+a, a:hover, a:focus, .el-button, .el-button span {
+  text-decoration: none !important;
+}
+
+/* Center-align stage progress bars inside white task/doc rows without shrinking */
+.doc-stage-progress,
+.stage-progress {
+  width: 420px !important;
+  min-width: 420px !important;
+  flex-shrink: 0 !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}

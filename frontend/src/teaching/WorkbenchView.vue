@@ -56,7 +56,7 @@ async function saveDraft() {
       saveError.value = ''
       return true
     } catch (e) {
-      saveError.value = e.response?.data?.message || e.message || '请检查网络后重试'
+      saveError.value = e.response?.data?.message || '保存没有成功，请检查网络连接后再试。'
       return false
     } finally {
       isSaving.value = false
@@ -66,7 +66,7 @@ async function saveDraft() {
   return saving
 }
 async function submit() { clearTimeout(saveTimer); if (saving) await saving; await run(async () => { const result = await client.post(`/teaching/assignments/${route.params.id}/submissions`, { requestKey: requestKey.value, answer: answer.value }); dirty.value = false; ElMessage.success('提交成功，已生成批改结果'); router.replace(`/learning/submissions/${result.id}`) }) }
-async function ask() { if (!question.value.trim() || asking.value) return; asking.value = true; assistantError.value = ''; try { assistant.value = await client.post('/teaching/assistant', { question: question.value, assignmentId: Number(route.params.id) }, { timeout: 12000 }) } catch (e) { assistantError.value = e.response?.data?.message || e.message } finally { asking.value = false } }
+async function ask() { if (!question.value.trim() || asking.value) return; asking.value = true; assistantError.value = ''; try { assistant.value = await client.post('/teaching/assistant', { question: question.value, assignmentId: Number(route.params.id) }, { timeout: 12000 }) } catch (e) { assistantError.value = e.response?.data?.message || 'AI 助手暂时没有响应，请稍后再试。' } finally { asking.value = false } }
 onBeforeRouteLeave(async () => { clearTimeout(saveTimer); if (discard.value || !auth.isLoggedIn || auth.user?.id !== ownerId) return true; if (dirty.value && !(await saveDraft())) { ElMessage.warning('草稿保存失败，可下载本地草稿，或选择放弃修改并返回'); return false } })
 function leaveWithoutSave() { discard.value = true; dirty.value = false; router.push(taskListPath.value) }
 async function downloadDraft() { await saveBlobAs(new Blob([JSON.stringify({ assignmentId: Number(route.params.id), answer: answer.value }, null, 2)], { type: 'application/json' }), `任务-${route.params.id}-草稿.json`, { extension: '.json', description: '作答草稿', mimeType: 'application/json' }) }
