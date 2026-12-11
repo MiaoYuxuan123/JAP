@@ -8,7 +8,7 @@ import { isTeacher, useRequest, modeLabels, formatTime } from './shared'
 const route = useRoute(), router = useRouter(), teacher = isTeacher(), { busy, error, run } = useRequest()
 const tasks = ref([]), mistakes = ref([]), classes = ref([]), materials = ref([]), tab = ref(route.query.tab || 'tasks'), query = ref(''), mistakeStatus = ref('pending'), mistakeType = ref(''), visible = ref(false), preview = ref(null)
 const form = reactive({ title: '', description: '', classId: null, materialId: null, materialIds: [], mode: 'FULL_GRAPH', deadline: '', allowRetry: true, id: null })
-const trainMode = { LABEL: 'ELEMENT_QUIZ', RELATION: 'RELATION_PUZZLE', SEGMENTATION: 'FULL_GRAPH', FULL_GRAPH: 'FULL_GRAPH' }
+const trainMode = { LABEL: 'ELEMENT_QUIZ', RELATION: 'RELATION_PUZZLE', SEGMENTATION: 'SEGMENTATION', FULL_GRAPH: 'FULL_GRAPH' }
 const legacyTasks = ref([])
 const status = computed({ get: () => route.query.status === 'completed' ? '已完成' : '待完成', set: value => router.replace({ query: { ...route.query, status: value === '已完成' ? 'completed' : undefined } }) })
 watch(() => route.query.tab, value => { tab.value = value === 'mistakes' ? 'mistakes' : 'tasks' })
@@ -40,6 +40,22 @@ async function load() { await run(async () => { tasks.value = await client.get('
 function create() { Object.assign(form, { title: '', description: '', classId: classes.value.find(c => !c.archived)?.id, materialId: null, materialIds: [], mode: 'FULL_GRAPH', deadline: '', allowRetry: true, id: null }); preview.value = null; visible.value = true }
 function republish(t) { create(); const ids = (t.cases || []).map(c => c.materialId).filter(Boolean); Object.assign(form, { title: t.title, description: t.description || '', materialIds: ids.length ? ids : (t.materialId ? [t.materialId] : []), mode: ({ ELEMENT_QUIZ: 'LABEL', RELATION_PUZZLE: 'RELATION' })[t.trainingMode] || t.mode || 'FULL_GRAPH' }) }
 function openCase(t, c) { if (teacher) { router.push(`/teaching/tasks/${t.id}`); return } if (c.status === '已完成' && c.submissionId && !t.allowRetry) { router.push(`/learning/submissions/${c.submissionId}`); return } router.push({ path: `/learn/assignment/${t.id}/cases/${c.id}`, query: { mode: trainMode[t.mode] || 'FULL_GRAPH' } }) }
+function openMistakeCase(m) {
+  if (m.assignmentCaseId) {
+    router.push({ path: `/learn/assignment/${m.assignmentId}/cases/${m.assignmentCaseId}`, query: { mode: trainMode[m.assignmentMode] || 'FULL_GRAPH' } })
+  } else {
+    router.push(`/learning/tasks/${m.assignmentId}`)
+  }
+}
+function openGroupRevise(group) {
+  const firstWithCase = group.mistakes.find(m => m.assignmentCaseId)
+  const distinctCases = new Set(group.mistakes.map(m => m.assignmentCaseId).filter(Boolean))
+  if (distinctCases.size === 1 && firstWithCase) {
+    openMistakeCase(firstWithCase)
+  } else {
+    router.push(`/learning/tasks/${group.id}`)
+  }
+}
 function edit(t) { Object.assign(form, t, { deadline: t.deadline ? new Date(t.deadline).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).replace(' ', 'T').slice(0, 16) : '' }); preview.value = null; visible.value = true }
 async function prepare() { await run(async () => { preview.value = await client.get(`/teaching/materials/${form.materialIds[0]}`); preview.value.selectedCount = form.materialIds.length }) }
 async function save() { await run(async () => { if (form.id) await client.put(`/teaching/assignments/${form.id}`, form); else await client.post('/teaching/assignments', { ...form, materialIds: form.materialIds }); visible.value = false; ElMessage.success(form.id ? '任务已更新' : '任务已发布给当前班级成员') }); await load() }
@@ -56,10 +72,16 @@ onMounted(load)
     <section v-for="group in mistakeGroups" :key="group.id" class="teaching-card" :data-mistake-task="group.id">
       <header class="teaching-heading">
         <div><h2>{{ group.title }}</h2><p class="muted">任务 #{{ group.id }}<template v-if="group.className"> · {{ group.className }}</template> · 符合筛选的错题 {{ group.mistakes.length }} 道</p></div>
-        <el-button type="primary" plain @click="router.push(`/learning/tasks/${group.id}`)">返回本任务订正</el-button>
+        <el-button type="primary" plain @click="openGroupRevise(group)">返回本任务订正</el-button>
       </header>
       <article v-for="m in group.mistakes" :key="m.id" class="teaching-question">
-        <el-tag :type="m.mastered ? 'success' : 'warning'">{{ m.mastered ? '已掌握' : '待订正' }} · {{ m.detail.type }}</el-tag>
+        <div class="teaching-heading" style="margin-bottom:8px">
+          <div class="teaching-actions">
+            <el-tag :type="m.mastered ? 'success' : 'warning'">{{ m.mastered ? '已掌握' : '待订正' }} · {{ m.detail.type }}</el-tag>
+            <el-tag v-if="m.caseTitle" type="info" effect="plain">{{ m.caseTitle }}</el-tag>
+          </div>
+          <el-button v-if="m.assignmentCaseId" size="small" link type="primary" @click="openMistakeCase(m)">去本案例订正 →</el-button>
+        </div>
         <p>{{ m.detail.prompt }}</p><p>我的答案：{{ m.detail.studentAnswer }}</p><p>参考答案：{{ m.detail.expectedAnswer }}</p><p class="muted">{{ m.detail.reason }}</p>
       </article>
     </section>

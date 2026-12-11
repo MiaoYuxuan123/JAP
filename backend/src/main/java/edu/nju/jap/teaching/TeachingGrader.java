@@ -28,12 +28,16 @@ public final class TeachingGrader {
         for(var item:list) {String id=text(item,field); if(!id.matches("[A-Za-z][A-Za-z0-9_-]{0,63}") || result.put(id,item)!=null) throw bad("题目或节点编号重复／无效");}
         return result;
     }
-    static List<String> members(Map<String,Object> rel) {
+    static List<String> rawMembers(Map<String,Object> rel) {
         Object value=rel.get("members");
         if(!(value instanceof List<?> list) || list.size()<2 || list.size()>100) throw bad("关系至少需要两个节点");
         List<String> out=list.stream().map(String::valueOf).toList();
-        edu.nju.jap.service.support.RelationArityValidator.validate(text(rel,"type"),out);
         if(new HashSet<>(out).size()!=out.size()) throw bad("关系中不能重复引用同一节点");
+        return out;
+    }
+    static List<String> members(Map<String,Object> rel) {
+        List<String> out=rawMembers(rel);
+        edu.nju.jap.service.support.RelationArityValidator.validate(text(rel,"type"),out);
         return out;
     }
     public static void validateStandard(String body,Map<String,Object> standard) {
@@ -116,10 +120,15 @@ public final class TeachingGrader {
             for(var r:sr) if(!gr.containsKey(text(r,"relId"))) throw bad("提交包含本任务之外的关系题");
             for(var g:goldRels) {
                 var r=sri.get(text(g,"relId"));
-                boolean sameMembers=r!=null && (("J".equals(text(g,"type"))||"I".equals(text(g,"type")))
-                    ? new HashSet<>(members(g)).equals(new HashSet<>(members(r))) : members(g).equals(members(r)));
-                if(r!=null && text(g,"type").equals(text(r,"type")) && sameMembers) correctRel++;
-                else issue(issues,"REL-"+text(g,"relId"),"关系",String.join(" → ",members(g)),r==null?"未作答":text(r,"type")+members(r),text(g,"type")+members(g),"检查关系类型、论证方向及成员顺序");
+                String stuType=r==null?"":text(r,"type").trim();
+                boolean answeredRel=!stuType.isBlank();
+                List<String> gMembers=members(g);
+                List<String> rMembers=r==null?List.of():rawMembers(r);
+                boolean sameType=answeredRel && text(g,"type").equals(stuType);
+                boolean sameMembers=sameType && (("J".equals(text(g,"type"))||"I".equals(text(g,"type")))
+                    ? new HashSet<>(gMembers).equals(new HashSet<>(rMembers)) : gMembers.equals(rMembers));
+                if(sameType && sameMembers) correctRel++;
+                else issue(issues,"REL-"+text(g,"relId"),"关系",String.join(" → ",gMembers),!answeredRel?"未作答":stuType+rMembers,text(g,"type")+gMembers,"检查关系类型、论证方向及成员顺序");
             }
         } else if("FULL_GRAPH".equals(mode)) {
             validateGraph(si,sri);

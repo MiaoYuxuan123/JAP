@@ -62,7 +62,7 @@ public class TeachingMaterialService {
         }
         String goldTitle="标准答案："+str(row,"title"); if(goldTitle.length()>100) goldTitle=goldTitle.substring(0,100);
         String fileName=str(row,"title"); if(fileName.isBlank()) fileName="案例正文"; if(fileName.length()>255) fileName=fileName.substring(0,255);
-        long taskId=s.insert("INSERT INTO task(title,description,status,workflow_version,creator_id,guide_version_id) VALUES(?,?,'标注中',2,?,1)",goldTitle,"教师独自完成标注后写回案例库",u.id);
+        long taskId=s.insert("INSERT INTO task(title,description,status,workflow_version,creator_id,guide_version_id) VALUES(?,?,'标注中',2,?,1)",goldTitle,"[INTERNAL_GOLD] 教师独自完成标注后写回案例库",u.id);
         s.db.update("INSERT INTO task_member(task_id,user_id,role_in_task) VALUES(?,?,'标注员')",taskId,u.id);
         long dataId=s.insert("INSERT INTO task_document(task_id,source_type,file_name,extracted_text,status) VALUES(?,'UPLOAD',?,?,'标注中')",taskId,fileName,str(row,"body"));
         s.db.update("UPDATE teaching_material SET gold_task_id=?,gold_document_id=? WHERE id=?",taskId,dataId,id);
@@ -77,29 +77,70 @@ public class TeachingMaterialService {
         var annotations=s.list("SELECT id FROM annotation WHERE task_id=? AND document_id=? AND user_id=? AND record_type='ANNOTATION' ORDER BY (status='DRAFT'), id DESC",taskId,docId,u.id);
         if(annotations.isEmpty())throw error(400,"标注工作台还没有可写回的要素，请先划选并保存");
         long annotationId=num(annotations.get(0).get("id"));
-        var props=s.list("SELECT display_id,start_pos,end_pos,selected_text,label_l1,label_l2 FROM proposition WHERE annotation_id=? ORDER BY sequence_no",annotationId);
+        var props=s.list("SELECT id,display_id,start_pos,end_pos,selected_text,label_l1,label_l2 FROM proposition WHERE annotation_id=? ORDER BY sequence_no",annotationId);
         if(props.isEmpty())throw error(400,"请至少标注一个要素后再写回案例库");
         List<Map<String,Object>> propositions=new ArrayList<>();
-        Map<String,String> propIds=new LinkedHashMap<>();
+        Map<Long,String> propIdsByDbId=new LinkedHashMap<>();
+        Set<String> usedIds=new HashSet<>();
         int n=1;
         for(var p:props){
             String propId=goldId(str(p,"displayId"),"P"+n);
+            if(!usedIds.add(propId)) propId="P"+n;
+            usedIds.add(propId);
             String tag=goldTag(str(p,"labelL2"),str(p,"labelL1"));
-            propositions.add(Map.of("propId",propId,"text",str(p,"selectedText"),"startPos",num(p.get("startPos")),"endPos",num(p.get("endPos")),"tag",tag));
-            propIds.put(String.valueOf(p.get("displayId")),propId);
+            Map<String,Object> propRow=new LinkedHashMap<>();
+            propRow.put("propId",propId);
+            propRow.put("text",str(p,"selectedText"));
+            propRow.put("startPos",num(p.get("startPos")));
+            propRow.put("endPos",num(p.get("endPos")));
+            propRow.put("tag",tag);
+            propositions.add(propRow);
+            propIdsByDbId.put(num(p.get("id")),propId);
             n++;
         }
         var rels=s.list("SELECT id,display_id,relation_type FROM argument_relation WHERE annotation_id=? ORDER BY sequence_no",annotationId);
-        List<Map<String,Object>> relations=new ArrayList<>();
+        Map<Long,String> relIdsByDbId=new LinkedHashMap<>();
         int rno=1;
         for(var rel:rels){
-            var members=s.list("SELECT p.display_id prop_display, rm.member_order FROM relation_member rm LEFT JOIN proposition p ON p.id=rm.proposition_id WHERE rm.relation_id=? ORDER BY rm.member_order",rel.get("id"));
-            List<String> ids=new ArrayList<>();
-            for(var member:members){String shown=propIds.get(String.valueOf(member.get("propDisplay"))); if(shown!=null) ids.add(shown);}
-            if(ids.size()<2) continue;
-            relations.add(Map.of("relId",goldId(str(rel,"displayId"),"R"+rno),"type",goldRelation(str(rel,"relationType")),"members",ids));
+            String rid=goldId(str(rel,"displayId"),"R"+rno);
+            if(!usedIds.add(rid)) rid="R"+rno;
+            usedIds.add(rid);
+            relIdsByDbId.put(num(rel.get("id")),rid);
             rno++;
         }
+        List<Map<String,Object>> rawRelations=new ArrayList<>();
+        for(var rel:rels){
+            var members=s.list("SELECT rm.proposition_id, rm.child_relation_id, rm.member_order FROM relation_member rm WHERE rm.relation_id=? ORDER BY rm.member_order",rel.get("id"));
+            List<String> ids=new ArrayList<>();
+            for(var member:members){
+                String target=null;
+                if(member.get("propositionId")!=null) target=propIdsByDbId.get(num(member.get("propositionId")));
+                else if(member.get("childRelationId")!=null) target=relIdsByDbId.get(num(member.get("childRelationId")));
+                if(target!=null && !ids.contains(target)) ids.add(target);
+            }
+            if(ids.size()<2) continue;
+            Map<String,Object> relRow=new LinkedHashMap<>();
+            relRow.put("relId",relIdsByDbId.get(num(rel.get("id"))));
+            relRow.put("type",goldRelation(str(rel,"relationType")));
+            relRow.put("members",ids);
+            rawRelations.add(relRow);
+        }
+        Set<String> validNodes=new HashSet<>(propIdsByDbId.values());
+        for(var r:rawRelations) validNodes.add(String.valueOf(r.get("relId")));
+        List<Map<String,Object>> relations=new ArrayList<>(rawRelations);
+        boolean pruned;
+        do {
+            pruned=false;
+            Set<String> keepIds=new HashSet<>(propIdsByDbId.values());
+            for(var r:relations) keepIds.add(String.valueOf(r.get("relId")));
+            var it=relations.iterator();
+            while(it.hasNext()){
+                var r=it.next();
+                @SuppressWarnings("unchecked")
+                List<String> ms=(List<String>)r.get("members");
+                if(ms.stream().anyMatch(m->!keepIds.contains(m))){it.remove();pruned=true;}
+            }
+        } while(pruned);
         String body=str(row,"body");
         Map<String,Object> standard=new LinkedHashMap<>();
         standard.put("propositions",propositions); standard.put("relations",relations);
