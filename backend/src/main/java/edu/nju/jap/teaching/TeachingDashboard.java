@@ -24,7 +24,17 @@ public class TeachingDashboard {
             long completed=assignments.stream().mapToLong(a->a.get("completedStudents")==null?0:num(a.get("completedStudents"))).sum();
             out.put("completedTasks",completed);out.put("completionRate",assigned==0?0:Math.round(100.0*completed/assigned));
             String owner=admin(u)?"1=1":"a.owner_id="+u.id;
-            var latest=s.list("SELECT sub.*,a.title,u.real_name FROM teaching_submission sub JOIN teaching_assignment a ON a.id=sub.assignment_id JOIN sys_user u ON u.id=sub.user_id WHERE "+owner+" AND sub.version=(SELECT MAX(x.version) FROM teaching_submission x WHERE x.assignment_id=sub.assignment_id AND COALESCE(x.assignment_case_id,0)=COALESCE(sub.assignment_case_id,0) AND x.user_id=sub.user_id) ORDER BY sub.id DESC");
+            var allSubs=s.list("SELECT sub.*,a.title,u.real_name FROM teaching_submission sub JOIN teaching_assignment a ON a.id=sub.assignment_id JOIN sys_user u ON u.id=sub.user_id WHERE "+owner+" ORDER BY sub.version DESC,sub.id DESC");
+            Map<Long,Long> primaryByAssignment=new HashMap<>();
+            Map<String,Map<String,Object>> latestByCase=new LinkedHashMap<>();
+            for(var sub:allSubs){
+                long aid=num(sub.get("assignmentId"));
+                long cid=sub.get("assignmentCaseId")==null?primaryByAssignment.computeIfAbsent(aid,tasks::primaryCaseId):num(sub.get("assignmentCaseId"));
+                String key=aid+":"+cid+":"+num(sub.get("userId"));
+                latestByCase.putIfAbsent(key,sub);
+            }
+            List<Map<String,Object>> latest=new ArrayList<>(latestByCase.values());
+            latest.sort(Comparator.comparingLong((Map<String,Object> x)->num(x.get("id"))).reversed());
             out.put("avgScore",Math.round(latest.stream().mapToLong(x->num(x.get("totalScore"))).average().orElse(0)*10)/10.0);
             Map<String,Long> errors=new HashMap<>();
             for(var sub:latest){var report=s.map(sub.get("reportJson"));for(var issue:TeachingGrader.rows(report.get("issues")))errors.merge(str(issue,"type")+"："+str(issue,"reason"),1L,Long::sum);sub.remove("answerJson");sub.remove("reportJson");sub.remove("requestKey");}

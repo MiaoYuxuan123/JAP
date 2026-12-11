@@ -36,9 +36,9 @@ public class TeachingAssignmentService {
             var latest=s.list("SELECT id,total_score,version FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY id DESC LIMIT 1",id,u.id);
             if(!latest.isEmpty())a.put("latest",latest.get(0));
             int caseTotal=Math.max(cases.size(),1);
-            long primaryCaseId=cases.isEmpty()?0L:num(cases.get(0).get("id"));
+            long primaryCaseId=primaryCaseId(id);
             var progress=s.one("SELECT COUNT(*) total_students, SUM(CASE WHEN (SELECT COUNT(DISTINCT COALESCE(sub.assignment_case_id,?)) FROM teaching_submission sub WHERE sub.assignment_id=aa.assignment_id AND sub.user_id=aa.user_id)>=? THEN 1 ELSE 0 END) completed_students FROM teaching_assignee aa WHERE assignment_id=?",primaryCaseId,caseTotal,id);
-            if(teacher(u)){a.putAll(progress);var scores=s.list("SELECT sub.total_score FROM teaching_submission sub WHERE sub.assignment_id=? AND sub.version=(SELECT MAX(x.version) FROM teaching_submission x WHERE x.assignment_id=sub.assignment_id AND x.user_id=sub.user_id AND COALESCE(x.assignment_case_id,?)=COALESCE(sub.assignment_case_id,?))",id,primaryCaseId,primaryCaseId);
+            if(teacher(u)){a.putAll(progress);var scores=s.list("SELECT sub.total_score FROM teaching_submission sub WHERE sub.assignment_id=? AND sub.id=(SELECT x.id FROM teaching_submission x WHERE x.assignment_id=sub.assignment_id AND x.user_id=sub.user_id AND COALESCE(x.assignment_case_id,?)=COALESCE(sub.assignment_case_id,?) ORDER BY x.version DESC,x.id DESC LIMIT 1)",id,primaryCaseId,primaryCaseId);
                 a.put("avgScore",scores.stream().mapToLong(x->num(x.get("totalScore"))).average().orElse(0));}
             a.put("overdue",overdue(a));a.put("archived",yes(a.get("archived")));a.put("allowRetry",yes(a.get("allowRetry")));
         }return rows;
@@ -86,10 +86,14 @@ public class TeachingAssignmentService {
     String dueText(Object deadline){return deadline instanceof Timestamp t?DUE.format(t.toInstant()):"不限时";}
     String taskLine(Map<String,Object> a){return "任务「"+a.get("title")+"」· 班级「"+a.get("className")+"」· "+modeLabel(str(a,"mode"))+" · 截止 "+dueText(a.get("deadline"));}
     String caseNames(long task){var rows=s.list("SELECT snapshot_json FROM teaching_assignment_case WHERE assignment_id=? ORDER BY sort_order,id",task);if(rows.isEmpty())return "";return " · 案例："+rows.stream().map(r->String.valueOf(s.map(r.get("snapshotJson")).get("title"))).reduce((x,y)->x+"、"+y).orElse("");}
+    long primaryCaseId(long assignmentId){
+        var rows=s.list("SELECT c.id FROM teaching_assignment_case c JOIN teaching_assignment a ON a.id=c.assignment_id WHERE c.assignment_id=? ORDER BY CASE WHEN c.material_id=a.material_id THEN 0 ELSE 1 END, c.sort_order, c.id LIMIT 1",assignmentId);
+        return rows.isEmpty()?0L:num(rows.get(0).get("id"));
+    }
     List<Map<String,Object>> caseSummaries(long assignmentId,User u){
         var rows=s.list("SELECT id,material_id,sort_order,snapshot_json FROM teaching_assignment_case WHERE assignment_id=? ORDER BY sort_order,id",assignmentId);
         var latest=teacher(u)?List.<Map<String,Object>>of():s.list("SELECT id,assignment_case_id,total_score FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC,id DESC",assignmentId,u.id);
-        long primaryCaseId=rows.isEmpty()?0L:num(rows.get(0).get("id"));
+        long primaryCaseId=primaryCaseId(assignmentId);
         List<Map<String,Object>> out=new ArrayList<>();
         for(var row:rows){
             var snap=s.map(row.remove("snapshotJson"));
@@ -151,7 +155,7 @@ public class TeachingAssignmentService {
             }
             var subs=s.list("SELECT sub.id,sub.user_id,sub.version,sub.total_score,sub.submitted_at,sub.assignment_case_id,u.real_name FROM teaching_submission sub JOIN sys_user u ON sub.user_id=u.id WHERE assignment_id=? ORDER BY sub.id DESC",id);
             var caseItems=(List<Map<String,Object>>)a.get("cases");
-            long primaryCaseId=caseItems.isEmpty()?0L:num(caseItems.get(0).get("id"));
+            long primaryCaseId=primaryCaseId(id);
             Map<Long,String> titles=new HashMap<>(); for(var item:caseItems) titles.put(num(item.get("id")),String.valueOf(item.get("title")));
             for(var sub:subs){
                 long effCaseId=sub.get("assignmentCaseId")==null?primaryCaseId:num(sub.get("assignmentCaseId"));
@@ -159,7 +163,7 @@ public class TeachingAssignmentService {
                 sub.put("caseTitle",titles.getOrDefault(effCaseId,""));
             }
             a.put("submissions",subs);
-            var roster=s.list("SELECT u.id,u.username,u.real_name,ac.id assignment_case_id,sub.total_score,sub.version FROM teaching_assignee aa JOIN sys_user u ON aa.user_id=u.id JOIN teaching_assignment_case ac ON ac.assignment_id=aa.assignment_id LEFT JOIN teaching_submission sub ON sub.assignment_id=aa.assignment_id AND COALESCE(sub.assignment_case_id,?)=ac.id AND sub.user_id=aa.user_id AND sub.version=(SELECT MAX(x.version) FROM teaching_submission x WHERE x.assignment_id=aa.assignment_id AND COALESCE(x.assignment_case_id,?)=ac.id AND x.user_id=aa.user_id) WHERE aa.assignment_id=? ORDER BY u.id,ac.sort_order,ac.id",primaryCaseId,primaryCaseId,id);
+            var roster=s.list("SELECT u.id,u.username,u.real_name,ac.id assignment_case_id,sub.total_score,sub.version FROM teaching_assignee aa JOIN sys_user u ON aa.user_id=u.id JOIN teaching_assignment_case ac ON ac.assignment_id=aa.assignment_id LEFT JOIN teaching_submission sub ON sub.id=(SELECT x.id FROM teaching_submission x WHERE x.assignment_id=aa.assignment_id AND COALESCE(x.assignment_case_id,?)=ac.id AND x.user_id=aa.user_id ORDER BY x.version DESC,x.id DESC LIMIT 1) WHERE aa.assignment_id=? ORDER BY u.id,ac.sort_order,ac.id",primaryCaseId,id);
             for(var row:roster) row.put("caseTitle",titles.getOrDefault(row.get("assignmentCaseId")==null?0L:num(row.get("assignmentCaseId")),""));
             a.put("roster",roster);}
         else {
@@ -183,14 +187,16 @@ public class TeachingAssignmentService {
         if(teacher(u))throw error(403,"请使用受派学生账号作答");var a=accessible(u,id);caseSnapshot(id,caseId);
         var c=s.one("SELECT archived FROM teaching_class WHERE id=?",a.get("classId"));
         if(yes(c.get("archived"))||overdue(a))throw error(400,"班级已归档或任务已截止");
-        if(!yes(a.get("allowRetry"))&&s.db.queryForObject("SELECT COUNT(*) FROM teaching_submission WHERE assignment_case_id=? AND user_id=?",Integer.class,caseId,u.id)>0)throw error(400,"本案例不允许重复作答");
+        long primary=primaryCaseId(id);
+        if(!yes(a.get("allowRetry"))&&s.db.queryForObject("SELECT COUNT(*) FROM teaching_submission WHERE assignment_id=? AND COALESCE(assignment_case_id,?)=? AND user_id=?",Integer.class,id,primary,caseId,u.id)>0)throw error(400,"本案例不允许重复作答");
     }
     public Map<String,Object> caseView(User u,long assignmentId,long caseId){
         var a=accessible(u,assignmentId);var snap=caseSnapshot(assignmentId,caseId);var standard=s.map(snap.get("standard"));String mode=str(a,"mode");
         String train=switch(mode){case "LABEL"->"ELEMENT_QUIZ";case "RELATION"->"RELATION_PUZZLE";case "SEGMENTATION"->"SEGMENTATION";default->"FULL_GRAPH";};
         var cls=s.one("SELECT archived FROM teaching_class WHERE id=?",a.get("classId"));
         boolean archived=yes(cls.get("archived")), isOverdue=overdue(a), allowRetry=yes(a.get("allowRetry"));
-        var prevSubs=teacher(u)?List.<Map<String,Object>>of():s.list("SELECT id,answer_json FROM teaching_submission WHERE assignment_case_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",caseId,u.id);
+        long primary=primaryCaseId(assignmentId);
+        var prevSubs=teacher(u)?List.<Map<String,Object>>of():s.list("SELECT id,answer_json FROM teaching_submission WHERE assignment_id=? AND COALESCE(assignment_case_id,?)=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,primary,caseId,u.id);
         boolean hasSubmitted=!prevSubs.isEmpty();
         boolean readonly=teacher(u)||archived||isOverdue||(!allowRetry&&hasSubmitted);
         String readonlyReason=teacher(u)?"教师预览模式":archived?"所属班级已归档，当前仅可查看":isOverdue?"任务已截止，当前仅可查看":(!allowRetry&&hasSubmitted)?"本任务不允许重复作答，当前仅可查看":"";
@@ -199,7 +205,7 @@ public class TeachingAssignmentService {
             for(var p:TeachingGrader.rows(standard.get("propositions"))){Map<String,Object> q=new LinkedHashMap<>();q.put("propId",p.get("propId"));q.put("text",p.get("text"));q.put("startPos",p.get("startPos"));q.put("endPos",p.get("endPos"));q.put("tag",mode.equals("RELATION")?p.get("tag"):"");props.add(q);}
             if(mode.equals("RELATION"))for(var r:TeachingGrader.rows(standard.get("relations"))){Map<String,Object> q=new LinkedHashMap<>();q.put("relId",r.get("relId"));q.put("type","");q.put("relationType","");q.put("expression","");q.put("members",r.get("members"));rels.add(q);}
         }
-        var drafts=s.list("SELECT answer_json FROM teaching_draft WHERE assignment_id=? AND assignment_case_id=? AND user_id=?",assignmentId,caseId,u.id);
+        var drafts=s.list("SELECT answer_json FROM teaching_draft WHERE assignment_id=? AND (assignment_case_id=? OR (?=? AND assignment_case_id=0)) AND user_id=? ORDER BY CASE WHEN assignment_case_id=? THEN 0 ELSE 1 END LIMIT 1",assignmentId,caseId,caseId,primary,u.id,caseId);
         Map<String,Object> out=new LinkedHashMap<>();
         out.put("title",snap.get("title"));out.put("caseCode","TASK");out.put("caseNo",Objects.toString(snap.get("caseNo"),""));out.put("difficulty",modeLabel(mode));out.put("cleanText",snap.get("body"));
         out.put("disputeFocus",Objects.toString(snap.get("caseNo"),""));out.put("learningGoal",Objects.toString(a.get("description"),""));
@@ -244,7 +250,8 @@ public class TeachingAssignmentService {
         if(teacher(u))throw error(403,"请使用学生账号提交");
         s.one("SELECT user_id FROM teaching_assignee WHERE assignment_id=? AND user_id=? FOR UPDATE",id,u.id);
         Long caseId=resolveCase(id,b.get("assignmentCaseId"));
-        var prior=s.list("SELECT id FROM teaching_submission WHERE assignment_case_id=? AND user_id=? AND request_key=?",caseId,u.id,key);
+        long primary=primaryCaseId(id);
+        var prior=s.list("SELECT id FROM teaching_submission WHERE assignment_id=? AND COALESCE(assignment_case_id,?)=? AND user_id=? AND request_key=?",id,primary,caseId,u.id,key);
         if(!prior.isEmpty())return submission(u,num(prior.get(0).get("id")));
         writableCase(u,id,caseId);var a=accessible(u,id);var snap=caseSnapshot(id,caseId);var standard=s.map(snap.get("standard"));var answer=s.map(b.get("answer"));
         String mode=str(a,"mode");
@@ -255,14 +262,14 @@ public class TeachingAssignmentService {
         };
         if(!answered)throw error(400,"尚未作答，请完成至少一项后提交");
         Map<String,Object> report=TeachingGrader.grade(str(a,"mode"),str(snap,"body"),standard,answer);
-        int version=s.db.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM teaching_submission WHERE assignment_case_id=? AND user_id=?",Integer.class,caseId,u.id);
+        int version=s.db.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM teaching_submission WHERE assignment_id=? AND COALESCE(assignment_case_id,?)=? AND user_id=?",Integer.class,id,primary,caseId,u.id);
         long sid=s.insert("INSERT INTO teaching_submission(assignment_id,assignment_case_id,user_id,request_key,version,answer_json,report_json,total_score,segment_score,label_score,relation_score) VALUES(?,?,?,?,?,?,?,?,?,?,?)",id,caseId,u.id,key,version,s.write(answer),s.write(report),report.get("totalScore"),report.get("segmentScore"),report.get("labelScore"),report.get("relationScore"));
-        s.db.update("UPDATE teaching_mistake SET mastered=1,updated_at=CURRENT_TIMESTAMP WHERE assignment_id=? AND assignment_case_id=? AND user_id=?",id,caseId,u.id);
+        s.db.update("UPDATE teaching_mistake SET mastered=1,updated_at=CURRENT_TIMESTAMP WHERE assignment_id=? AND (assignment_case_id=? OR (?=? AND assignment_case_id=0)) AND user_id=?",id,caseId,caseId,primary,u.id);
         for(var issue:TeachingGrader.rows(report.get("issues"))){String questionKey=str(issue,"key");
             if(s.db.update("UPDATE teaching_mistake SET detail_json=?,mastered=0,updated_at=CURRENT_TIMESTAMP WHERE assignment_id=? AND assignment_case_id=? AND user_id=? AND question_key=?",s.write(issue),id,caseId,u.id,questionKey)==0)
                 s.db.update("INSERT INTO teaching_mistake(assignment_id,assignment_case_id,user_id,question_key,detail_json) VALUES(?,?,?,?,?)",id,caseId,u.id,questionKey,s.write(issue));
         }
-        s.db.update("DELETE FROM teaching_draft WHERE assignment_id=? AND assignment_case_id=? AND user_id=?",id,caseId,u.id);
+        s.db.update("DELETE FROM teaching_draft WHERE assignment_id=? AND (assignment_case_id=? OR (?=? AND assignment_case_id=0)) AND user_id=?",id,caseId,caseId,primary,u.id);
         return submission(u,sid);
     }
     public Map<String,Object> submission(User u,long id){
@@ -272,10 +279,13 @@ public class TeachingAssignmentService {
         var a=s.one("SELECT * FROM teaching_assignment WHERE id=?",assignmentId);
         var cls=s.one("SELECT archived FROM teaching_class WHERE id=?",a.get("classId"));
         Long caseId=sub.get("assignmentCaseId")==null?null:num(sub.get("assignmentCaseId"));
+        long primary=primaryCaseId(assignmentId);
+        long effectiveCaseId=caseId!=null?caseId:primary;
+        if(caseId==null&&effectiveCaseId>0)sub.put("assignmentCaseId",effectiveCaseId);
         Map<String,Object> snap=caseId==null?s.map(a.get("snapshotJson")):caseSnapshot(assignmentId,caseId);
-        var history=caseId==null
+        var history=effectiveCaseId==0L
             ? s.list("SELECT id,version,total_score,submitted_at FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version ASC,id ASC",assignmentId,sub.get("userId"))
-            : s.list("SELECT id,version,total_score,submitted_at FROM teaching_submission WHERE assignment_id=? AND assignment_case_id=? AND user_id=? ORDER BY version ASC,id ASC",assignmentId,caseId,sub.get("userId"));
+            : s.list("SELECT id,version,total_score,submitted_at FROM teaching_submission WHERE assignment_id=? AND COALESCE(assignment_case_id,?)=? AND user_id=? ORDER BY version ASC,id ASC",assignmentId,primary,effectiveCaseId,sub.get("userId"));
         sub.put("mode",a.get("mode"));
         sub.put("allowRetry",yes(a.get("allowRetry")));
         sub.put("overdue",overdue(a));
@@ -298,13 +308,15 @@ public class TeachingAssignmentService {
         for(var m:rows){
             long assignmentId=num(m.get("assignmentId"));
             long caseId=m.get("assignmentCaseId")==null?0L:num(m.get("assignmentCaseId"));
+            long primary=primaryCaseId(assignmentId);
+            long effectiveCaseId=caseId>0?caseId:primary;
             Object snapRaw=m.remove("caseSnapshot");
             if(snapRaw!=null) m.put("caseTitle",s.map(snapRaw).getOrDefault("title",""));
             else m.put("caseTitle","");
-            String scopeKey=assignmentId+":"+caseId;
+            String scopeKey=assignmentId+":"+effectiveCaseId;
             var pending=latestIssues.computeIfAbsent(scopeKey,k->{
-                var submissions=caseId>0
-                    ? s.list("SELECT report_json FROM teaching_submission WHERE assignment_id=? AND assignment_case_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,caseId,u.id)
+                var submissions=effectiveCaseId>0
+                    ? s.list("SELECT report_json FROM teaching_submission WHERE assignment_id=? AND COALESCE(assignment_case_id,?)=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,primary,effectiveCaseId,u.id)
                     : s.list("SELECT report_json FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,u.id);
                 if(submissions.isEmpty())return Optional.empty();
                 Set<String> keys=new HashSet<>();

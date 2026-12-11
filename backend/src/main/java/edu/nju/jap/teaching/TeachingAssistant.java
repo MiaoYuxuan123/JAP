@@ -30,16 +30,34 @@ public class TeachingAssistant {
             }
         }
     }
+    void excludeSnapshot(Set<Long> excludedIds,Set<String> excludedBodies,Object snapshotRaw){
+        if(snapshotRaw==null)return;
+        var snap=s.map(snapshotRaw);
+        if(snap.get("id") instanceof Number n) excludeMaterial(excludedIds,excludedBodies,n.longValue());
+        String fp=bodyFingerprint(str(snap,"body"));
+        if(!fp.isEmpty()) excludedBodies.add(fp);
+        String seed=str(snap,"seedCode");
+        if(!seed.isBlank()){
+            for(var same:s.list("SELECT id FROM teaching_material WHERE seed_code=?",seed))
+                excludeMaterial(excludedIds,excludedBodies,num(same.get("id")));
+        }
+    }
     public Map<String,Object> ask(User u,Map<String,Object> body){
         String question=required(body,"question",2000);
         Set<Long> excludedMaterials=new HashSet<>();
         Set<String> excludedBodies=new HashSet<>();
+        Long currentAssignmentId=null;
         Object tid=body.get("assignmentId");
         if(tid!=null&&!String.valueOf(tid).isBlank()){
             long assignmentId=num(tid);
-            excludeMaterial(excludedMaterials,excludedBodies,num(tasks.accessible(u,assignmentId).get("materialId")));
-            for(var row:s.list("SELECT material_id FROM teaching_assignment_case WHERE assignment_id=?",assignmentId))
+            currentAssignmentId=assignmentId;
+            var assignment=tasks.accessible(u,assignmentId);
+            if(assignment.get("materialId")!=null) excludeMaterial(excludedMaterials,excludedBodies,num(assignment.get("materialId")));
+            excludeSnapshot(excludedMaterials,excludedBodies,assignment.get("snapshotJson"));
+            for(var row:s.list("SELECT material_id,snapshot_json FROM teaching_assignment_case WHERE assignment_id=?",assignmentId)){
                 if(row.get("materialId")!=null) excludeMaterial(excludedMaterials,excludedBodies,num(row.get("materialId")));
+                excludeSnapshot(excludedMaterials,excludedBodies,row.get("snapshotJson"));
+            }
         }
         Object mid=body.get("materialId");
         if(mid!=null&&!String.valueOf(mid).isBlank()){
@@ -62,6 +80,7 @@ public class TeachingAssistant {
         var history=s.list("SELECT sub.id,sub.assignment_id,sub.assignment_case_id,sub.answer_json,a.title,COALESCE(ac.material_id,a.material_id) material_id,COALESCE(ac.snapshot_json,a.snapshot_json) snap_json FROM teaching_submission sub JOIN teaching_assignment a ON sub.assignment_id=a.id LEFT JOIN teaching_assignment_case ac ON sub.assignment_case_id=ac.id WHERE sub.user_id=? AND sub.version=(SELECT MAX(x.version) FROM teaching_submission x WHERE x.assignment_id=sub.assignment_id AND COALESCE(x.assignment_case_id,0)=COALESCE(sub.assignment_case_id,0) AND x.user_id=sub.user_id) ORDER BY sub.id DESC LIMIT 30",u.id);
         var query=TeachingSearch.terms(question);
         for(var sub:history){
+            if(currentAssignmentId!=null&&num(sub.get("assignmentId"))==currentAssignmentId)continue;
             if(excludedMaterials.contains(num(sub.get("materialId"))))continue;
             String snapBody=str(s.map(sub.get("snapJson")),"body");
             if(!snapBody.isEmpty()&&excludedBodies.contains(bodyFingerprint(snapBody)))continue;

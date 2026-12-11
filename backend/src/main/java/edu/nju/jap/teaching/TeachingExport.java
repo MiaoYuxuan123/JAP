@@ -32,16 +32,17 @@ public class TeachingExport {
             caseOrders.put(cid,idx++);
             caseTitles.put(cid,str(snap,"title"));
         }
+        long primaryCaseId=tasks.primaryCaseId(id);
         StringBuilder csv=new StringBuilder("\uFEFF班级,学生,账号,任务,案例,状态,版本,切割分,标签分,关系分,总分,提交时间\r\n");
         String className=str(s.one("SELECT name FROM teaching_class WHERE id=?",task.get("classId")),"name");
         Set<String> usedEntries=new HashSet<>();
         try(var output=new ByteArrayOutputStream();var zip=new ZipOutputStream(output,StandardCharsets.UTF_8)){
             for(var student:students){
                 long uid=num(student.get("id"));
-                var submissions=s.list("SELECT id,assignment_case_id,version FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY assignment_case_id ASC, version DESC, id DESC",id,uid);
+                var submissions=s.list("SELECT id,assignment_case_id,version FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC, id DESC",id,uid);
                 Map<Long,List<Map<String,Object>>> byCase=new LinkedHashMap<>();
                 for(var ref:submissions){
-                    long cid=ref.get("assignmentCaseId")==null?0L:num(ref.get("assignmentCaseId"));
+                    long cid=ref.get("assignmentCaseId")==null?primaryCaseId:num(ref.get("assignmentCaseId"));
                     byCase.computeIfAbsent(cid,k->new ArrayList<>()).add(ref);
                 }
                 List<Long> exportCaseIds=new ArrayList<>(caseOrders.keySet());

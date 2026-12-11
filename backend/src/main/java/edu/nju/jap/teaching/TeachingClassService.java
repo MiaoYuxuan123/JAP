@@ -18,23 +18,37 @@ public class TeachingClassService {
     Map<String,Object> owned(User u,long id){var c=s.one("SELECT * FROM teaching_class WHERE id=?",id);owner(u,c.get("ownerId"));return c;}
     Map<String,Object> lockOwned(User u,long id){var c=s.one("SELECT * FROM teaching_class WHERE id=? FOR UPDATE",id);owner(u,c.get("ownerId"));return c;}
     @Transactional public Map<String,Object> save(User u,Long id,Map<String,Object> b){
-        requireTeacher(u); String name=required(b,"name",128);
-        String join=normalizeCode(b.get("joinCode"));
+        requireTeacher(u);
         try{
             if(id==null){
+                String name=required(b,"name",128);
+                String join=normalizeCode(b.get("joinCode"));
                 if(join.isEmpty())join=code();
                 ensureCodeFree(join,null);
                 id=s.insert("INSERT INTO teaching_class(name,owner_id,join_code) VALUES(?,?,?)",name,u.id,join);
             }else{
                 lockOwned(u,id);
-                if(b.containsKey("archived")){
-                    int archived=yes(b.get("archived"))?1:0;
-                    if(join.isEmpty())s.db.update("UPDATE teaching_class SET name=?,archived=? WHERE id=?",name,archived,id);
-                    else{ensureCodeFree(join,id);s.db.update("UPDATE teaching_class SET name=?,join_code=?,archived=? WHERE id=?",name,join,archived,id);}
-                }else{
-                    if(join.isEmpty())s.db.update("UPDATE teaching_class SET name=? WHERE id=?",name,id);
-                    else{ensureCodeFree(join,id);s.db.update("UPDATE teaching_class SET name=?,join_code=? WHERE id=?",name,join,id);}
+                List<String> sets=new ArrayList<>();
+                List<Object> params=new ArrayList<>();
+                if(b.containsKey("name")){
+                    sets.add("name=?");
+                    params.add(required(b,"name",128));
                 }
+                if(b.containsKey("joinCode")){
+                    String join=normalizeCode(b.get("joinCode"));
+                    if(!join.isEmpty()){
+                        ensureCodeFree(join,id);
+                        sets.add("join_code=?");
+                        params.add(join);
+                    }
+                }
+                if(b.containsKey("archived")){
+                    sets.add("archived=?");
+                    params.add(yes(b.get("archived"))?1:0);
+                }
+                if(sets.isEmpty())throw error(400,"请提供需要更新的班级信息");
+                params.add(id);
+                s.db.update("UPDATE teaching_class SET "+String.join(",",sets)+" WHERE id=?",params.toArray());
             }
         }catch(org.springframework.dao.DuplicateKeyException ex){throw error(400,"加入码已被使用");}
         var saved=s.one("SELECT c.*, (SELECT COUNT(*) FROM teaching_member m WHERE m.class_id=c.id) student_count FROM teaching_class c WHERE c.id=?",id);
