@@ -62,3 +62,44 @@
 .teaching-page .muted {
   display: none !important;
 }
+
+/* ── Google 风格输入框（登录后全站）：两端半圆胶囊，聚焦为外圈蓝色描边 ── */
+.teaching-shell .el-input__wrapper,
+.teaching-shell .el-select__wrapper {
+  border-radius: 999px;
+}
+
+.teaching-shell .el-textarea__inner {
+  border-radius: 16px;
+}
+
+.teaching-shell input.g-info-input {
+  border-radius: 999px;
+}
+
+/* 内层原生 input 不再画出方形焦点框，改由外层胶囊显示整圈描边 */
+.teaching-shell .el-input__inner:focus-visible,
+.teaching-shell .el-select__wrapper input:focus-visible,
+.teaching-shell .el-textarea__inner:focus-visible {
+  outline: none;
+}
+
+.teaching-shell .el-input__wrapper.is-focus,
+.teaching-shell .el-input__wrapper:focus-within,
+.teaching-shell .el-select__wrapper.is-focused,
+.teaching-shell .el-select__wrapper:focus-within {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px #dadce0 inset;
+}
+
+.teaching-shell .el-textarea__inner:focus {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px #dadce0 inset;
+}
+
+.teaching-shell input.g-info-input:focus {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}

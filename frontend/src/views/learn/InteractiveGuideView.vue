@@ -1,12 +1,7 @@
 <template>
   <main class="mf-page" v-loading="loading">
     <div class="mf-section-header">
-      <div>
-        <h2 class="mf-section-title">司法三段论脚手架与活体法源词典</h2>
-        <p class="mf-section-sub">
-          告别死记硬背缩写代码！每个标签均直接从南京大学法学院标准案例库中实时抽取真实判决原句作为活体正例。
-        </p>
-      </div>
+      <h1 class="mf-page-title">标注指南</h1>
     </div>
 
     <!-- 五种逻辑关系图示符号速查 -->

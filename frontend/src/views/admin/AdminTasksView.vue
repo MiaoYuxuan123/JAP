@@ -1,10 +1,7 @@
 <template>
   <div class="mf-task-hub">
     <header class="mf-hub-header">
-      <div class="mf-hub-title-wrap">
-        <h1 class="mf-hub-title">全校协同标注任务总览</h1>
-        <p class="mf-hub-subtitle">查看各教学班与课题组发布的多人协同标注进度、截止状态与定稿成果</p>
-      </div>
+      <h1 class="mf-page-title">全校协同标注任务总览</h1>
     </header>
 
     <section class="mf-quick-bar">

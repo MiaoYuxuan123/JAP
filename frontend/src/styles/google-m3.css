@@ -124,7 +124,8 @@ body {
 
 .g-search-icon {
   position: absolute;
-  left: 16px;
+  /* teaching.css 给表单加了 16px 左内边距；29px 让 18px 图标的中心落在 44px 胶囊左半圆的圆心上 */
+  left: 29px;
   color: var(--g-text-muted);
   pointer-events: none;
 }

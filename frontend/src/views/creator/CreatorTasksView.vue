@@ -1,10 +1,7 @@
 <template>
   <div class="mf-task-hub">
     <header class="mf-hub-header">
-      <div class="mf-hub-title-wrap">
-        <h1 class="mf-hub-title">协同思辨任务管理</h1>
-        <p class="mf-hub-subtitle">统一查看多人背对背标注进度、阶段截止预警与裁定定稿成果</p>
-      </div>
+      <h1 class="mf-page-title">协同思辨任务管理</h1>
       <button type="button" class="mf-cta-btn" @click="openCreate">
         ＋ 发布思辨任务
       </button>

@@ -40,7 +40,7 @@ watch(() => [auth.user?.role, auth.user?.canCreateTask], () => {
   <div v-else class="g-shell teaching-shell">
     <header v-if="!route.meta.immersive" class="g-topbar">
       <RouterLink class="g-brand" :to="teacher ? '/teaching' : '/learning'"><BrandLogo /><div><span class="g-brand-title">明法智辩</span><span class="g-brand-sub">法律论证实训</span></div></RouterLink>
-      <form class="g-search-wrap" @submit.prevent="search"><Search :size="18" /><input v-model="query" class="g-search-input" type="search" aria-label="搜索案例" placeholder="搜索案号、争点或文书标签" /></form>
+      <form class="g-search-wrap" @submit.prevent="search"><Search :size="18" class="g-search-icon" /><input v-model="query" class="g-search-input" type="search" aria-label="搜索案例" placeholder="搜索案号、争点或文书标签" /></form>
       <div class="g-topbar-right"><RouterLink class="g-avatar-btn" to="/account"><GoogleAvatar :seed="auth.user?.username || 'user'" :size="28" /><span>{{ auth.user?.realName }}</span></RouterLink><button class="g-icon-btn" aria-label="退出登录" @click="logout"><LogOut :size="18" /></button></div>
     </header>
     <div class="g-body">

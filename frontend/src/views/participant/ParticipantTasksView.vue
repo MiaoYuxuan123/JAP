@@ -1,10 +1,7 @@
 <template>
   <div class="mf-task-hub">
     <header class="mf-hub-header">
-      <div class="mf-hub-title-wrap">
-        <h1 class="mf-hub-title">多人协同标注</h1>
-        <p class="mf-hub-subtitle">按截止紧迫度智能排序，一眼锁定待办标注、冲突裁定与临期任务</p>
-      </div>
+      <h1 class="mf-page-title">多人协同标注</h1>
     </header>
 
     <section class="mf-quick-bar">
@@ -403,3 +400,30 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+.mf-task-card {
+  grid-template-columns: minmax(0, 1fr) 216px 248px;
+}
+
+.mf-task-actions .mf-cta-btn {
+  width: 172px;
+  justify-content: center;
+}
+
+.mf-task-actions .mf-ghost-btn {
+  width: 68px;
+  padding: 0;
+  justify-content: center;
+}
+
+@media (max-width: 980px) {
+  .mf-task-card {
+    grid-template-columns: 1fr;
+  }
+
+  .mf-task-actions {
+    justify-content: flex-start;
+  }
+}
+</style>

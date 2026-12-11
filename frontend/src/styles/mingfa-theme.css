@@ -257,6 +257,16 @@
   font-size: 14px;
 }
 
+/* 与教学页（案例库/我的任务）保持一致的一级页面标题 */
+.mf-page-title {
+  margin: 0;
+  font-family: "Mingfa Serif", "Noto Serif SC", "Songti SC", "SimSun", serif;
+  font-size: 27px;
+  line-height: 1.4;
+  font-weight: 650;
+  color: #202124;
+}
+
 .mf-card {
   background: var(--mf-surface);
   border: 1px solid var(--mf-border);

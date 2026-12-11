@@ -1,12 +1,7 @@
 <template>
   <main class="mf-page" v-loading="loading">
     <div class="mf-section-header">
-      <div>
-        <h2 class="mf-section-title">个人法律论证素养画像与易混概念错题本</h2>
-        <p class="mf-section-sub">
-          基于你在真实裁判文书解构中的每一次专家图谱比对数据动态计算，不凭空捏造抽象分数，每一项指标均可溯源至具体作品。
-        </p>
-      </div>
+      <h1 class="mf-page-title">个人法律论证素养画像与易混概念错题本</h1>
       <button type="button" class="mf-btn-primary" @click="router.push('/learn/cases')">
         前往案例库继续实训 →
       </button>
@@ -42,7 +37,6 @@
       <section class="mf-card mistakes-card">
         <div class="mistakes-head">
           <h3>易混法律概念与法源错题本</h3>
-          <span>自动收录你在历史实训中与法学院基准不一致的真实语句</span>
         </div>
 
         <div v-if="mistakes.length" class="mistake-list">
@@ -214,10 +208,6 @@ onMounted(async () => {
 
 .mistakes-head {
   margin-bottom: 14px;
-}
-.mistakes-head span {
-  font-size: 12.5px;
-  color: var(--mf-muted);
 }
 .mistake-list {
   display: flex;
