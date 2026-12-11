@@ -3,20 +3,17 @@ import { reactive, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { Camera, UserRound, BadgeCheck, Mail, Phone, Building2, Lock, Pencil, Save, CheckCircle2 } from 'lucide-vue-next'
 import GoogleAvatar from '../components/GoogleAvatar.vue'
+import EmailBindingPanel from '../components/EmailBindingPanel.vue'
 
 const auth = useAuthStore()
 const editing = ref(false)
 const busy = ref(false)
 const saved = ref(false)
 const error = ref('')
-const avatarIdx = ref(0)
-
-function nextAvatar() {
-  avatarIdx.value = (avatarIdx.value + 1) % 3
-}
+const emailDialog = ref(false)
 
 const form = reactive({
-  realName: auth.user?.realName || '林同学',
+  realName: auth.user?.realName || '',
   email: auth.user?.email || '',
   phone: '',
   department: '',
@@ -26,7 +23,7 @@ const form = reactive({
 watch(() => auth.user, (user) => {
   if (user) {
     form.realName = user.realName || ''
-    if (user.email) form.email = user.email
+    form.email = user.email || form.email
   }
 }, { immediate: true })
 
@@ -39,14 +36,10 @@ async function save() {
   }
   busy.value = true
   try {
-    if (typeof auth.updateProfile === 'function') {
-      await auth.updateProfile({
-        realName: form.realName.trim(),
-        password: form.password || undefined
-      })
-    } else if (auth.user) {
-      auth.user.realName = form.realName.trim()
-    }
+    await auth.updateProfile({
+      realName: form.realName.trim(),
+      password: form.password || undefined
+    })
     form.password = ''
     editing.value = false
     saved.value = true
@@ -127,7 +120,14 @@ async function save() {
           <Mail :size="18" color="#5f6368" />
           <span class="g-info-label">邮箱</span>
         </div>
-        <input v-if="editing" v-model="form.email" class="g-info-input" placeholder="请输入邮箱" />
+        <input
+          v-if="editing"
+          class="g-info-input g-info-input-clickable"
+          :value="form.email"
+          readonly
+          placeholder="点击修改邮箱（需验证）"
+          @click="emailDialog = true"
+        />
         <span v-else class="g-info-val" :style="{ color: form.email ? '#1f1f1f' : '#80868b' }">
           {{ form.email || '未设置' }}
         </span>
@@ -174,6 +174,10 @@ async function save() {
         <span v-else class="g-info-val" style="color: #80868b;">••••••••</span>
       </div>
     </section>
+
+    <el-dialog v-model="emailDialog" title="修改邮箱" width="460px" @closed="auth.syncIdentity().catch(() => {})">
+      <EmailBindingPanel :active="emailDialog && auth.isLoggedIn" />
+    </el-dialog>
   </div>
 </template>
 
@@ -219,5 +223,9 @@ async function save() {
 
 .g-info-input:focus {
   border-color: #1a73e8;
+}
+
+.g-info-input-clickable {
+  cursor: pointer;
 }
 </style>
