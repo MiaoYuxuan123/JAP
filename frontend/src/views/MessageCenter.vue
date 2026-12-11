@@ -61,6 +61,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bell, List, Warning, Document } from '@element-plus/icons-vue'
 import client from '../api/client'
+import { messageRoute } from '../teaching/shared'
 
 const router = useRouter()
 const visible = ref(false)
@@ -123,14 +124,10 @@ async function openMessage(msg) {
     msg.read = true
     unreadCount.value = Math.max(0, unreadCount.value - 1)
   }
-  if (msg.taskId) {
+  const target = messageRoute(msg)
+  if (target) {
     visible.value = false
-    if (msg.type?.startsWith('TEACHING_')) { router.push(`/learning/tasks/${msg.taskId}`); return }
-    if (msg.dataId) {
-      router.push(`/tasks/${msg.taskId}/data`)
-    } else {
-      router.push({ path: '/tasks', query: { taskId: msg.taskId, expand: '1' } })
-    }
+    router.push(target)
   }
 }
 

@@ -32,13 +32,13 @@ const routes = [
   { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { public: true } },
 
   // === 明法智辩 2.0：法学论证能力实训与说理透视核心路由 ===
-  { path: '/learn', redirect: '/learning' },
+  { path: '/learn', component: () => import('../views/learn/StudentHubView.vue') },
   { path: '/learn/cases', component: () => import('../views/learn/CaseLibraryView.vue') },
   { path: '/learn/workbench/:caseCode', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/report/:attemptId', component: () => import('../views/learn/DiagnosticReportView.vue') },
   { path: '/learn/profile', component: () => import('../views/learn/LiteracyProfileView.vue') },
   { path: '/learn/guide', component: () => import('../views/learn/InteractiveGuideView.vue') },
-  { path: '/teach', redirect: '/teaching' },
+  { path: '/teach', component: () => import('../views/teach/TeacherHubView.vue'), meta: { teachingOnly: true } },
 
   // === 原平台完整保留路由：双人同案思辨 / 科研协同标注与裁定 / 后台资源维护 ===
   { path: '/documents', component: () => import('../views/DocumentsView.vue') },
@@ -72,7 +72,7 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!to.meta.public) auth.ensureSession()
-  if (auth.isLoggedIn && /^\/(learning|teaching|account)(\/|$)/.test(to.path)) {
+  if (auth.isLoggedIn && /^\/(learning|teaching|account|learn|teach)(\/|$)/.test(to.path)) {
     try { await auth.syncIdentity() } catch (e) { if (e.response?.status === 401) auth.clearLocalSession() }
   }
   if (!to.meta.public && !auth.isLoggedIn) {

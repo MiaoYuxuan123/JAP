@@ -79,6 +79,9 @@
       <button type="button" class="mf-btn-outline" @click="router.push('/learn/profile')">
         打开错题本与完整画像
       </button>
+      <button type="button" class="mf-btn-outline" @click="router.push('/learn/guide')">
+        查看说理指南
+      </button>
     </section>
 
     <!-- 课堂实训任务列表 -->

@@ -7,7 +7,7 @@ export function isTeacher() { const a = useAuthStore(); return a.user?.role === 
 export function formatTime(value) { if (!value) return '不限时'; return new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) }
 export function messageRoute(message) {
   if (!message.taskId) return null
-  if (message.type?.startsWith('TEACHING_')) return `/learning/tasks/${message.taskId}`
+  if (message.type?.startsWith('TEACHING_')) return `${isTeacher() ? '/teaching' : '/learning'}/tasks/${message.taskId}`
   if (message.dataId) return `/tasks/${message.taskId}/data`
   return { path: '/tasks', query: { taskId: message.taskId, expand: '1' } }
 }

@@ -8,6 +8,7 @@
         </p>
       </div>
       <div class="lib-filters">
+        <button type="button" class="mf-btn-outline" @click="router.push('/learn/guide')">说理指南</button>
         <el-input v-model="keyword" placeholder="搜索案名、争议焦点或课程…" clearable style="width: 240px" />
         <el-select v-model="difficulty" style="width: 120px">
           <el-option label="全部难度" value="ALL" />
@@ -65,15 +66,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Eye } from 'lucide-vue-next'
 import client from '../../api/client'
 
+const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
 const cases = ref([])
-const keyword = ref('')
+const keyword = ref(String(route.query.q || ''))
+watch(() => route.query.q, (q) => { keyword.value = String(q || '') })
 const difficulty = ref('ALL')
 
 const filteredCases = computed(() => {
