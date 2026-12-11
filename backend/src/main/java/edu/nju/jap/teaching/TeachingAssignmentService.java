@@ -238,9 +238,20 @@ public class TeachingAssignmentService {
     }
     public Map<String,Object> submission(User u,long id){
         var sub=s.one("SELECT * FROM teaching_submission WHERE id=?",id);
-        if(teacher(u))owned(u,num(sub.get("assignmentId")));else if(num(sub.get("userId"))!=u.id)throw error(403,"无权查看他人答卷");
-        var a=s.one("SELECT * FROM teaching_assignment WHERE id=?",sub.get("assignmentId"));
-        Map<String,Object> snap=sub.get("assignmentCaseId")==null?s.map(a.get("snapshotJson")):caseSnapshot(num(sub.get("assignmentId")),num(sub.get("assignmentCaseId")));
+        long assignmentId=num(sub.get("assignmentId"));
+        if(teacher(u))owned(u,assignmentId);else if(num(sub.get("userId"))!=u.id)throw error(403,"无权查看他人答卷");
+        var a=s.one("SELECT * FROM teaching_assignment WHERE id=?",assignmentId);
+        var cls=s.one("SELECT archived FROM teaching_class WHERE id=?",a.get("classId"));
+        Long caseId=sub.get("assignmentCaseId")==null?null:num(sub.get("assignmentCaseId"));
+        Map<String,Object> snap=caseId==null?s.map(a.get("snapshotJson")):caseSnapshot(assignmentId,caseId);
+        var history=caseId==null
+            ? s.list("SELECT id,version,total_score,submitted_at FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version ASC,id ASC",assignmentId,sub.get("userId"))
+            : s.list("SELECT id,version,total_score,submitted_at FROM teaching_submission WHERE assignment_id=? AND assignment_case_id=? AND user_id=? ORDER BY version ASC,id ASC",assignmentId,caseId,sub.get("userId"));
+        sub.put("mode",a.get("mode"));
+        sub.put("allowRetry",yes(a.get("allowRetry")));
+        sub.put("overdue",overdue(a));
+        sub.put("archived",yes(cls.get("archived")));
+        sub.put("versionHistory",history);
         sub.put("answer",s.map(sub.remove("answerJson")));sub.put("report",s.map(sub.remove("reportJson")));sub.put("standard",snap.get("standard"));sub.put("body",snap.get("body"));sub.put("caseTitle",snap.get("title"));sub.put("title",a.get("title")+" · "+snap.get("title"));return sub;
     }
     @Transactional public void comment(User u,long id,String comment){

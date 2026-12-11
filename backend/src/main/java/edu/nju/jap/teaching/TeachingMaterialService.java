@@ -28,6 +28,31 @@ public class TeachingMaterialService {
         if(s.db.queryForObject("SELECT COUNT(*) FROM teaching_study WHERE user_id=? AND material_id=?",Integer.class,u.id,id)==0)
             s.db.update("INSERT INTO teaching_study(user_id,material_id) VALUES(?,?)",u.id,id);
     }
+    @Transactional public Map<String,Object> practice(User u,long id,Map<String,Object> b){
+        var m=detail(u,id);
+        var standard=s.map(m.get("standard"));
+        if(TeachingGrader.rows(standard.get("propositions")).isEmpty())throw error(400,"该案例尚未配置标准答案，暂不支持自动对标");
+        String rawMode=str(b,"trainingMode").toUpperCase(Locale.ROOT);
+        String gradeMode=switch(rawMode){
+            case "ELEMENT_QUIZ","LABEL"->"LABEL";
+            case "SEGMENTATION"->"SEGMENTATION";
+            default->"FULL_GRAPH";
+        };
+        Map<String,Object> answer=new LinkedHashMap<>();
+        answer.put("propositions",b.getOrDefault("propositions",List.of()));
+        answer.put("relations",b.getOrDefault("relations",List.of()));
+        Map<String,Object> report=new LinkedHashMap<>(TeachingGrader.grade(gradeMode,str(m,"body"),standard,answer));
+        if("RELATION_PUZZLE".equals(rawMode)){
+            report.put("totalScore",report.get("relationScore"));
+            report.put("rule","关系拼图自选练习：按论证关系拓扑匹配度评分");
+        }
+        if(!teacher(u)){
+            if(s.db.queryForObject("SELECT COUNT(*) FROM teaching_study WHERE user_id=? AND material_id=?",Integer.class,u.id,id)==0)
+                s.db.update("INSERT INTO teaching_study(user_id,material_id) VALUES(?,?)",u.id,id);
+        }
+        report.put("standard",standard);
+        return report;
+    }
     @Transactional public Map<String,Object> save(User u,Long id,Map<String,Object> b){
         requireTeacher(u);String title=required(b,"title",255),body=str(b,"body");if(body.isBlank()||body.length()>1_000_000)throw error(400,"正文须为1—1000000字");
         String caseNo=str(b,"caseNo");if(caseNo.length()>128)throw error(400,"案号过长");

@@ -456,6 +456,43 @@
       </template>
     </el-dialog>
 
+    <!-- 案例库自选练习即时批改结果弹窗 -->
+    <el-dialog v-model="practiceResultVisible" title="自选练习即时批改诊断" width="600px">
+      <template v-if="practiceResult">
+        <div class="practice-res-hero">
+          <div class="practice-res-score" :class="{ high: practiceResult.totalScore >= 85 }">
+            <strong>{{ practiceResult.totalScore }}</strong>
+            <span>/ 100 分</span>
+          </div>
+          <div class="practice-res-meta">
+            <div class="practice-res-dims">
+              <span>切割 {{ practiceResult.segmentScore }}</span>
+              <span>标签 {{ practiceResult.labelScore }}</span>
+              <span>关系 {{ practiceResult.relationScore }}</span>
+            </div>
+            <p>{{ practiceResult.rule }}</p>
+          </div>
+        </div>
+        <div v-if="!(practiceResult.issues || []).length" class="practice-res-perfect">
+          全部正确！你已准确掌握本案的标准论证解构。
+        </div>
+        <div v-else class="practice-res-issues">
+          <div v-for="(it, idx) in practiceResult.issues" :key="it.key || idx" class="practice-issue-row">
+            <div class="practice-issue-top">
+              <el-tag size="small" type="warning">{{ it.type }}</el-tag>
+              <span>作答：<b>{{ it.studentAnswer }}</b> → 标准：<b>{{ it.expectedAnswer }}</b></span>
+            </div>
+            <p class="practice-issue-prompt">“{{ it.prompt }}”</p>
+            <p class="practice-issue-reason">{{ it.reason }}</p>
+          </div>
+        </div>
+      </template>
+      <template #footer>
+        <el-button @click="practiceResultVisible = false">返回继续修改</el-button>
+        <el-button type="primary" @click="practiceResultVisible = false; switchMode('XRAY')">进入说理透视镜对照标准 →</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 活体法源词典侧边抽屉 -->
     <el-drawer v-model="dictDrawer" title="法学院标签规范与真实文书活体正例" size="420px">
       <div class="drawer-dict-list">
@@ -482,7 +519,7 @@ import { ElMessage } from 'element-plus'
 import { ArrowLeft, BookOpen, Redo2, Sparkles, Undo2 } from 'lucide-vue-next'
 import client from '../../api/client'
 import GraphCanvas from '../../components/GraphCanvas.vue'
-import { formatTime, generateRequestKey } from '../../teaching/shared'
+import { formatTime, generateRequestKey, isTeacher } from '../../teaching/shared'
 
 const route = useRoute()
 const router = useRouter()
@@ -493,6 +530,8 @@ const showPlainChinese = ref(true)
 const dictDrawer = ref(false)
 const submitModalVisible = ref(false)
 const reflectionNote = ref('')
+const practiceResultVisible = ref(false)
+const practiceResult = ref(null)
 
 const caseData = ref({})
 const propositions = ref([])
@@ -994,12 +1033,16 @@ function normalizeRelationRow(r, idx) {
 
 function switchMode(nextMode) {
   if (route.params.assignmentId) return
+  if (route.params.materialId) {
+    router.replace({ path: `/learn/material/${route.params.materialId}`, query: { ...route.query, mode: nextMode } })
+    return
+  }
   router.replace({ path: `/learn/workbench/${route.params.caseCode}`, query: { ...route.query, mode: nextMode } })
 }
 
 function goBack() {
   if (route.params.assignmentId) { router.push('/learning/tasks'); return }
-  router.push('/learning/cases')
+  router.push(isTeacher() ? '/teaching/materials' : '/learning/cases')
 }
 
 const hydrating = ref(false)
@@ -1104,6 +1147,42 @@ async function loadCase() {
       activePropId.value = propositions.value[0]?.propId || ''
       return
     }
+    if (route.params.materialId) {
+      const matId = String(route.params.materialId)
+      const [mat, exemplarsRes] = await Promise.all([
+        client.get(`/teaching/materials/${matId}`),
+        client.get('/training/exemplars').catch(() => [])
+      ])
+      if (seq !== loadSeq) return
+      const exemplars = Array.isArray(exemplarsRes) ? exemplarsRes : (exemplarsRes?.data || [])
+      const stdProps = (mat.standard?.propositions || []).map((p) => ({ ...p }))
+      const stdRels = (mat.standard?.relations || []).map((r, i) => normalizeRelationRow(r, i))
+      caseData.value = {
+        id: mat.id,
+        title: mat.title,
+        caseCode: mat.seedCode || `CASE-${mat.id}`,
+        caseNo: mat.caseNo || '',
+        difficulty: (mat.tags || [])[0] || '示范案例',
+        cleanText: mat.body || '',
+        disputeFocus: (mat.tags || []).length ? `核心议题：${mat.tags.join(' · ')}` : (mat.caseNo || ''),
+        tagDictionary: exemplars
+      }
+      if (currentMode.value === 'XRAY') {
+        propositions.value = stdProps
+        relations.value = stdRels
+      } else if (currentMode.value === 'ELEMENT_QUIZ') {
+        propositions.value = stdProps.map((p) => ({ ...p, tag: '' }))
+        relations.value = []
+      } else if (currentMode.value === 'RELATION_PUZZLE') {
+        propositions.value = stdProps
+        relations.value = []
+      } else {
+        propositions.value = []
+        relations.value = []
+      }
+      activePropId.value = propositions.value[0]?.propId || ''
+      return
+    }
     const code = route.params.caseCode
     const res = await client.get(`/training/cases/${code}`, { params: { mode: currentMode.value } })
     if (seq !== loadSeq) return
@@ -1177,6 +1256,18 @@ async function submitAttemptNow() {
       router.push(`/learning/submissions/${res.id}`)
       return
     }
+    if (route.params.materialId) {
+      const res = await client.post(`/teaching/materials/${route.params.materialId}/practice`, {
+        trainingMode: currentMode.value,
+        propositions: propositions.value,
+        relations: relations.value
+      })
+      submitModalVisible.value = false
+      practiceResult.value = res
+      practiceResultVisible.value = true
+      ElMessage.success('已完成标准解构比对诊断！')
+      return
+    }
     const payload = {
       caseCode: caseData.value.caseCode,
       taskId: route.query.taskId ? Number(route.query.taskId) : null,
@@ -1236,7 +1327,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
   if (pendingDraft) flushPendingDraft()
 })
-watch(() => [route.params.caseCode, route.params.assignmentId, route.params.caseId, route.query.mode], loadCase, { immediate: true })
+watch(() => [route.params.caseCode, route.params.materialId, route.params.assignmentId, route.params.caseId, route.query.mode], loadCase, { immediate: true })
 </script>
 
 <style scoped>
@@ -2439,5 +2530,99 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
 .pop-seg-btn {
   width: 100%;
   justify-content: center;
+}
+.practice-res-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f5f9ff;
+  border: 1px solid #d2e3fc;
+  margin-bottom: 14px;
+}
+.practice-res-score {
+  flex: none;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: #e8f0fe;
+  border: 3px solid #1a73e8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #0b57d0;
+}
+.practice-res-score.high {
+  background: #e6f4ea;
+  border-color: #1e8e3e;
+  color: #137333;
+}
+.practice-res-score strong {
+  font-size: 26px;
+  line-height: 1;
+}
+.practice-res-score span {
+  font-size: 11px;
+  margin-top: 2px;
+}
+.practice-res-dims {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.practice-res-dims span {
+  font-size: 12.5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #dadce0;
+  color: #3c4043;
+}
+.practice-res-meta p {
+  margin: 0;
+  font-size: 12px;
+  color: #5f6368;
+}
+.practice-res-perfect {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #e6f4ea;
+  color: #137333;
+  font-weight: 500;
+}
+.practice-res-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.practice-issue-row {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e0e3e7;
+  background: #fffdf7;
+}
+.practice-issue-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+.practice-issue-prompt {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: #1f1f1f;
+}
+.practice-issue-reason {
+  margin: 0;
+  font-size: 12px;
+  color: #5f6368;
 }
 </style>
