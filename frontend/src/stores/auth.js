@@ -52,6 +52,13 @@ export const useAuthStore = defineStore('auth', {
       })
       this.refreshSession(data, rememberMe)
     },
+    async updateProfile(payload) {
+      if (!this.user?.id) throw new Error('未登录')
+      const data = await client.put(`/users/${this.user.id}`, payload)
+      if (data?.token && data?.user) {
+        this.refreshSession(data, hasPersistentSession())
+      }
+    },
     refreshSession(data, rememberMe = hasPersistentSession()) {
       if (!data?.token || !data?.user) {
         throw new Error('会话响应异常')
