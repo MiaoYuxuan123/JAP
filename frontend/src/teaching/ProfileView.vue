@@ -1,8 +1,8 @@
 <script setup>
-import { reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
-import { Camera, UserRound, BadgeCheck, Mail, Phone, Building2, Lock, Pencil, Save, CheckCircle2, Users } from 'lucide-vue-next'
+import { Camera, UserRound, BadgeCheck, Mail, Building2, Lock, Pencil, Save, CheckCircle2, Users } from 'lucide-vue-next'
 import client from '../api/client'
 import { isTeacher } from './shared'
 import GoogleAvatar from '../components/GoogleAvatar.vue'
@@ -27,10 +27,21 @@ const classError = ref('')
 const form = reactive({
   realName: auth.user?.realName || '',
   email: auth.user?.email || '',
-  phone: '',
-  department: '',
   password: ''
 })
+
+const classSummary = computed(() => {
+  if (!classesLoaded.value) return '查看所属班级'
+  if (!classes.value.length) return teacher ? '暂无班级' : '暂未加入班级'
+  return classes.value.map(c => c.name).join('、')
+})
+
+function cancelEdit() {
+  form.realName = auth.user?.realName || ''
+  form.password = ''
+  error.value = ''
+  editing.value = false
+}
 
 watch(() => auth.user, (user) => {
   if (user) {
@@ -98,6 +109,9 @@ async function joinClass() {
     classBusy.value = false
   }
 }
+onMounted(() => {
+  loadClasses()
+})
 </script>
 
 <template>
@@ -116,15 +130,24 @@ async function joinClass() {
         >
           <Pencil :size="15" /> 编辑资料
         </button>
-        <button
-          v-else
-          type="button"
-          :disabled="busy || !form.realName.trim()"
-          style="height: 36px; padding: 0 18px; border-radius: 999px; border: none; background: #1a73e8; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"
-          @click="save"
-        >
-          <Save :size="15" /> {{ busy ? '保存中...' : '保存更改' }}
-        </button>
+        <template v-else>
+          <button
+            type="button"
+            :disabled="busy"
+            style="height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #dadce0; background: #fff; color: #5f6368; font-size: 14px; font-weight: 500; cursor: pointer;"
+            @click="cancelEdit"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            :disabled="busy || !form.realName.trim()"
+            style="height: 36px; padding: 0 18px; border-radius: 999px; border: none; background: #1a73e8; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"
+            @click="save"
+          >
+            <Save :size="15" /> {{ busy ? '保存中...' : '保存更改' }}
+          </button>
+        </template>
       </div>
     </div>
 
@@ -181,28 +204,15 @@ async function joinClass() {
         </span>
       </div>
 
-      <!-- Phone Row -->
-      <div class="g-info-row">
-        <div class="g-info-left">
-          <Phone :size="18" color="#5f6368" />
-          <span class="g-info-label">电话</span>
-        </div>
-        <input v-if="editing" v-model="form.phone" class="g-info-input" placeholder="请输入联系电话" />
-        <span v-else class="g-info-val" :style="{ color: form.phone ? '#1f1f1f' : '#80868b' }">
-          {{ form.phone || '未设置' }}
-        </span>
-      </div>
-
-      <!-- Department Row -->
-      <div class="g-info-row" :class="{ 'g-info-row-clickable': !editing }" @click="onDepartmentRowClick">
+      <!-- Class Row -->
+      <div class="g-info-row g-info-row-clickable" @click="openClasses">
         <div class="g-info-left">
           <Building2 :size="18" color="#5f6368" />
-          <span class="g-info-label">院系 / 班级</span>
+          <span class="g-info-label">所属班级</span>
         </div>
         <div class="g-info-right">
-          <input v-if="editing" v-model="form.department" class="g-info-input" placeholder="例如：法学院 2024级" @click.stop />
-          <span v-else class="g-info-val" :style="{ color: form.department ? '#1f1f1f' : '#80868b' }">
-            {{ form.department || '未设置' }}
+          <span class="g-info-val" :style="{ color: classes.length ? '#1f1f1f' : '#80868b' }">
+            {{ classSummary }}
           </span>
           <button type="button" class="g-class-chip" @click.stop="openClasses">
             <Users :size="14" /> 我的班级

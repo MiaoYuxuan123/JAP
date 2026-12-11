@@ -11,6 +11,7 @@
             <div class="wb-title-meta">
               <span class="wb-case-code">{{ caseData.caseCode }}</span>
               <span v-if="caseData.difficulty" class="wb-level-chip">{{ caseData.difficulty }}</span>
+              <span v-if="route.params.assignmentId && caseData.deadline" class="wb-deadline-chip">截止 {{ formatTime(caseData.deadline) }}</span>
             </div>
             <h1>{{ caseData.title }}</h1>
           </div>
@@ -31,6 +32,16 @@
         </div>
 
         <div class="wb-actions">
+          <button
+            v-if="route.params.assignmentId && !isReadonly && saveStatusText"
+            type="button"
+            class="wb-save-pill"
+            :class="draftSaveState"
+            :title="draftSaveState === 'error' ? '点击重试保存草稿' : saveStatusText"
+            @click="draftSaveState === 'error' && flushPendingDraft()"
+          >
+            {{ saveStatusText }}
+          </button>
           <el-switch
             v-model="showPlainChinese"
             active-text="法学语义"
@@ -42,13 +53,21 @@
             <BookOpen :size="15" /> 法源词典
           </button>
           <template v-if="currentMode !== 'XRAY'">
-            <button type="button" class="wb-icon-btn" :disabled="!undoStack.length" title="撤回" aria-label="撤回" @click="undo">
+            <button type="button" class="wb-icon-btn" :disabled="isReadonly || !undoStack.length" title="撤回" aria-label="撤回" @click="undo">
               <Undo2 :size="16" />
             </button>
-            <button type="button" class="wb-icon-btn" :disabled="!redoStack.length" title="重做" aria-label="重做" @click="redo">
+            <button type="button" class="wb-icon-btn" :disabled="isReadonly || !redoStack.length" title="重做" aria-label="重做" @click="redo">
               <Redo2 :size="16" />
             </button>
-            <button type="button" class="wb-submit-btn" :disabled="submitting" @click="openSubmitModal">
+            <button
+              v-if="isReadonly && caseData.latestSubmissionId"
+              type="button"
+              class="wb-submit-btn"
+              @click="router.push(`/learning/submissions/${caseData.latestSubmissionId}`)"
+            >
+              查看批改结果 →
+            </button>
+            <button v-else type="button" class="wb-submit-btn" :disabled="submitting || isReadonly" @click="openSubmitModal">
               <Sparkles :size="15" /> {{ route.params.assignmentId ? '提交作答' : '提交并对照' }}
             </button>
           </template>
@@ -60,6 +79,17 @@
         </div>
       </div>
       <p class="wb-mode-hint">{{ currentModeHint }}</p>
+      <div v-if="isReadonly" class="wb-readonly-bar" role="status">
+        <span>当前为只读状态：{{ caseData.readonlyReason || '不可修改当前作答' }}</span>
+        <button
+          v-if="caseData.latestSubmissionId"
+          type="button"
+          class="wb-readonly-link"
+          @click="router.push(`/learning/submissions/${caseData.latestSubmissionId}`)"
+        >
+          查看最近一次批改报告 →
+        </button>
+      </div>
     </header>
 
     <!-- 主体双栏：左侧卷宗阅读器 + 右侧图谱与工具 -->
@@ -174,6 +204,7 @@
                       type="button"
                       class="tag-choice-btn"
                       :class="{ selected: activeProp.tag === opt.code }"
+                      :disabled="isReadonly"
                       @click="assignTagToActive(opt.code, true)"
                     >
                       <strong>{{ showPlainChinese ? opt.name : opt.code }}</strong>
@@ -213,7 +244,7 @@
             <div class="graph-canvas-box">
               <GraphCanvas
                 :propositions="propositions"
-                :relations="relations"
+                :relations="graphRelations"
                 :active-relation-id="activeRelationId"
               />
             </div>
@@ -221,14 +252,15 @@
 
           <div class="wb-panel tool-card">
             <div class="tool-tabs">
-              <template v-if="currentMode !== 'XRAY'">
+              <template v-if="currentMode !== 'XRAY' && !isSegmentationOnly">
                 <button
                   type="button"
                   class="tool-tab"
                   :class="{ active: builderTab === 'relation' }"
                   @click="builderTab = 'relation'"
                 >
-                  搭建关系 <em>{{ relations.length }}</em>
+                  {{ isAssignmentRelationQuiz ? '关系题卡' : '搭建关系' }}
+                  <em>{{ isAssignmentRelationQuiz ? `${answeredRelationCount}/${relations.length}` : relations.length }}</em>
                 </button>
                 <button
                   type="button"
@@ -239,11 +271,55 @@
                   要素与关系 <em>{{ propositions.length }}</em>
                 </button>
               </template>
-              <span v-else class="tool-tabs-title">要素与关系清单</span>
+              <span v-else class="tool-tabs-title">{{ isSegmentationOnly ? `已切分命题片段 (${propositions.length})` : '要素与关系清单' }}</span>
             </div>
 
-            <!-- 关系搭建 -->
-            <div v-if="currentMode !== 'XRAY' && builderTab === 'relation'" class="builder-body">
+            <!-- 教学关系专项：固定成员关系类型判别题卡 -->
+            <div v-if="currentMode !== 'XRAY' && !isSegmentationOnly && builderTab === 'relation' && isAssignmentRelationQuiz" class="builder-body">
+              <div class="builder-preview-line">
+                逐题为既定成员选择最准确的逻辑关系类型（已完成 {{ answeredRelationCount }} / {{ relations.length }}），上方图谱将实时同步
+              </div>
+              <div class="rel-quiz-list">
+                <div
+                  v-for="r in relations"
+                  :key="r.relId"
+                  class="rel-quiz-card"
+                  :class="{ active: activeRelationId === r.relId, answered: Boolean(r.type) }"
+                  @click="activeRelationId = r.relId"
+                >
+                  <div class="rel-quiz-head">
+                    <span class="r-seq">{{ r.relId }}</span>
+                    <div class="rel-quiz-members">
+                      <span v-for="(m, idx) in r.members || []" :key="`${r.relId}-${m}-${idx}`" class="rel-quiz-member-chip">
+                        <em v-if="idx > 0" class="rel-quiz-arrow">→</em>
+                        <b>{{ m }}</b>
+                        <small>{{ memberSummary(m) }}</small>
+                      </span>
+                    </div>
+                    <span class="rel-quiz-status" :class="{ done: Boolean(r.type) }">
+                      {{ r.type ? (showPlainChinese ? relationTypeName(r.type) : r.type) : '待判别' }}
+                    </span>
+                  </div>
+                  <div class="rel-quiz-choices">
+                    <button
+                      v-for="rt in relationTypes"
+                      :key="rt.code"
+                      type="button"
+                      class="rel-quiz-choice-btn"
+                      :class="{ selected: r.type === rt.code }"
+                      :disabled="isReadonly"
+                      @click.stop="setQuizRelationType(r, rt.code)"
+                    >
+                      <b>{{ rt.symbol }} {{ showPlainChinese ? rt.label : rt.code }}</b>
+                    </button>
+                  </div>
+                </div>
+                <div v-if="!relations.length" class="builder-preview-line" style="text-align: center">本案例暂无待判别的关系题。</div>
+              </div>
+            </div>
+
+            <!-- 自由搭建关系 -->
+            <div v-else-if="currentMode !== 'XRAY' && !isSegmentationOnly && builderTab === 'relation'" class="builder-body">
               <div class="rel-type-row">
                 <button
                   v-for="rt in relationTypes"
@@ -251,6 +327,7 @@
                   type="button"
                   class="rel-type-pill"
                   :class="{ active: relDraft.type === rt.code }"
+                  :disabled="isReadonly"
                   @click="changeDraftRelType(rt.code)"
                 >
                   <b>{{ rt.symbol }} {{ showPlainChinese ? rt.label : rt.code }}</b>
@@ -270,6 +347,7 @@
                     class="token-btn"
                     :class="[markToneClass(p.tag), { active: relDraft.members.includes(p.propId) }]"
                     :title="p.text"
+                    :disabled="isReadonly"
                     @click="toggleDraftMember(p.propId)"
                   >
                     {{ p.propId }} · {{ formatTag(p.tag) || '未定性' }}
@@ -280,17 +358,18 @@
                     type="button"
                     class="token-btn rel-token"
                     :class="{ active: relDraft.members.includes(r.relId) }"
-                    :title="`嵌套引用子关系 ${r.expression}`"
+                    :title="`嵌套引用子关系 ${r.expression || r.relId}`"
+                    :disabled="isReadonly"
                     @click="toggleDraftMember(r.relId)"
                   >
-                    {{ r.relId }}:{{ r.expression }}
+                    {{ r.relId }}:{{ r.expression || '待定' }}
                   </button>
                 </div>
               </div>
 
               <div class="builder-actions">
-                <button type="button" class="wb-ghost-btn" @click="relDraft.members = []">清空所选</button>
-                <button type="button" class="wb-primary-btn" @click="addRelationFromDraft">添加关系</button>
+                <button type="button" class="wb-ghost-btn" :disabled="isReadonly" @click="relDraft.members = []">清空所选</button>
+                <button type="button" class="wb-primary-btn" :disabled="isReadonly" @click="addRelationFromDraft">添加关系</button>
               </div>
 
               <div v-if="relations.length" class="rel-mini-list">
@@ -302,18 +381,18 @@
                   @click="activeRelationId = activeRelationId === r.relId ? '' : r.relId"
                 >
                   <span class="r-seq">{{ r.relId }}</span>
-                  <code>{{ r.expression }}</code>
+                  <code>{{ r.expression || '待判别' }}</code>
                   <span class="r-human">{{ humanizeRelation(r) }}</span>
-                  <button type="button" class="del-link" @click.stop="removeRelation(r.relId)">删除</button>
+                  <button v-if="!isReadonly" type="button" class="del-link" @click.stop="removeRelation(r.relId)">删除</button>
                 </div>
               </div>
             </div>
 
-            <!-- 要素与关系明细（XRAY 下展示完整标准解析） -->
+            <!-- 要素与关系明细（XRAY / 文本切割专项下默认展示） -->
             <div v-else class="list-body">
-              <div v-if="currentMode === 'FULL_GRAPH' && activeProp" class="quick-retag">
+              <div v-if="(currentMode === 'FULL_GRAPH' || currentMode === 'SEGMENTATION') && activeProp && !isReadonly" class="quick-retag">
                 <span>当前选中 <b>{{ activeProp.propId }}</b></span>
-                <el-select v-model="activeProp.tag" size="small" style="width: 140px" placeholder="修改性质">
+                <el-select v-if="currentMode === 'FULL_GRAPH'" v-model="activeProp.tag" size="small" style="width: 140px" placeholder="修改性质">
                   <el-option v-for="opt in flatTagOptions" :key="opt.code" :label="`${opt.code} ${opt.name}`" :value="opt.code" />
                 </el-select>
                 <button type="button" class="del-link" @click.stop="removeProposition(activeProp.propId)">删除要素</button>
@@ -327,8 +406,9 @@
                   @click="selectProp(p)"
                 >
                   <b>{{ p.propId }}</b>
-                  <span class="tag-pill" :class="markToneClass(p.tag)">{{ formatTag(p.tag) || '未标' }}</span>
+                  <span v-if="!isSegmentationOnly" class="tag-pill" :class="markToneClass(p.tag)">{{ formatTag(p.tag) || '未标' }}</span>
                   <span class="cp-text">{{ p.text }}</span>
+                  <button v-if="isSegmentationOnly && !isReadonly" type="button" class="del-link" @click.stop="removeProposition(p.propId)">删除</button>
                 </div>
                 <div
                   v-for="r in relations"
@@ -338,9 +418,9 @@
                   @click="activeRelationId = activeRelationId === r.relId ? '' : r.relId"
                 >
                   <b>{{ r.relId }}</b>
-                  <code>{{ r.expression }}</code>
+                  <code>{{ r.expression || '待判别关系' }}</code>
                   <span class="cp-text">{{ humanizeRelation(r) }}</span>
-                  <button v-if="currentMode !== 'XRAY'" type="button" class="del-link" @click.stop="removeRelation(r.relId)">删除</button>
+                  <button v-if="currentMode !== 'XRAY' && !isAssignmentRelationQuiz && !isReadonly" type="button" class="del-link" @click.stop="removeRelation(r.relId)">删除</button>
                 </div>
               </div>
             </div>
@@ -349,17 +429,23 @@
       </section>
     </main>
 
-    <!-- Lv.3 划词悬浮定性菜单 -->
+    <!-- Lv.3 / 文本切割 划词悬浮定性菜单 -->
     <div
       v-if="selectionPopover.visible"
       class="selection-popover"
       :style="{ left: `${selectionPopover.x}px`, top: `${selectionPopover.y}px` }"
     >
       <div class="pop-head">
-        <span>提取为新要素并选择法律性质：</span>
+        <span>{{ isSegmentationOnly ? '确认提取为独立命题片段：' : '提取为新要素并选择法律性质：' }}</span>
         <button type="button" @click="selectionPopover.visible = false">×</button>
       </div>
-      <div class="pop-grid">
+      <div v-if="isSegmentationOnly" class="pop-seg-wrap">
+        <p class="pop-seg-quote">“{{ selectionPopover.text }}”</p>
+        <button type="button" class="wb-primary-btn pop-seg-btn" @click="confirmTextSelection('')">
+          确认提取该片段
+        </button>
+      </div>
+      <div v-else class="pop-grid">
         <button
           v-for="opt in flatTagOptions"
           :key="opt.code"
@@ -373,9 +459,17 @@
     </div>
 
     <!-- 提交自评反思弹窗 -->
-    <el-dialog v-model="submitModalVisible" title="提交实训作品并生成专家四色对标报告" width="500px">
+    <el-dialog v-model="submitModalVisible" :title="route.params.assignmentId ? '确认提交本案例作答并自动批改' : '提交实训作品并生成专家四色对标报告'" width="500px">
       <p style="margin-top: 0; color: #475569; font-size: 13.5px; line-height: 1.6">
-        当前已标记 <b>{{ labeledCount }}</b> 个命题要素、构建 <b>{{ relations.length }}</b> 条逻辑关系。提交后系统将立即对照南京大学法学院标准标注图谱生成<strong>绿/红/黄/灰四色差异诊断</strong>。
+        <template v-if="isSegmentationOnly">
+          当前已切分提取 <b>{{ propositions.length }}</b> 个命题片段。提交后系统将按标准语义边界自动批改并生成诊断报告。
+        </template>
+        <template v-else-if="isAssignmentRelationQuiz">
+          当前已判别 <b>{{ answeredRelationCount }} / {{ relations.length }}</b> 道关系题。提交后系统将按标准论证关系自动批改并记录错题。
+        </template>
+        <template v-else>
+          当前已标记 <b>{{ labeledCount }}</b> 个命题要素、构建 <b>{{ graphRelations.length }}</b> 条逻辑关系。提交后系统将立即对照法学院标准标注图谱生成诊断报告。
+        </template>
       </p>
       <el-form label-position="top">
         <el-form-item label="简短复盘或存疑记录（选填，培养元认知反思习惯）">
@@ -413,12 +507,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, BookOpen, Redo2, Sparkles, Undo2 } from 'lucide-vue-next'
 import client from '../../api/client'
 import GraphCanvas from '../../components/GraphCanvas.vue'
+import { formatTime, generateRequestKey } from '../../teaching/shared'
 
 const route = useRoute()
 const router = useRouter()
@@ -513,14 +608,32 @@ const currentMode = computed(() => {
   if (route.params.assignmentId) return String(assignmentMode.value || route.query.mode || 'FULL_GRAPH').toUpperCase()
   return String(route.query.mode || 'XRAY').toUpperCase()
 })
+const isReadonly = computed(() => Boolean(route.params.assignmentId && caseData.value.readonly))
+const isAssignmentRelationQuiz = computed(() => Boolean(route.params.assignmentId) && String(caseData.value.assignmentMode || '').toUpperCase() === 'RELATION')
+const isSegmentationOnly = computed(() => currentMode.value === 'SEGMENTATION')
+const graphRelations = computed(() => relations.value.filter((r) => Boolean(r.type)))
+const answeredRelationCount = computed(() => relations.value.filter((r) => Boolean(r.type)).length)
+
+const draftSaveState = ref('idle')
+const draftSavedAt = ref('')
+const saveStatusText = computed(() => {
+  if (draftSaveState.value === 'saving') return '正在自动保存…'
+  if (draftSaveState.value === 'error') return '保存失败 · 点击重试'
+  if (draftSaveState.value === 'saved' && draftSavedAt.value) return `已自动保存 ${draftSavedAt.value}`
+  return ''
+})
 
 const currentModeHint = computed(() => {
+  if (isAssignmentRelationQuiz.value) {
+    return '关系选择专项：要素与成员组合已锁定，请在右侧题卡逐题判别每组论证成员的逻辑关系类型。'
+  }
   return {
     XRAY: '已加载法学院标准标注：先看滤镜分类，再点击结论句逆向追踪推理链。',
+    SEGMENTATION: '文本切割专项：在左侧原文中划选提取独立命题片段（本项仅考核切分边界，无需标标签或建关系）。',
     ELEMENT_QUIZ: '逐句判断法律性质：大前提（GM）、小前提（SF/GF）或裁判结论（SM）。',
     RELATION_PUZZLE: '要素已就绪，用组合、匹配、支持、反对把法官的论证结构搭出来。',
     FULL_GRAPH: '划选原文提取要素，独立构建论证图，提交后对照专家图谱。'
-  }[currentMode.value]
+  }[currentMode.value] || '请根据本轮任务要求完成裁判文书论证解构。'
 })
 
 const activeProp = computed(() => propositions.value.find((p) => p.propId === activePropId.value) || propositions.value[0] || null)
@@ -528,12 +641,14 @@ const activeProp = computed(() => propositions.value.find((p) => p.propId === ac
 const labeledCount = computed(() => propositions.value.filter((p) => Boolean(p.tag)).length)
 
 const paperHint = computed(() => {
+  if (isAssignmentRelationQuiz.value) return `要素与标签已就绪，请在右侧判别关系类型（已完成 ${answeredRelationCount.value}/${relations.value.length}）`
   return {
     XRAY: '点击任意高亮文句，联动定位图谱与推理链',
+    SEGMENTATION: `鼠标划选原文提取独立命题片段（已提取 ${propositions.value.length} 个）`,
     ELEMENT_QUIZ: `点击高亮文句为其定性（已完成 ${labeledCount.value}/${propositions.value.length}）`,
     RELATION_PUZZLE: '要素与标签已就绪，在右侧搭建逻辑关系',
     FULL_GRAPH: '鼠标划选任意文句，即可提取为新要素'
-  }[currentMode.value]
+  }[currentMode.value] || '点击高亮文句可在右侧联动定位'
 })
 
 function snapshotState() {
@@ -685,7 +800,7 @@ function stepActiveProp(delta) {
 }
 
 function assignTagToActive(code, autoAdvance = false) {
-  if (!activeProp.value) return
+  if (!activeProp.value || isReadonly.value) return
   snapshotState()
   activeProp.value.tag = code
   if (autoAdvance) {
@@ -694,10 +809,10 @@ function assignTagToActive(code, autoAdvance = false) {
   }
 }
 
-// Lv.3 原文划词创建新命题要素（基于字符精确偏移）
+// Lv.3 / 文本切割专项 原文划词创建新命题要素（基于字符精确偏移）
 const paperEl = ref(null)
 function onPaperMouseUp(event) {
-  if (currentMode.value !== 'FULL_GRAPH') return
+  if (isReadonly.value || (currentMode.value !== 'FULL_GRAPH' && currentMode.value !== 'SEGMENTATION')) return
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !paperEl.value) {
     selectionPopover.visible = false
@@ -796,12 +911,39 @@ function confirmTextSelection(tagCode) {
 }
 
 function removeProposition(propId) {
+  if (isReadonly.value) return
   snapshotState()
   propositions.value = propositions.value.filter((p) => p.propId !== propId)
   relations.value = relations.value.filter((r) => !(r.members || []).includes(propId))
   if (activePropId.value === propId) {
     activePropId.value = propositions.value[0]?.propId || ''
   }
+}
+
+function relationTypeName(code) {
+  const found = relationTypes.find((rt) => rt.code === code)
+  return found ? `${found.symbol} ${found.label}` : code
+}
+
+function memberSummary(memberId) {
+  const prop = propositions.value.find((p) => p.propId === memberId)
+  if (prop) {
+    const txt = prop.text || ''
+    return txt.length > 18 ? `${txt.slice(0, 18)}…` : txt
+  }
+  const rel = relations.value.find((r) => r.relId === memberId)
+  if (rel) return rel.type ? `${rel.type}(${(rel.members || []).join(', ')})` : `子关系 (${(rel.members || []).join(', ')})`
+  return ''
+}
+
+function setQuizRelationType(rel, code) {
+  if (isReadonly.value) return
+  snapshotState()
+  rel.type = code
+  rel.relationType = code
+  rel.expression = `${code}(${(rel.members || []).join(', ')})`
+  rel.formula = rel.expression
+  activeRelationId.value = rel.relId
 }
 
 // 关系构建器逻辑
@@ -836,6 +978,7 @@ const draftPreviewText = computed(() => {
 })
 
 function addRelationFromDraft() {
+  if (isReadonly.value) return
   if (relDraft.members.length < 2) {
     ElMessage.warning('请至少选择 2 个要素或子关系成员')
     return
@@ -863,6 +1006,7 @@ function addRelationFromDraft() {
 }
 
 function removeRelation(relId) {
+  if (isReadonly.value || isAssignmentRelationQuiz.value) return
   snapshotState()
   relations.value = relations.value.filter((r) => r.relId !== relId && !(r.members || []).includes(relId))
   relations.value.forEach((r, idx) => {
@@ -873,6 +1017,7 @@ function removeRelation(relId) {
 
 function humanizeRelation(r) {
   const m = r.members || []
+  if (!r.type) return `待判别关系：${m.join(' → ')}`
   const map = {
     J: `${m.join(' 与 ')} 共同合取`,
     M: `${m[0]} 涵摄匹配规范 ${m[1]}`,
@@ -880,7 +1025,25 @@ function humanizeRelation(r) {
     A: `${m[0]} 反驳否定 ${m[1]}`,
     I: `${m.join(' 与 ')} 语义同一`
   }
-  return map[r.type] || r.expression
+  return map[r.type] || r.expression || `${r.type}(${m.join(', ')})`
+}
+
+function normalizeRelationRow(r, idx) {
+  const members = Array.isArray(r.members) ? [...r.members] : []
+  const type = String(r.type || r.relationType || '').trim()
+  const expr = type ? `${type}(${members.join(', ')})` : ''
+  return {
+    ...r,
+    relId: r.relId || `R${idx + 1}`,
+    sequenceNo: r.sequenceNo || idx + 1,
+    type,
+    relationType: type,
+    members,
+    source: members[0],
+    target: members[1],
+    expression: expr,
+    formula: expr
+  }
 }
 
 function switchMode(nextMode) {
@@ -894,28 +1057,111 @@ function goBack() {
 }
 
 const hydrating = ref(false)
+const activeDraftScope = ref(null)
 let draftTimer = null
+let pendingDraft = null
+let inFlightSave = null
+let loadSeq = 0
+
+async function flushPendingDraft() {
+  clearTimeout(draftTimer)
+  draftTimer = null
+  let ok = true
+  while (inFlightSave || pendingDraft) {
+    if (inFlightSave) {
+      const prevOk = await inFlightSave
+      if (!prevOk) ok = false
+      continue
+    }
+    const task = pendingDraft
+    pendingDraft = null
+    if (!task) break
+    const isSameScope = () =>
+      activeDraftScope.value?.assignmentId === task.assignmentId &&
+      activeDraftScope.value?.caseId === task.caseId
+    if (isSameScope()) draftSaveState.value = 'saving'
+    inFlightSave = (async () => {
+      try {
+        await client.put(`/teaching/assignments/${task.assignmentId}/cases/${task.caseId}/draft`, task.payload)
+        if (isSameScope() && !pendingDraft) {
+          draftSaveState.value = 'saved'
+          draftSavedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+        }
+        return true
+      } catch {
+        if (!pendingDraft) pendingDraft = task
+        if (isSameScope()) draftSaveState.value = 'error'
+        return false
+      } finally {
+        inFlightSave = null
+      }
+    })()
+    const savedOk = await inFlightSave
+    if (!savedOk) {
+      ok = false
+      break
+    }
+  }
+  return ok
+}
+
 async function loadCase() {
+  if (pendingDraft || inFlightSave) {
+    await flushPendingDraft()
+  }
+  const seq = ++loadSeq
   loading.value = true
   hydrating.value = true
+  activeDraftScope.value = null
   spotlightPropId.value = ''
   activeRelationId.value = ''
   undoStack.value = []
   redoStack.value = []
   try {
     if (route.params.assignmentId) {
-      const data = await client.get(`/teaching/assignments/${route.params.assignmentId}/cases/${route.params.caseId}`)
+      const targetAssignmentId = String(route.params.assignmentId)
+      const targetCaseId = String(route.params.caseId)
+      draftSaveState.value = 'idle'
+      draftSavedAt.value = ''
+      const data = await client.get(`/teaching/assignments/${targetAssignmentId}/cases/${targetCaseId}`)
+      if (seq !== loadSeq) return
       assignmentMode.value = data.lockedMode || 'FULL_GRAPH'
       caseData.value = data
-      const draft = data.draft
-      propositions.value = (draft?.propositions?.length || draft?.relations?.length) ? (draft.propositions || []) : (data.propositions || [])
-      relations.value = (draft?.propositions?.length || draft?.relations?.length) ? (draft.relations || []) : (data.relations || [])
+      const saved = (data.draft?.propositions?.length || data.draft?.relations?.length) ? data.draft : (data.lastAnswer || null)
+      const baseProps = (data.propositions || []).map((p) => ({ ...p }))
+      const baseRels = (data.relations || []).map((r, i) => normalizeRelationRow(r, i))
+      if (saved) {
+        if (data.assignmentMode === 'LABEL' || data.assignmentMode === 'RELATION') {
+          const savedPropMap = new Map((saved.propositions || []).map((p) => [p.propId, p]))
+          propositions.value = baseProps.map((p) => ({ ...p, tag: data.assignmentMode === 'RELATION' ? p.tag : (savedPropMap.get(p.propId)?.tag || p.tag || '') }))
+        } else {
+          propositions.value = (saved.propositions || []).map((p) => ({ ...p }))
+        }
+        if (data.assignmentMode === 'RELATION') {
+          const savedRelMap = new Map((saved.relations || []).map((r) => [r.relId, r]))
+          relations.value = baseRels.map((r, i) => {
+            const hit = savedRelMap.get(r.relId)
+            return normalizeRelationRow({ ...r, type: hit?.type || '', relationType: hit?.type || '' }, i)
+          })
+        } else {
+          relations.value = (saved.relations || []).map((r, i) => normalizeRelationRow(r, i))
+        }
+        if (data.draft?.propositions?.length || data.draft?.relations?.length) {
+          draftSaveState.value = 'saved'
+          draftSavedAt.value = '已恢复草稿'
+        }
+      } else {
+        propositions.value = baseProps
+        relations.value = baseRels
+      }
+      activeDraftScope.value = { assignmentId: targetAssignmentId, caseId: targetCaseId }
       activePropId.value = propositions.value[0]?.propId || ''
-      builderTab.value = currentMode.value === 'XRAY' ? 'list' : 'relation'
+      builderTab.value = (currentMode.value === 'XRAY' || currentMode.value === 'SEGMENTATION') ? 'list' : 'relation'
       return
     }
     const code = route.params.caseCode
     const res = await client.get(`/training/cases/${code}`, { params: { mode: currentMode.value } })
+    if (seq !== loadSeq) return
     const data = res?.caseCode ? res : (res?.data?.data || res?.data || {})
     caseData.value = data
 
@@ -935,12 +1181,30 @@ async function loadCase() {
     activePropId.value = propositions.value[0]?.propId || ''
     builderTab.value = currentMode.value === 'XRAY' ? 'list' : 'relation'
   } finally {
-    loading.value = false
-    hydrating.value = false
+    if (seq === loadSeq) {
+      loading.value = false
+      hydrating.value = false
+    }
   }
 }
 
 function openSubmitModal() {
+  if (isReadonly.value) {
+    ElMessage.warning(caseData.value.readonlyReason || '当前不可提交')
+    return
+  }
+  if (isAssignmentRelationQuiz.value) {
+    if (!answeredRelationCount.value) {
+      ElMessage.warning('请先至少完成 1 道关系类型判别再提交')
+      return
+    }
+    submitModalVisible.value = true
+    return
+  }
+  if (currentMode.value === 'ELEMENT_QUIZ' && !labeledCount.value) {
+    ElMessage.warning('请先至少为 1 个命题要素选择性质标签再提交')
+    return
+  }
   if (!propositions.value.length) {
     ElMessage.warning('请先至少提取并标注 1 个命题要素再提交')
     return
@@ -949,11 +1213,18 @@ function openSubmitModal() {
 }
 
 async function submitAttemptNow() {
+  if (isReadonly.value) return
   submitting.value = true
   try {
     if (route.params.assignmentId) {
-      const res = await client.post(`/teaching/assignments/${route.params.assignmentId}/cases/${route.params.caseId}/submissions`, {
-        requestKey: crypto.randomUUID(),
+      const targetAssignmentId = activeDraftScope.value?.assignmentId || String(route.params.assignmentId)
+      const targetCaseId = activeDraftScope.value?.caseId || String(route.params.caseId)
+      clearTimeout(draftTimer)
+      draftTimer = null
+      pendingDraft = null
+      if (inFlightSave) await inFlightSave
+      const res = await client.post(`/teaching/assignments/${targetAssignmentId}/cases/${targetCaseId}/submissions`, {
+        requestKey: generateRequestKey(),
         propositions: propositions.value,
         relations: relations.value
       })
@@ -981,15 +1252,46 @@ async function submitAttemptNow() {
 }
 
 watch([propositions, relations], () => {
-  if (!route.params.assignmentId || hydrating.value || loading.value) return
-  clearTimeout(draftTimer)
-  draftTimer = setTimeout(() => {
-    client.put(`/teaching/assignments/${route.params.assignmentId}/cases/${route.params.caseId}/draft`, {
+  const scope = activeDraftScope.value
+  if (!scope || hydrating.value || loading.value || isReadonly.value) return
+  pendingDraft = {
+    assignmentId: scope.assignmentId,
+    caseId: scope.caseId,
+    payload: JSON.parse(JSON.stringify({
       propositions: propositions.value,
       relations: relations.value
-    }).catch(() => {})
-  }, 800)
+    }))
+  }
+  draftSaveState.value = 'saving'
+  clearTimeout(draftTimer)
+  draftTimer = setTimeout(() => { flushPendingDraft() }, 900)
 }, { deep: true })
+
+onBeforeRouteUpdate(async () => {
+  if (pendingDraft || inFlightSave) {
+    await flushPendingDraft()
+  }
+})
+
+onBeforeRouteLeave(async () => {
+  if (pendingDraft || inFlightSave) {
+    const ok = await flushPendingDraft()
+    if (!ok) ElMessage.warning('最后一次草稿保存未成功，请检查网络或重新进入确认')
+  }
+})
+
+function handleBeforeUnload(event) {
+  if (pendingDraft || inFlightSave) {
+    event.preventDefault()
+    event.returnValue = ''
+  }
+}
+
+onMounted(() => window.addEventListener('beforeunload', handleBeforeUnload))
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+  if (pendingDraft) flushPendingDraft()
+})
 watch(() => [route.params.caseCode, route.params.assignmentId, route.params.caseId, route.query.mode], loadCase, { immediate: true })
 </script>
 
@@ -2062,5 +2364,160 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
   .wb-actions {
     margin-left: 0;
   }
+}
+
+.wb-deadline-chip {
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #174ea6;
+}
+.wb-save-pill {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid #dadce0;
+  background: #f8f9fa;
+  color: #5f6368;
+  font-size: 12px;
+  cursor: default;
+}
+.wb-save-pill.saved {
+  color: #137333;
+  border-color: #ceead6;
+  background: #e6f4ea;
+}
+.wb-save-pill.error {
+  color: #b3261e;
+  border-color: #f6aea9;
+  background: #fce8e6;
+  cursor: pointer;
+}
+.wb-readonly-bar {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #fef7e0;
+  border: 1px solid #fde293;
+  color: #8f4e00;
+  font-size: 13px;
+}
+.wb-readonly-link {
+  border: 0;
+  background: none;
+  color: #0b57d0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rel-quiz-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rel-quiz-card {
+  border: 1px solid #e0e3e7;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.rel-quiz-card.active {
+  border-color: #1a73e8;
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.12);
+}
+.rel-quiz-card.answered {
+  background: #f8fbff;
+}
+.rel-quiz-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.rel-quiz-members {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.rel-quiz-member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: #1f1f1f;
+}
+.rel-quiz-member-chip small {
+  color: #5f6368;
+}
+.rel-quiz-arrow {
+  font-style: normal;
+  color: #1a73e8;
+  font-weight: 700;
+  margin-right: 2px;
+}
+.rel-quiz-status {
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f1f3f4;
+  color: #5f6368;
+  font-weight: 600;
+}
+.rel-quiz-status.done {
+  background: #e8f0fe;
+  color: #174ea6;
+}
+.rel-quiz-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rel-quiz-choice-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #dadce0;
+  background: #fff;
+  color: #3c4043;
+  font-size: 12px;
+  cursor: pointer;
+}
+.rel-quiz-choice-btn:hover:not(:disabled) {
+  border-color: #1a73e8;
+  color: #0b57d0;
+}
+.rel-quiz-choice-btn.selected {
+  background: #1a73e8;
+  border-color: #1a73e8;
+  color: #fff;
+}
+.pop-seg-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pop-seg-quote {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f8f9fa;
+  border: 1px solid #e0e3e7;
+  font-size: 12.5px;
+  color: #1f1f1f;
+  line-height: 1.5;
+}
+.pop-seg-btn {
+  width: 100%;
+  justify-content: center;
 }
 </style>

@@ -1099,6 +1099,7 @@ public class TrainingService implements ApplicationRunner {
         return list;
     }
 
+    @SuppressWarnings("unchecked")
     private List<Map<String, Object>> listUserAttempts(Connection conn, long userId, int limit) throws SQLException {
         List<Map<String, Object>> list = new ArrayList<>();
         String sql = "SELECT a.id, a.case_code, a.attempt_no, a.training_mode, a.total_score, a.element_score, a.relation_score, a.structure_score, a.reflection_note, a.teacher_comment, a.submitted_at, g.title AS case_title " +
@@ -1112,6 +1113,7 @@ public class TrainingService implements ApplicationRunner {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("source", "TRAINING");
                     m.put("attemptId", rs.getLong("id"));
                     m.put("caseCode", rs.getString("case_code"));
                     m.put("caseTitle", rs.getString("case_title"));
@@ -1128,20 +1130,70 @@ public class TrainingService implements ApplicationRunner {
                 }
             }
         }
-        return list;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT sub.id, sub.assignment_id, sub.assignment_case_id, sub.version, sub.total_score, sub.segment_score, sub.label_score, sub.relation_score, sub.teacher_comment, sub.submitted_at, " +
+                "a.title AS assignment_title, a.mode AS assignment_mode, ac.snapshot_json AS case_snapshot, a.snapshot_json AS task_snapshot " +
+                "FROM teaching_submission sub " +
+                "JOIN teaching_assignment a ON a.id = sub.assignment_id " +
+                "LEFT JOIN teaching_assignment_case ac ON ac.id = sub.assignment_case_id " +
+                "WHERE sub.user_id = ? ORDER BY sub.submitted_at DESC, sub.id DESC LIMIT ?")) {
+            ps.setLong(1, userId);
+            ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String aTitle = rs.getString("assignment_title");
+                    String snapJson = rs.getString("case_snapshot");
+                    if (snapJson == null || snapJson.isBlank()) snapJson = rs.getString("task_snapshot");
+                    String cTitle = "";
+                    if (snapJson != null && !snapJson.isBlank()) {
+                        try {
+                            Map<String, Object> snap = objectMapper.readValue(snapJson, new TypeReference<>() {});
+                            cTitle = String.valueOf(snap.getOrDefault("title", ""));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("source", "TEACHING");
+                    m.put("submissionId", rs.getLong("id"));
+                    m.put("attemptId", rs.getLong("id"));
+                    m.put("assignmentId", rs.getLong("assignment_id"));
+                    m.put("assignmentCaseId", rs.getObject("assignment_case_id"));
+                    m.put("caseTitle", cTitle.isBlank() ? aTitle : (aTitle + " · " + cTitle));
+                    m.put("attemptNo", rs.getInt("version"));
+                    m.put("trainingMode", rs.getString("assignment_mode"));
+                    m.put("totalScore", rs.getInt("total_score"));
+                    m.put("elementScore", rs.getInt("label_score"));
+                    m.put("relationScore", rs.getInt("relation_score"));
+                    m.put("structureScore", rs.getInt("segment_score"));
+                    m.put("reflectionNote", "");
+                    m.put("teacherComment", rs.getString("teacher_comment"));
+                    m.put("submittedAt", rs.getTimestamp("submitted_at") == null ? "" : rs.getTimestamp("submitted_at").toString().substring(0, 16));
+                    list.add(m);
+                }
+            }
+        } catch (SQLException ignored) {
+            // Teaching tables may not exist in minimal unit-test profiles.
+        }
+        list.sort((x, y) -> String.valueOf(y.getOrDefault("submittedAt", "")).compareTo(String.valueOf(x.getOrDefault("submittedAt", ""))));
+        return list.size() > Math.max(limit, 20) ? list.subList(0, Math.max(limit, 20)) : list;
     }
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> buildCapabilityProfile(Connection conn, long userId) throws SQLException {
         double elemSum = 0, relSum = 0, structSum = 0;
-        int count = 0;
-        int completedCases = 0;
+        int elemCount = 0, relCount = 0, structCount = 0;
+        int attemptCount = 0;
+        Set<String> completedCaseKeys = new HashSet<>();
+        int totalCases = 8;
         List<Map<String, Object>> mistakes = new ArrayList<>();
 
-        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(DISTINCT case_code) FROM training_attempt WHERE user_id = ?")) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT DISTINCT case_code FROM training_attempt WHERE user_id = ?")) {
             ps.setLong(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) completedCases = rs.getInt(1);
+                while (rs.next()) {
+                    String code = rs.getString(1);
+                    if (code != null && !code.isBlank()) completedCaseKeys.add("SEED:" + code);
+                }
             }
         }
 
@@ -1154,10 +1206,10 @@ public class TrainingService implements ApplicationRunner {
             ps.setLong(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    count++;
-                    elemSum += rs.getInt("element_score");
-                    relSum += rs.getInt("relation_score");
-                    structSum += rs.getInt("structure_score");
+                    attemptCount++;
+                    elemSum += rs.getInt("element_score"); elemCount++;
+                    relSum += rs.getInt("relation_score"); relCount++;
+                    structSum += rs.getInt("structure_score"); structCount++;
                     if (mistakes.size() < 8) {
                         try {
                             Map<String, Object> diff = objectMapper.readValue(rs.getString("diff_report_json"), new TypeReference<>() {});
@@ -1165,6 +1217,7 @@ public class TrainingService implements ApplicationRunner {
                             for (Map<String, Object> c : confs) {
                                 if (mistakes.size() >= 8) break;
                                 Map<String, Object> mk = new LinkedHashMap<>(c);
+                                mk.put("source", "TRAINING");
                                 mk.put("caseCode", rs.getString("case_code"));
                                 mk.put("caseTitle", rs.getString("case_title"));
                                 mk.put("attemptId", rs.getLong("id"));
@@ -1177,15 +1230,94 @@ public class TrainingService implements ApplicationRunner {
             }
         }
 
-        int elemAvg = count == 0 ? 0 : (int) Math.round(elemSum / count);
-        int relAvg = count == 0 ? 0 : (int) Math.round(relSum / count);
-        int structAvg = count == 0 ? 0 : (int) Math.round(structSum / count);
-        int evalAvg = count == 0 ? 0 : (int) Math.round((elemAvg + structAvg) * 0.5);
+        // Merge new teaching_submission and teaching_mistake records into the unified literacy profile.
+        try {
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM teaching_material WHERE published = 1 AND archived = 0")) {
+                if (rs.next()) totalCases = Math.max(totalCases, rs.getInt(1));
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT sub.id, sub.assignment_id, sub.assignment_case_id, sub.segment_score, sub.label_score, sub.relation_score, a.mode, " +
+                    "COALESCE(ac.material_id, a.material_id) AS material_id, tm.seed_code " +
+                    "FROM teaching_submission sub " +
+                    "JOIN teaching_assignment a ON a.id = sub.assignment_id " +
+                    "LEFT JOIN teaching_assignment_case ac ON ac.id = sub.assignment_case_id " +
+                    "LEFT JOIN teaching_material tm ON tm.id = COALESCE(ac.material_id, a.material_id) " +
+                    "WHERE sub.user_id = ? ORDER BY sub.id DESC")) {
+                ps.setLong(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        attemptCount++;
+                        String seedCode = rs.getString("seed_code");
+                        long matId = rs.getLong("material_id");
+                        if (seedCode != null && !seedCode.isBlank()) completedCaseKeys.add("SEED:" + seedCode);
+                        else if (matId > 0) completedCaseKeys.add("MAT:" + matId);
+                        String mode = String.valueOf(rs.getString("mode"));
+                        if ("LABEL".equals(mode) || "FULL_GRAPH".equals(mode)) {
+                            elemSum += rs.getInt("label_score"); elemCount++;
+                        }
+                        if ("RELATION".equals(mode) || "FULL_GRAPH".equals(mode)) {
+                            relSum += rs.getInt("relation_score"); relCount++;
+                        }
+                        if ("SEGMENTATION".equals(mode) || "FULL_GRAPH".equals(mode)) {
+                            structSum += rs.getInt("segment_score"); structCount++;
+                        }
+                    }
+                }
+            }
+            if (mistakes.size() < 12) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT m.id, m.assignment_id, m.assignment_case_id, m.question_key, m.detail_json, a.title AS assignment_title, a.mode AS assignment_mode, ac.snapshot_json AS case_snapshot, " +
+                        "(SELECT sub.id FROM teaching_submission sub WHERE sub.assignment_id = m.assignment_id AND COALESCE(sub.assignment_case_id,0) = COALESCE(m.assignment_case_id,0) AND sub.user_id = m.user_id ORDER BY sub.version DESC, sub.id DESC LIMIT 1) AS latest_sub_id " +
+                        "FROM teaching_mistake m " +
+                        "JOIN teaching_assignment a ON a.id = m.assignment_id " +
+                        "LEFT JOIN teaching_assignment_case ac ON ac.id = m.assignment_case_id " +
+                        "WHERE m.user_id = ? AND m.mastered = 0 ORDER BY m.updated_at DESC, m.id DESC LIMIT 12")) {
+                    ps.setLong(1, userId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next() && mistakes.size() < 12) {
+                            try {
+                                Map<String, Object> detail = objectMapper.readValue(rs.getString("detail_json"), new TypeReference<>() {});
+                                String aTitle = rs.getString("assignment_title");
+                                String cTitle = "";
+                                String snapJson = rs.getString("case_snapshot");
+                                if (snapJson != null && !snapJson.isBlank()) {
+                                    Map<String, Object> snap = objectMapper.readValue(snapJson, new TypeReference<>() {});
+                                    cTitle = String.valueOf(snap.getOrDefault("title", ""));
+                                }
+                                Map<String, Object> mk = new LinkedHashMap<>();
+                                mk.put("source", "TEACHING");
+                                mk.put("assignmentId", rs.getLong("assignment_id"));
+                                mk.put("assignmentCaseId", rs.getLong("assignment_case_id"));
+                                mk.put("assignmentMode", rs.getString("assignment_mode"));
+                                mk.put("submissionId", rs.getObject("latest_sub_id"));
+                                mk.put("caseTitle", cTitle.isBlank() ? aTitle : (aTitle + " · " + cTitle));
+                                mk.put("goldPropId", String.valueOf(detail.getOrDefault("type", rs.getString("question_key"))));
+                                mk.put("studentTag", String.valueOf(detail.getOrDefault("studentAnswer", "未作答")));
+                                mk.put("goldTag", String.valueOf(detail.getOrDefault("expectedAnswer", "")));
+                                mk.put("text", String.valueOf(detail.getOrDefault("prompt", "")));
+                                mk.put("explanation", String.valueOf(detail.getOrDefault("reason", "")));
+                                mistakes.add(mk);
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (SQLException ignored) {
+            // Teaching tables may not exist in minimal unit-test profiles.
+        }
+
+        int elemAvg = elemCount == 0 ? 0 : (int) Math.round(elemSum / elemCount);
+        int relAvg = relCount == 0 ? 0 : (int) Math.round(relSum / relCount);
+        int structAvg = structCount == 0 ? 0 : (int) Math.round(structSum / structCount);
+        int evalDims = (elemCount > 0 ? 1 : 0) + (relCount > 0 ? 1 : 0) + (structCount > 0 ? 1 : 0);
+        int evalAvg = evalDims == 0 ? 0 : (int) Math.round((double) ((elemCount > 0 ? elemAvg : 0) + (relCount > 0 ? relAvg : 0) + (structCount > 0 ? structAvg : 0)) / evalDims);
 
         Map<String, Object> profile = new LinkedHashMap<>();
-        profile.put("attemptCount", count);
-        profile.put("completedCases", completedCases);
-        profile.put("totalCases", 8);
+        profile.put("attemptCount", attemptCount);
+        profile.put("completedCases", completedCaseKeys.size());
+        profile.put("totalCases", totalCases);
         profile.put("elementCapability", elemAvg);
         profile.put("relationCapability", relAvg);
         profile.put("structureCapability", structAvg);

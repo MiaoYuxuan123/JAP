@@ -56,11 +56,18 @@
 .teaching-grid .teaching-card:nth-child(4n+3) .el-tag { background: #fef7e0 !important; color: #b06000 !important; border-color: transparent !important; }
 .teaching-grid .teaching-card:nth-child(4n+4) .el-tag { background: #f3e8fd !important; color: #7627bb !important; border-color: transparent !important; }
 
-/* Hide all explanatory gray subtitles across teaching pages and shift content up */
+/* Keep auxiliary metadata readable with restrained hierarchy */
 .teaching-page header p,
-.teaching-heading p,
+.teaching-heading p {
+  margin: 4px 0 0;
+  color: #5f6368;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
 .teaching-page .muted {
-  display: none !important;
+  color: #5f6368;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 /* ── Google 风格输入框（登录后全站）：两端半圆胶囊，聚焦为外圈蓝色描边 ── */

@@ -2,7 +2,7 @@
   <main class="mf-page" v-loading="loading">
     <div class="mf-section-header">
       <h1 class="mf-page-title">个人法律论证素养画像与易混概念错题本</h1>
-      <button type="button" class="mf-btn-primary" @click="router.push('/learn/cases')">
+      <button type="button" class="mf-btn-primary" @click="router.push('/learning/cases')">
         前往案例库继续实训 →
       </button>
     </div>
@@ -52,11 +52,14 @@
             <p class="mk-quote">“{{ mk.text }}”</p>
             <p class="mk-explain">{{ mk.explanation }}</p>
             <div class="mk-actions">
-              <button type="button" class="mf-btn-outline" @click="router.push(`/learn/report/${mk.attemptId}`)">
+              <button v-if="mk.source === 'TEACHING' && mk.submissionId" type="button" class="mf-btn-outline" @click="router.push(`/learning/submissions/${mk.submissionId}`)">
+                查看当次批改
+              </button>
+              <button v-else-if="mk.attemptId" type="button" class="mf-btn-outline" @click="router.push(`/learn/report/${mk.attemptId}`)">
                 定位当次诊断
               </button>
-              <button type="button" class="mf-btn-primary" @click="router.push({ path: `/learn/workbench/${mk.caseCode}`, query: { mode: 'ELEMENT_QUIZ' } })">
-                针对性重练
+              <button type="button" class="mf-btn-primary" @click="openMistakePractice(mk)">
+                {{ mk.source === 'TEACHING' ? '前往案例订正' : '针对性重练' }}
               </button>
             </div>
           </article>
@@ -84,7 +87,7 @@
         <el-table-column prop="submittedAt" label="提交时间" width="155" />
         <el-table-column label="操作" width="140">
           <template #default="{ row }">
-            <el-button link type="primary" @click="router.push(`/learn/report/${row.attemptId}`)">查看对标详情</el-button>
+            <el-button link type="primary" @click="openAttemptDetail(row)">查看对标详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -109,10 +112,10 @@ function diamondPoints(r) {
 }
 
 const studentCoords = computed(() => {
-  const e = ((profile.value.elementCapability || 40) / 100) * 90
-  const rel = ((profile.value.relationCapability || 40) / 100) * 90
-  const s = ((profile.value.structureCapability || 40) / 100) * 90
-  const ev = ((profile.value.evaluationCapability || 40) / 100) * 90
+  const e = (Math.max(profile.value.elementCapability || 0, 8) / 100) * 90
+  const rel = (Math.max(profile.value.relationCapability || 0, 8) / 100) * 90
+  const s = (Math.max(profile.value.structureCapability || 0, 8) / 100) * 90
+  const ev = (Math.max(profile.value.evaluationCapability || 0, 8) / 100) * 90
   return [
     { x: 140, y: 125 - e },
     { x: 140 + rel, y: 125 },
@@ -125,10 +128,34 @@ const studentPolygon = computed(() => studentCoords.value.map((p) => `${p.x},${p
 
 function modeLabel(mode) {
   return {
+    SEGMENTATION: '文本切割专项',
+    LABEL: '要素标签专项',
+    RELATION: '论证关系专项',
     ELEMENT_QUIZ: 'Lv.1 要素定性快筛',
     RELATION_PUZZLE: 'Lv.2 论证逻辑拼图',
     FULL_GRAPH: 'Lv.3 全真独立解构'
   }[mode] || mode
+}
+
+function openAttemptDetail(row) {
+  if (row.source === 'TEACHING' && row.submissionId) {
+    router.push(`/learning/submissions/${row.submissionId}`)
+    return
+  }
+  router.push(`/learn/report/${row.attemptId}`)
+}
+
+function openMistakePractice(mk) {
+  if (mk.source === 'TEACHING') {
+    if (mk.assignmentId && mk.assignmentCaseId) {
+      const modeMap = { LABEL: 'ELEMENT_QUIZ', RELATION: 'RELATION_PUZZLE', SEGMENTATION: 'SEGMENTATION', FULL_GRAPH: 'FULL_GRAPH' }
+      router.push({ path: `/learn/assignment/${mk.assignmentId}/cases/${mk.assignmentCaseId}`, query: { mode: modeMap[mk.assignmentMode] || 'FULL_GRAPH' } })
+    } else if (mk.assignmentId) {
+      router.push(`/learning/tasks/${mk.assignmentId}`)
+    }
+    return
+  }
+  router.push({ path: `/learn/workbench/${mk.caseCode}`, query: { mode: 'ELEMENT_QUIZ' } })
 }
 
 onMounted(async () => {

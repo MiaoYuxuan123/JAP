@@ -158,17 +158,30 @@ public class TeachingAssignmentService {
     }
     public Map<String,Object> caseView(User u,long assignmentId,long caseId){
         var a=accessible(u,assignmentId);var snap=caseSnapshot(assignmentId,caseId);var standard=s.map(snap.get("standard"));String mode=str(a,"mode");
-        String train=switch(mode){case "LABEL"->"ELEMENT_QUIZ";case "RELATION"->"RELATION_PUZZLE";default->"FULL_GRAPH";};
+        String train=switch(mode){case "LABEL"->"ELEMENT_QUIZ";case "RELATION"->"RELATION_PUZZLE";case "SEGMENTATION"->"SEGMENTATION";default->"FULL_GRAPH";};
+        var cls=s.one("SELECT archived FROM teaching_class WHERE id=?",a.get("classId"));
+        boolean archived=yes(cls.get("archived")), isOverdue=overdue(a), allowRetry=yes(a.get("allowRetry"));
+        var prevSubs=teacher(u)?List.<Map<String,Object>>of():s.list("SELECT id,answer_json FROM teaching_submission WHERE assignment_case_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",caseId,u.id);
+        boolean hasSubmitted=!prevSubs.isEmpty();
+        boolean readonly=teacher(u)||archived||isOverdue||(!allowRetry&&hasSubmitted);
+        String readonlyReason=teacher(u)?"教师预览模式":archived?"所属班级已归档，当前仅可查看":isOverdue?"任务已截止，当前仅可查看":(!allowRetry&&hasSubmitted)?"本任务不允许重复作答，当前仅可查看":"";
         List<Map<String,Object>> props=new ArrayList<>();List<Map<String,Object>> rels=new ArrayList<>();
         if(!teacher(u)&&(mode.equals("LABEL")||mode.equals("RELATION"))){
             for(var p:TeachingGrader.rows(standard.get("propositions"))){Map<String,Object> q=new LinkedHashMap<>();q.put("propId",p.get("propId"));q.put("text",p.get("text"));q.put("startPos",p.get("startPos"));q.put("endPos",p.get("endPos"));q.put("tag",mode.equals("RELATION")?p.get("tag"):"");props.add(q);}
-            if(mode.equals("RELATION"))for(var r:TeachingGrader.rows(standard.get("relations"))){Map<String,Object> q=new LinkedHashMap<>();q.put("relId",r.get("relId"));q.put("type","");q.put("relationType","");q.put("members",r.get("members"));rels.add(q);}
+            if(mode.equals("RELATION"))for(var r:TeachingGrader.rows(standard.get("relations"))){Map<String,Object> q=new LinkedHashMap<>();q.put("relId",r.get("relId"));q.put("type","");q.put("relationType","");q.put("expression","");q.put("members",r.get("members"));rels.add(q);}
         }
         var drafts=s.list("SELECT answer_json FROM teaching_draft WHERE assignment_id=? AND assignment_case_id=? AND user_id=?",assignmentId,caseId,u.id);
         Map<String,Object> out=new LinkedHashMap<>();
         out.put("title",snap.get("title"));out.put("caseCode","TASK");out.put("caseNo",Objects.toString(snap.get("caseNo"),""));out.put("difficulty",modeLabel(mode));out.put("cleanText",snap.get("body"));
         out.put("disputeFocus",Objects.toString(snap.get("caseNo"),""));out.put("learningGoal",Objects.toString(a.get("description"),""));
-        out.put("lockedMode",train);out.put("assignmentMode",mode);out.put("assignmentTitle",a.get("title"));out.put("propositions",props);out.put("relations",rels);
+        out.put("lockedMode",train);out.put("assignmentMode",mode);out.put("assignmentTitle",a.get("title"));out.put("assignmentCaseId",caseId);
+        out.put("deadline",a.get("deadline"));out.put("overdue",isOverdue);out.put("archived",archived);out.put("allowRetry",allowRetry);
+        out.put("readonly",readonly);out.put("readonlyReason",readonlyReason);out.put("hasSubmitted",hasSubmitted);
+        if(hasSubmitted){
+            out.put("latestSubmissionId",prevSubs.get(0).get("id"));
+            if(drafts.isEmpty()) out.put("lastAnswer",s.map(prevSubs.get(0).get("answerJson")));
+        }
+        out.put("propositions",props);out.put("relations",rels);
         if(!drafts.isEmpty())out.put("draft",s.map(drafts.get(0).get("answerJson")));
         if(teacher(u))out.put("standard",standard);
         return out;
@@ -239,13 +252,20 @@ public class TeachingAssignmentService {
         notify(num(sub.get("userId")),"TEACHING_COMMENT","收到教师评语："+info.get("title"),taskLine(info)+" · 案例「"+caseTitle+"」\n"+comment,num(sub.get("assignmentId")));
     }
     public List<Map<String,Object>> mistakes(User u){
-        var rows=s.list("SELECT m.*,a.title FROM teaching_mistake m JOIN teaching_assignment a ON m.assignment_id=a.id WHERE m.user_id=? ORDER BY m.updated_at DESC,m.id DESC",u.id);
+        var rows=s.list("SELECT m.*,a.title,a.mode assignment_mode,ac.snapshot_json case_snapshot FROM teaching_mistake m JOIN teaching_assignment a ON m.assignment_id=a.id LEFT JOIN teaching_assignment_case ac ON m.assignment_case_id=ac.id WHERE m.user_id=? ORDER BY m.updated_at DESC,m.id DESC",u.id);
         // Historical manual flags are not evidence of a correct answer.
-        var latestIssues=new HashMap<Long,Optional<Set<String>>>();
+        var latestIssues=new HashMap<String,Optional<Set<String>>>();
         for(var m:rows){
             long assignmentId=num(m.get("assignmentId"));
-            var pending=latestIssues.computeIfAbsent(assignmentId,id->{
-                var submissions=s.list("SELECT report_json FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC LIMIT 1",id,u.id);
+            long caseId=m.get("assignmentCaseId")==null?0L:num(m.get("assignmentCaseId"));
+            Object snapRaw=m.remove("caseSnapshot");
+            if(snapRaw!=null) m.put("caseTitle",s.map(snapRaw).getOrDefault("title",""));
+            else m.put("caseTitle","");
+            String scopeKey=assignmentId+":"+caseId;
+            var pending=latestIssues.computeIfAbsent(scopeKey,k->{
+                var submissions=caseId>0
+                    ? s.list("SELECT report_json FROM teaching_submission WHERE assignment_id=? AND assignment_case_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,caseId,u.id)
+                    : s.list("SELECT report_json FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,u.id);
                 if(submissions.isEmpty())return Optional.empty();
                 Set<String> keys=new HashSet<>();
                 for(var issue:TeachingGrader.rows(s.map(submissions.get(0).get("reportJson")).get("issues")))keys.add(str(issue,"key"));

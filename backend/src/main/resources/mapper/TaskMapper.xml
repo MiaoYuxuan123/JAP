@@ -1,28 +1,36 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.nju.jap.mapper.TaskMapper">
+    <sql id="excludeInternalGold">
+        AND COALESCE(t.description, '') NOT LIKE '[INTERNAL_GOLD]%'
+        AND COALESCE(t.description, '') != '教师独自完成标注后写回案例库'
+    </sql>
     <select id="selectById" resultType="edu.nju.jap.model.po.Task">SELECT * FROM task WHERE id=#{id}</select>
     <select id="selectAll" resultType="edu.nju.jap.model.po.Task">
-        SELECT * FROM task
+        SELECT t.* FROM task t
         <where>
-            <if test="status != null and status != ''">AND status=#{status}</if>
-            <if test="keyword != null and keyword != ''">AND title LIKE CONCAT('%',#{keyword},'%')</if>
+            <include refid="excludeInternalGold" />
+            <if test="status != null and status != ''">AND t.status=#{status}</if>
+            <if test="keyword != null and keyword != ''">AND t.title LIKE CONCAT('%',#{keyword},'%')</if>
         </where>
-        ORDER BY id DESC
+        ORDER BY t.id DESC
     </select>
     <select id="selectByUserId" resultType="edu.nju.jap.model.po.Task">
         SELECT DISTINCT t.* FROM task t
         LEFT JOIN task_member m ON t.id = m.task_id
-        WHERE t.creator_id = #{userId} OR m.user_id = #{userId}
+        WHERE (t.creator_id = #{userId} OR m.user_id = #{userId})
+        <include refid="excludeInternalGold" />
         ORDER BY t.id DESC
     </select>
     <select id="selectByCreatorId" resultType="edu.nju.jap.model.po.Task">
-        SELECT * FROM task WHERE creator_id = #{userId}
-        <if test="status != null and status != ''">AND status=#{status}</if>
-        <if test="keyword != null and keyword != ''">AND title LIKE CONCAT('%',#{keyword},'%')</if>
-        ORDER BY id DESC
+        SELECT t.* FROM task t WHERE t.creator_id = #{userId}
+        <include refid="excludeInternalGold" />
+        <if test="status != null and status != ''">AND t.status=#{status}</if>
+        <if test="keyword != null and keyword != ''">AND t.title LIKE CONCAT('%',#{keyword},'%')</if>
+        ORDER BY t.id DESC
     </select>
     <sql id="taskPageConditions">
+        <include refid="excludeInternalGold" />
         <if test="!admin">AND t.creator_id = #{userId}</if>
         <if test="status != null and status != ''">AND t.status = #{status}</if>
         <if test="keyword != null and keyword != ''">AND t.title LIKE CONCAT('%', #{keyword}, '%')</if>
@@ -41,6 +49,7 @@
         <where><include refid="taskPageConditions" /></where>
     </select>
     <sql id="participantTaskConditions">
+        <include refid="excludeInternalGold" />
         AND (t.creator_id = #{userId} OR EXISTS (
             SELECT 1 FROM task_member m WHERE m.task_id = t.id AND m.user_id = #{userId}
         ))

@@ -35,7 +35,19 @@ public class TeachingSchema implements ApplicationRunner {
                 json.writeValueAsString(Map.of("propositions",c.get("propositions"),"relations",c.get("relations"))));
         }
     }
+    boolean isMySql() {
+        try (var conn = source.getConnection()) {
+            String product = String.valueOf(conn.getMetaData().getDatabaseProductName()).toLowerCase(Locale.ROOT);
+            return product.contains("mysql") || product.contains("mariadb");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
     void upgrade(JdbcTemplate db) {
+        if (!isMySql()) {
+            db.update("INSERT INTO teaching_assignment_case(assignment_id, material_id, sort_order, snapshot_json) SELECT a.id, a.material_id, 0, a.snapshot_json FROM teaching_assignment a WHERE NOT EXISTS (SELECT 1 FROM teaching_assignment_case c WHERE c.assignment_id=a.id)");
+            return;
+        }
         addColumn(db, "teaching_material", "gold_task_id", "ALTER TABLE teaching_material ADD COLUMN gold_task_id BIGINT NULL");
         addColumn(db, "teaching_material", "gold_document_id", "ALTER TABLE teaching_material ADD COLUMN gold_document_id BIGINT NULL");
         addColumn(db, "teaching_submission", "assignment_case_id", "ALTER TABLE teaching_submission ADD COLUMN assignment_case_id BIGINT NULL");
