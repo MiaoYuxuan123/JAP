@@ -24,6 +24,33 @@ const trainModeMap = {
 const unreadCount = computed(() => messages.value.filter(m => !m.isRead && !m.read).length)
 const hasClasses = computed(() => (data.value.classes || []).length > 0)
 
+const topErrorsTotal = computed(() => (data.value.topErrors || []).reduce((acc, item) => acc + Number(item.count || 0), 0))
+
+const topErrorBars = computed(() => {
+  const list = data.value.topErrors || []
+  if (!list.length) return []
+  const total = topErrorsTotal.value
+  const toneMap = { '标签': 'blue', '关系': 'purple', '切割': 'amber', '图示': 'teal' }
+  return list.map((e, idx) => {
+    const raw = String(e.label || '')
+    const sep = raw.indexOf('：')
+    const category = sep > 0 ? raw.slice(0, sep) : '错因'
+    const reason = sep > 0 ? raw.slice(sep + 1) : raw
+    const count = Math.max(0, Number(e.count || 0))
+    const sharePct = total > 0 ? Math.round((count / total) * 100) : 0
+    return {
+      rank: idx + 1,
+      label: raw,
+      category,
+      reason,
+      count,
+      tone: toneMap[category] || 'blue',
+      sharePct,
+      barPct: count <= 0 ? 0 : sharePct
+    }
+  })
+})
+
 const pendingTasks = computed(() => {
   const list = (data.value.tasks || []).filter(t => t.status !== '已完成' && !t.archived)
   return [...list].sort((a, b) => {
@@ -210,10 +237,29 @@ onMounted(load)
       </section>
     </div>
 
-    <section v-if="teacher" class="teaching-card">
-      <h2>班级高频错因</h2>
-      <p v-if="!data.topErrors?.length" class="muted">暂无错因记录</p>
-      <div v-for="e in data.topErrors || []" :key="e.label" class="teaching-row"><span>{{ e.label }}</span><el-tag>{{ e.count }} 次</el-tag></div>
+    <section v-if="teacher" class="teaching-card top-errors-card">
+      <div class="teaching-heading" style="margin-bottom: 10px !important">
+        <div>
+          <h2 style="margin: 0">班级高频错因分布</h2>
+        </div>
+        <span v-if="topErrorBars.length" class="err-summary-pill">
+          共统计 {{ topErrorsTotal }} 次失误 · 高频 Top {{ topErrorBars.length }}
+        </span>
+      </div>
+      <p v-if="!topErrorBars.length" class="muted" style="margin: 0">暂无错因记录，学生提交作业后将自动统计全班高频薄弱点。</p>
+      <div v-else class="err-bar-grid">
+        <div v-for="item in topErrorBars" :key="item.label" class="err-bar-item">
+          <div class="err-bar-top">
+            <span class="err-rank">#{{ item.rank }}</span>
+            <span class="err-cat" :class="`tone-${item.tone}`">{{ item.category }}</span>
+            <span class="err-reason" :title="item.reason">{{ item.reason }}</span>
+            <strong class="err-count">{{ item.count }} 次 <small>({{ item.sharePct }}%)</small></strong>
+          </div>
+          <div class="err-track">
+            <i class="err-fill" :class="`tone-${item.tone}`" :style="{ width: `${item.barPct}%` }" />
+          </div>
+        </div>
+      </div>
     </section>
 
     <el-dialog v-model="joinDialog" title="加入新班级" width="420px">
@@ -448,5 +494,102 @@ onMounted(load)
     margin: -18px -18px 12px;
     padding: 12px 18px;
   }
+
+  .err-bar-grid {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .top-errors-card {
+    max-height: none;
+    overflow: visible;
+  }
 }
+
+.top-errors-card {
+  padding: 16px 20px;
+  max-height: 215px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.err-summary-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1f3f4;
+  color: #5f6368;
+}
+.err-bar-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 10px 20px;
+  align-content: start;
+}
+.err-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.err-bar-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  min-width: 0;
+}
+.err-rank {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #80868b;
+}
+.err-cat {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+.err-cat.tone-blue { background: #e8f0fe; color: #174ea6; }
+.err-cat.tone-purple { background: #f3e8fd; color: #681da8; }
+.err-cat.tone-amber { background: #fef7e0; color: #b06000; }
+.err-cat.tone-teal { background: #e4f7fb; color: #007b83; }
+.err-reason {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #1f1f1f;
+}
+.err-count {
+  flex: none;
+  font-size: 12.5px;
+  color: #1f1f1f;
+}
+.err-count small {
+  font-weight: 500;
+  color: #5f6368;
+}
+.err-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #eef2f6;
+  overflow: hidden;
+}
+.err-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.err-fill.tone-blue { background: linear-gradient(90deg, #4285f4, #1a73e8); }
+.err-fill.tone-purple { background: linear-gradient(90deg, #a142f4, #7627bb); }
+.err-fill.tone-amber { background: linear-gradient(90deg, #fbbc04, #e37400); }
+.err-fill.tone-teal { background: linear-gradient(90deg, #24c1e0, #007b83); }
 </style>

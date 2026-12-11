@@ -16,6 +16,7 @@ public class TeachingClassService {
         for(var r:rows){r.put("archived",yes(r.get("archived")));if(!teacher(u))r.remove("joinCode");}return rows;
     }
     Map<String,Object> owned(User u,long id){var c=s.one("SELECT * FROM teaching_class WHERE id=?",id);owner(u,c.get("ownerId"));return c;}
+    Map<String,Object> lockOwned(User u,long id){var c=s.one("SELECT * FROM teaching_class WHERE id=? FOR UPDATE",id);owner(u,c.get("ownerId"));return c;}
     @Transactional public Map<String,Object> save(User u,Long id,Map<String,Object> b){
         requireTeacher(u); String name=required(b,"name",128);
         String join=normalizeCode(b.get("joinCode"));
@@ -25,12 +26,20 @@ public class TeachingClassService {
                 ensureCodeFree(join,null);
                 id=s.insert("INSERT INTO teaching_class(name,owner_id,join_code) VALUES(?,?,?)",name,u.id,join);
             }else{
-                owned(u,id);
-                if(join.isEmpty())s.db.update("UPDATE teaching_class SET name=? WHERE id=?",name,id);
-                else{ensureCodeFree(join,id);s.db.update("UPDATE teaching_class SET name=?,join_code=? WHERE id=?",name,join,id);}
+                lockOwned(u,id);
+                if(b.containsKey("archived")){
+                    int archived=yes(b.get("archived"))?1:0;
+                    if(join.isEmpty())s.db.update("UPDATE teaching_class SET name=?,archived=? WHERE id=?",name,archived,id);
+                    else{ensureCodeFree(join,id);s.db.update("UPDATE teaching_class SET name=?,join_code=?,archived=? WHERE id=?",name,join,archived,id);}
+                }else{
+                    if(join.isEmpty())s.db.update("UPDATE teaching_class SET name=? WHERE id=?",name,id);
+                    else{ensureCodeFree(join,id);s.db.update("UPDATE teaching_class SET name=?,join_code=? WHERE id=?",name,join,id);}
+                }
             }
         }catch(org.springframework.dao.DuplicateKeyException ex){throw error(400,"加入码已被使用");}
-        return s.one("SELECT c.*, (SELECT COUNT(*) FROM teaching_member m WHERE m.class_id=c.id) student_count FROM teaching_class c WHERE c.id=?",id);
+        var saved=s.one("SELECT c.*, (SELECT COUNT(*) FROM teaching_member m WHERE m.class_id=c.id) student_count FROM teaching_class c WHERE c.id=?",id);
+        saved.put("archived",yes(saved.get("archived")));
+        return saved;
     }
     String normalizeCode(Object raw){
         if(raw==null)return "";
@@ -64,7 +73,7 @@ public class TeachingClassService {
         return s.list("SELECT u.id,u.username,u.real_name, (SELECT COUNT(*) FROM teaching_assignee aa JOIN teaching_assignment a ON aa.assignment_id=a.id WHERE a.class_id=? AND aa.user_id=u.id) task_count, (SELECT COUNT(DISTINCT sub.assignment_id) FROM teaching_submission sub JOIN teaching_assignment a ON sub.assignment_id=a.id WHERE a.class_id=? AND sub.user_id=u.id) completed_count FROM teaching_member m JOIN sys_user u ON m.user_id=u.id WHERE m.class_id=? AND u.is_deleted=0 ORDER BY u.id",id,id,id);
     }
     @Transactional public void member(User u,long id,long student,boolean remove){
-        var c=owned(u,id);if(yes(c.get("archived")))throw error(400,"班级已归档");
+        var c=lockOwned(u,id);if(yes(c.get("archived")))throw error(400,"班级已归档");
         if(remove){s.db.update("DELETE FROM teaching_member WHERE class_id=? AND user_id=?",id,student);return;}
         var row=s.one("SELECT * FROM sys_user WHERE id=? AND is_deleted=0",student);
         if("admin".equals(row.get("role"))||yes(row.get("canCreateTask")))throw error(400,"只能添加学生账号");

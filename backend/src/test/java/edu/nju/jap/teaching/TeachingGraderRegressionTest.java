@@ -77,4 +77,32 @@ class TeachingGraderRegressionTest {
         assertDoesNotThrow(() -> TeachingGrader.validateStandard(body, standard));
         assertEquals("原告主张违约", props.get(0).get("text"));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void fullGraphWithNoStandardRelationsScoresApplicableDimensions() {
+        String body = "原告主张违约。民法典规定违约担责。";
+        List<Map<String, Object>> props = List.of(
+            prop("P1", 0, 6, "原告主张违约", "SF"),
+            prop("P2", 7, 16, "民法典规定违约担责", "GM")
+        );
+        Map<String, Object> standard = Map.of("propositions", props, "relations", List.of());
+
+        Map<String, Object> perfectAnswer = Map.of("propositions", props, "relations", List.of());
+        Map<String, Object> perfectReport = TeachingGrader.grade("FULL_GRAPH", body, standard, perfectAnswer);
+        assertEquals(100, perfectReport.get("totalScore"));
+        assertTrue(((List<?>) perfectReport.get("issues")).isEmpty());
+
+        Map<String, Object> extraRelAnswer = Map.of(
+            "propositions", props,
+            "relations", List.of(rel("R1", "S", List.of("P1", "P2")))
+        );
+        Map<String, Object> extraReport = TeachingGrader.grade("FULL_GRAPH", body, standard, extraRelAnswer);
+        assertEquals(60, extraReport.get("totalScore"));
+        assertEquals(1, ((List<?>) extraReport.get("issues")).size());
+
+        Map<String, Object> labelReport = TeachingGrader.grade("LABEL", body, standard, perfectAnswer);
+        assertEquals(100, labelReport.get("totalScore"));
+        assertEquals(0, labelReport.get("relationScore"));
+    }
 }
