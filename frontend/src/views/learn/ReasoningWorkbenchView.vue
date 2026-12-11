@@ -581,6 +581,7 @@ const tagGroups = [
       { code: 'GM-L', name: '法律条文', hint: '成文法条直接引用或复述' },
       { code: 'GM-I', name: '法律解释', hint: '司法解释或法官对条文的推演阐释' },
       { code: 'GM-C', name: '合同及解释', hint: '双方合同条款约定或解释' },
+      { code: 'GM-U', name: '习惯与惯例', hint: '交易习惯、行业惯例或民间习俗规范' },
       { code: 'GM-M', name: '道德与公序良俗', hint: '诚实信用、公平原则等价值判断' },
       { code: 'GM-O', name: '其他规范判断', hint: '公司章程、政府批复、政策规章' }
     ]
@@ -1222,6 +1223,10 @@ function openSubmitModal() {
       return
     }
     submitModalVisible.value = true
+    return
+  }
+  if (currentMode.value === 'RELATION_PUZZLE' && !answeredRelationCount.value) {
+    ElMessage.warning('请先至少搭建 1 条论证关系再提交')
     return
   }
   if (currentMode.value === 'ELEMENT_QUIZ' && !labeledCount.value) {

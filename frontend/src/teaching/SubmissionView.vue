@@ -281,7 +281,8 @@ function jumpToGraphForIssue(issue) {
       focusGoldRelId.value = ''
     } else {
       focusGoldRelId.value = id
-      focusStudentRelId.value = studentRels.value.some((r) => r.relId === id) ? id : ''
+      focusStudentRelId.value =
+        data.value?.mode === 'RELATION' && studentRels.value.some((r) => r.relId === id) ? id : ''
     }
   }
   activeTab.value = 'graph'

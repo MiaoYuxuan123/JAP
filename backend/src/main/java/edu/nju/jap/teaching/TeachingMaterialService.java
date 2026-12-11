@@ -33,6 +33,8 @@ public class TeachingMaterialService {
         var standard=s.map(m.get("standard"));
         if(TeachingGrader.rows(standard.get("propositions")).isEmpty())throw error(400,"该案例尚未配置标准答案，暂不支持自动对标");
         String rawMode=str(b,"trainingMode").toUpperCase(Locale.ROOT);
+        if("RELATION_PUZZLE".equals(rawMode)&&TeachingGrader.rows(standard.get("relations")).isEmpty())
+            throw error(400,"该案例尚未配置标准论证关系，暂不支持关系拼图练习");
         String gradeMode=switch(rawMode){
             case "ELEMENT_QUIZ","LABEL"->"LABEL";
             case "SEGMENTATION"->"SEGMENTATION";
@@ -41,6 +43,12 @@ public class TeachingMaterialService {
         Map<String,Object> answer=new LinkedHashMap<>();
         answer.put("propositions",b.getOrDefault("propositions",List.of()));
         answer.put("relations",b.getOrDefault("relations",List.of()));
+        boolean answered=switch(rawMode){
+            case "ELEMENT_QUIZ","LABEL"->TeachingGrader.rows(answer.get("propositions")).stream().anyMatch(p->!str(p,"tag").isBlank());
+            case "RELATION_PUZZLE"->TeachingGrader.rows(answer.get("relations")).stream().anyMatch(r->!str(r,"type").isBlank());
+            default->!TeachingGrader.rows(answer.get("propositions")).isEmpty();
+        };
+        if(!answered)throw error(400,"RELATION_PUZZLE".equals(rawMode)?"请先至少搭建 1 条论证关系后再提交":"尚未作答，请完成至少一项后提交");
         Map<String,Object> report=new LinkedHashMap<>(TeachingGrader.grade(gradeMode,str(m,"body"),standard,answer));
         if("RELATION_PUZZLE".equals(rawMode)){
             report.put("totalScore",report.get("relationScore"));

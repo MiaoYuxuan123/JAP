@@ -30,6 +30,37 @@ const selectedFile = ref(null)
 const activePropId = ref('')
 const activeRelationId = ref('')
 const studiedDone = ref(false)
+const savedSnapshot = ref('')
+
+function captureSnapshot() {
+  savedSnapshot.value = JSON.stringify({
+    id: model.id,
+    seedCode: model.seedCode,
+    title: model.title,
+    caseNo: model.caseNo,
+    body: model.body,
+    tags: model.tags || [],
+    standard: model.standard || { propositions: [], relations: [] },
+    published: model.published,
+    archived: model.archived,
+    revision: model.revision,
+    canEdit: model.canEdit
+  })
+}
+
+function cancelEdit() {
+  if (!route.params.id) {
+    router.push('/teaching/materials')
+    return
+  }
+  if (savedSnapshot.value) {
+    Object.assign(model, JSON.parse(savedSnapshot.value))
+    tagText.value = (model.tags || []).join('，')
+  }
+  parsed.value = []
+  selectedFile.value = null
+  editing.value = false
+}
 
 const canEdit = computed(() => teacher && model.canEdit)
 const stdProps = computed(() => model.standard?.propositions || [])
@@ -84,6 +115,7 @@ onMounted(async () => {
     await run(async () => {
       Object.assign(model, await client.get(`/teaching/materials/${route.params.id}`))
       tagText.value = (model.tags || []).join('，')
+      captureSnapshot()
     })
   }
 })
@@ -97,6 +129,8 @@ async function save() {
     ElMessage.success('素材已保存')
     if (route.params.id) {
       Object.assign(model, result)
+      tagText.value = (model.tags || []).join('，')
+      captureSnapshot()
       editing.value = false
     } else {
       router.replace(`/teaching/materials/${result.id}`)
@@ -178,7 +212,7 @@ async function studied() {
         <el-button v-if="canEdit && !editing" @click="editing = true">编辑基本信息</el-button>
         <el-button v-if="canEdit && route.params.id && model.body" type="primary" plain @click="openGold">在标注工作台编写标准答案</el-button>
         <el-button v-if="teacher && route.params.id" @click="copy">复制为我的案例</el-button>
-        <el-button v-if="editing && canEdit" @click="editing = false">取消编辑</el-button>
+        <el-button v-if="editing && canEdit" @click="cancelEdit">取消编辑</el-button>
         <el-button v-if="editing && canEdit" type="primary" :loading="busy" @click="save">保存素材</el-button>
       </div>
     </header>
