@@ -1,7 +1,10 @@
 <script setup>
 import { reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
-import { Camera, UserRound, BadgeCheck, Mail, Phone, Building2, Lock, Pencil, Save, CheckCircle2 } from 'lucide-vue-next'
+import { Camera, UserRound, BadgeCheck, Mail, Phone, Building2, Lock, Pencil, Save, CheckCircle2, Users } from 'lucide-vue-next'
+import client from '../api/client'
+import { isTeacher } from './shared'
 import GoogleAvatar from '../components/GoogleAvatar.vue'
 import EmailBindingPanel from '../components/EmailBindingPanel.vue'
 
@@ -11,6 +14,15 @@ const busy = ref(false)
 const saved = ref(false)
 const error = ref('')
 const emailDialog = ref(false)
+const teacher = isTeacher()
+const canJoinClass = !teacher && auth.user?.role !== 'admin'
+
+const classDialog = ref(false)
+const classes = ref([])
+const classesLoaded = ref(false)
+const classCode = ref('')
+const classBusy = ref(false)
+const classError = ref('')
 
 const form = reactive({
   realName: auth.user?.realName || '',
@@ -48,6 +60,42 @@ async function save() {
     error.value = '保存资料没有成功，请检查填写内容后重试，或刷新页面再试。'
   } finally {
     busy.value = false
+  }
+}
+
+function onDepartmentRowClick() {
+  if (!editing.value) openClasses()
+}
+
+async function openClasses() {
+  classDialog.value = true
+  classError.value = ''
+  await loadClasses()
+}
+
+async function loadClasses() {
+  try {
+    classes.value = await client.get('/teaching/classes') || []
+    classesLoaded.value = true
+  } catch {
+    classError.value = '班级信息加载失败，请稍后重试。'
+  }
+}
+
+async function joinClass() {
+  const code = classCode.value.trim()
+  if (!code || classBusy.value) return
+  classBusy.value = true
+  classError.value = ''
+  try {
+    await client.post('/teaching/classes/join', { code })
+    classCode.value = ''
+    ElMessage.success('已加入班级')
+    await loadClasses()
+  } catch {
+    classError.value = '加入失败，请检查班级码是否正确。'
+  } finally {
+    classBusy.value = false
   }
 }
 </script>
@@ -146,15 +194,20 @@ async function save() {
       </div>
 
       <!-- Department Row -->
-      <div class="g-info-row">
+      <div class="g-info-row" :class="{ 'g-info-row-clickable': !editing }" @click="onDepartmentRowClick">
         <div class="g-info-left">
           <Building2 :size="18" color="#5f6368" />
           <span class="g-info-label">院系 / 班级</span>
         </div>
-        <input v-if="editing" v-model="form.department" class="g-info-input" placeholder="例如：法学院 2024级" />
-        <span v-else class="g-info-val" :style="{ color: form.department ? '#1f1f1f' : '#80868b' }">
-          {{ form.department || '未设置' }}
-        </span>
+        <div class="g-info-right">
+          <input v-if="editing" v-model="form.department" class="g-info-input" placeholder="例如：法学院 2024级" @click.stop />
+          <span v-else class="g-info-val" :style="{ color: form.department ? '#1f1f1f' : '#80868b' }">
+            {{ form.department || '未设置' }}
+          </span>
+          <button type="button" class="g-class-chip" @click.stop="openClasses">
+            <Users :size="14" /> 我的班级
+          </button>
+        </div>
       </div>
 
       <!-- Password Row -->
@@ -177,6 +230,23 @@ async function save() {
 
     <el-dialog v-model="emailDialog" title="修改邮箱" width="460px" @closed="auth.syncIdentity().catch(() => {})">
       <EmailBindingPanel :active="emailDialog && auth.isLoggedIn" />
+    </el-dialog>
+
+    <el-dialog v-model="classDialog" title="我的班级" width="480px" class="g-class-dialog">
+      <p v-if="classError" class="g-class-error">{{ classError }}</p>
+      <div v-if="classes.length" class="g-class-list">
+        <div v-for="c in classes" :key="c.id" class="g-class-item">
+          <strong>{{ c.name }}</strong>
+          <span>{{ c.studentCount ?? 0 }} 名同学</span>
+        </div>
+      </div>
+      <p v-else-if="classesLoaded" class="g-class-empty">
+        {{ teacher ? '暂无班级。' : '还没有加入班级，输入教师提供的班级码即可加入。' }}
+      </p>
+      <form v-if="canJoinClass" class="g-class-join" @submit.prevent="joinClass">
+        <el-input v-model="classCode" placeholder="输入教师提供的班级码" maxlength="32" clearable />
+        <el-button type="primary" native-type="submit" :disabled="!classCode.trim()" :loading="classBusy">加入班级</el-button>
+      </form>
     </el-dialog>
   </div>
 </template>
@@ -227,5 +297,113 @@ async function save() {
 
 .g-info-input-clickable {
   cursor: pointer;
+}
+
+.g-info-row-clickable {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.g-info-row-clickable:hover {
+  background: #f8f9fa;
+}
+
+.g-info-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.g-info-right .g-info-input {
+  max-width: 280px;
+}
+
+.g-class-chip {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #dadce0;
+  background: #fff;
+  color: #1a73e8;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.g-class-chip:hover {
+  background: #f1f3f4;
+}
+
+.g-class-error {
+  margin: 0 0 12px;
+  color: #d93025;
+  font-size: 13px;
+}
+
+.g-class-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.g-class-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #f8f9fa;
+  border: 1px solid #eceef0;
+  border-radius: 12px;
+}
+
+.g-class-item strong {
+  font-size: 14px;
+  color: #1f1f1f;
+}
+
+.g-class-item span {
+  font-size: 13px;
+  color: #5f6368;
+  white-space: nowrap;
+}
+
+.g-class-empty {
+  margin: 0 0 16px;
+  color: #5f6368;
+  font-size: 13px;
+}
+
+.g-class-join {
+  display: flex;
+  gap: 10px;
+}
+
+.g-class-join :deep(.el-input) {
+  flex: 1;
+}
+
+.g-class-join :deep(.el-button) {
+  flex: none;
+  border-radius: 999px;
+}
+
+:global(.g-class-dialog .el-input__wrapper) {
+  border-radius: 999px;
+}
+
+:global(.g-class-dialog .el-input__wrapper.is-focus),
+:global(.g-class-dialog .el-input__wrapper:focus-within) {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px #dadce0 inset !important;
 }
 </style>
