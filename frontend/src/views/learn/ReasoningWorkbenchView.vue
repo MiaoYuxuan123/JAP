@@ -59,7 +59,6 @@
           </template>
         </div>
       </div>
-      <p class="wb-mode-hint">{{ currentModeHint }}</p>
     </header>
 
     <!-- 主体双栏：左侧卷宗阅读器 + 右侧图谱与工具 -->
@@ -69,7 +68,6 @@
         <div class="paper-header">
           <div class="paper-title-group">
             <strong>裁判理由原文卷宗</strong>
-            <span class="paper-hint">{{ paperHint }}</span>
           </div>
           <span class="case-no-badge">{{ caseData.caseNo }}</span>
         </div>
@@ -109,24 +107,20 @@
         >
           <template v-for="(seg, idx) in renderedSegments" :key="idx">
             <span v-if="seg.type === 'plain'" class="plain-seg" :class="{ dimmed: isDimmedPlain }">{{ seg.text }}</span>
-            <mark
-              v-else
-              class="prop-mark"
-              :class="[
-                markToneClass(seg.prop.tag),
-                {
-                  selected: activePropId === seg.prop.propId,
-                  dimmed: isPropDimmed(seg.prop),
-                  unlabeled: !seg.prop.tag
-                }
-              ]"
-              @click.stop="selectProp(seg.prop)"
-            >
-              <sup class="prop-badge">
-                {{ seg.prop.propId }}
-                <em v-if="seg.prop.tag">· {{ formatTag(seg.prop.tag) }}</em>
-                <em v-else>· 待定性</em>
-              </sup>{{ seg.text }}</mark>
+            <template v-else>
+              <mark
+                class="prop-mark"
+                :class="[
+                  markToneClass(seg.prop.tag),
+                  {
+                    selected: activePropId === seg.prop.propId,
+                    dimmed: isPropDimmed(seg.prop),
+                    unlabeled: !seg.prop.tag
+                  }
+                ]"
+                @click.stop="selectProp(seg.prop)"
+              ><sup class="prop-badge" :class="markToneClass(seg.prop.tag)">{{ seg.prop.propId }}<em v-if="seg.prop.tag"> · {{ formatTag(seg.prop.tag) }}</em><em v-else> · 待定性</em></sup>{{ seg.text }}</mark>
+            </template>
           </template>
         </article>
 
@@ -220,104 +214,13 @@
           </div>
 
           <div class="wb-panel tool-card">
-            <div class="tool-tabs">
-              <template v-if="currentMode !== 'XRAY'">
-                <button
-                  type="button"
-                  class="tool-tab"
-                  :class="{ active: builderTab === 'relation' }"
-                  @click="builderTab = 'relation'"
-                >
-                  搭建关系 <em>{{ relations.length }}</em>
-                </button>
-                <button
-                  type="button"
-                  class="tool-tab"
-                  :class="{ active: builderTab === 'list' }"
-                  @click="builderTab = 'list'"
-                >
-                  要素与关系 <em>{{ propositions.length }}</em>
-                </button>
-              </template>
-              <span v-else class="tool-tabs-title">要素与关系清单</span>
+            <div class="tool-head">
+              <strong>{{ currentMode === 'XRAY' ? '要素与关系清单' : '论证关系' }}</strong>
+              <span class="tool-count">{{ currentMode === 'XRAY' ? propositions.length : relations.length }}</span>
             </div>
 
-            <!-- 关系搭建 -->
-            <div v-if="currentMode !== 'XRAY' && builderTab === 'relation'" class="builder-body">
-              <div class="rel-type-row">
-                <button
-                  v-for="rt in relationTypes"
-                  :key="rt.code"
-                  type="button"
-                  class="rel-type-pill"
-                  :class="{ active: relDraft.type === rt.code }"
-                  @click="changeDraftRelType(rt.code)"
-                >
-                  <b>{{ rt.symbol }} {{ showPlainChinese ? rt.label : rt.code }}</b>
-                  <small>{{ rt.tip }}</small>
-                </button>
-              </div>
-
-              <div class="builder-preview-line">{{ draftPreviewText }}</div>
-
-              <div class="member-pick-area">
-                <div class="pick-label">依次点击选择成员<span v-if="relDraft.members.length">（再次点击可移除）</span>：</div>
-                <div class="pick-tokens">
-                  <button
-                    v-for="p in propositions"
-                    :key="p.propId"
-                    type="button"
-                    class="token-btn"
-                    :class="[markToneClass(p.tag), { active: relDraft.members.includes(p.propId) }]"
-                    :title="p.text"
-                    @click="toggleDraftMember(p.propId)"
-                  >
-                    {{ p.propId }} · {{ formatTag(p.tag) || '未定性' }}
-                  </button>
-                  <button
-                    v-for="r in relations"
-                    :key="r.relId"
-                    type="button"
-                    class="token-btn rel-token"
-                    :class="{ active: relDraft.members.includes(r.relId) }"
-                    :title="`嵌套引用子关系 ${r.expression}`"
-                    @click="toggleDraftMember(r.relId)"
-                  >
-                    {{ r.relId }}:{{ r.expression }}
-                  </button>
-                </div>
-              </div>
-
-              <div class="builder-actions">
-                <button type="button" class="wb-ghost-btn" @click="relDraft.members = []">清空所选</button>
-                <button type="button" class="wb-primary-btn" @click="addRelationFromDraft">添加关系</button>
-              </div>
-
-              <div v-if="relations.length" class="rel-mini-list">
-                <div
-                  v-for="r in relations"
-                  :key="r.relId"
-                  class="rel-mini-item"
-                  :class="{ active: activeRelationId === r.relId }"
-                  @click="activeRelationId = activeRelationId === r.relId ? '' : r.relId"
-                >
-                  <span class="r-seq">{{ r.relId }}</span>
-                  <code>{{ r.expression }}</code>
-                  <span class="r-human">{{ humanizeRelation(r) }}</span>
-                  <button type="button" class="del-link" @click.stop="removeRelation(r.relId)">删除</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 要素与关系明细（XRAY 下展示完整标准解析） -->
-            <div v-else class="list-body">
-              <div v-if="currentMode === 'FULL_GRAPH' && activeProp" class="quick-retag">
-                <span>当前选中 <b>{{ activeProp.propId }}</b></span>
-                <el-select v-model="activeProp.tag" size="small" style="width: 140px" placeholder="修改性质">
-                  <el-option v-for="opt in flatTagOptions" :key="opt.code" :label="`${opt.code} ${opt.name}`" :value="opt.code" />
-                </el-select>
-                <button type="button" class="del-link" @click.stop="removeProposition(activeProp.propId)">删除要素</button>
-              </div>
+            <!-- XRAY：标准解析清单（只读） -->
+            <div v-if="currentMode === 'XRAY'" class="list-body">
               <div class="list-scroll">
                 <div
                   v-for="p in propositions"
@@ -340,8 +243,76 @@
                   <b>{{ r.relId }}</b>
                   <code>{{ r.expression }}</code>
                   <span class="cp-text">{{ humanizeRelation(r) }}</span>
-                  <button v-if="currentMode !== 'XRAY'" type="button" class="del-link" @click.stop="removeRelation(r.relId)">删除</button>
                 </div>
+              </div>
+            </div>
+
+            <!-- Lv.2 / Lv.3：搭建关系与已建关系 -->
+            <div v-else class="builder-body">
+              <div v-if="currentMode === 'FULL_GRAPH' && activeProp" class="quick-retag">
+                <span>当前选中 <b>{{ activeProp.propId }}</b></span>
+                <el-select v-model="activeProp.tag" size="small" style="width: 140px" placeholder="修改性质">
+                  <el-option v-for="opt in flatTagOptions" :key="opt.code" :label="`${opt.code} ${opt.name}`" :value="opt.code" />
+                </el-select>
+                <button type="button" class="del-link" @click.stop="removeProposition(activeProp.propId)">删除要素</button>
+              </div>
+
+              <div class="rel-type-row">
+                <button
+                  v-for="rt in relationTypes"
+                  :key="rt.code"
+                  type="button"
+                  class="rel-type-pill"
+                  :class="{ active: relDraft.type === rt.code }"
+                  @click="changeDraftRelType(rt.code)"
+                >
+                  <b>{{ rt.code }}<template v-if="showPlainChinese"> {{ rt.label }}</template></b>
+                </button>
+              </div>
+
+              <div class="pick-split">
+                <div class="pick-col">
+                  <div class="pick-col-head">要素</div>
+                  <div class="pick-tokens">
+                    <button
+                      v-for="p in propositions"
+                      :key="p.propId"
+                      type="button"
+                      class="token-btn"
+                      :class="[markToneClass(p.tag), { active: relDraft.members.includes(p.propId) }]"
+                      :title="p.text"
+                      @click="toggleDraftMember(p.propId)"
+                    >
+                      {{ p.propId }} · {{ formatTag(p.tag) || '未定性' }}
+                    </button>
+                  </div>
+                </div>
+                <div class="pick-col rel-col">
+                  <div class="pick-col-head">关系</div>
+                  <div class="pick-tokens">
+                    <button
+                      v-for="r in relations"
+                      :key="r.relId"
+                      type="button"
+                      class="token-btn rel-token"
+                      :class="{ active: relDraft.members.includes(r.relId) }"
+                      :title="`嵌套引用子关系 ${r.expression}`"
+                      @click="toggleDraftMember(r.relId)"
+                    >
+                      {{ r.relId }}:{{ r.expression }}<span
+                        class="rel-del"
+                        title="删除该关系"
+                        @click.stop="removeRelation(r.relId)"
+                      >×</span>
+                    </button>
+                    <span v-if="!relations.length" class="pick-empty">暂无</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="builder-actions">
+                <button type="button" class="wb-ghost-btn" @click="relDraft.members = []">清空所选</button>
+                <button type="button" class="wb-primary-btn" @click="addRelationFromDraft">添加关系</button>
               </div>
             </div>
           </div>
@@ -435,7 +406,6 @@ const propositions = ref([])
 const relations = ref([])
 const activePropId = ref('')
 const activeRelationId = ref('')
-const builderTab = ref('relation')
 
 const undoStack = ref([])
 const redoStack = ref([])
@@ -501,11 +471,11 @@ const tagGroups = [
 const flatTagOptions = tagGroups.flatMap((g) => g.options)
 
 const relationTypes = [
-  { code: 'J', symbol: '⊕', label: '组合合取', tip: '多前提共同成立（可多选）' },
-  { code: 'M', symbol: '⊕→', label: '要件涵摄', tip: '事实/组合 ➔ 匹配规范' },
-  { code: 'S', symbol: '●→', label: '支持推导', tip: '理由/匹配 ➔ 支持结论' },
-  { code: 'A', symbol: '○→', label: '反对驳斥', tip: '反驳依据 ➔ 否定对象' },
-  { code: 'I', symbol: '＝', label: '语义同一', tip: '前后重述同一判断' }
+  { code: 'A', label: '反对' },
+  { code: 'S', label: '支持' },
+  { code: 'M', label: '匹配' },
+  { code: 'J', label: '组合' },
+  { code: 'I', label: '同一' }
 ]
 
 const assignmentMode = ref('')
@@ -514,27 +484,9 @@ const currentMode = computed(() => {
   return String(route.query.mode || 'XRAY').toUpperCase()
 })
 
-const currentModeHint = computed(() => {
-  return {
-    XRAY: '已加载法学院标准标注：先看滤镜分类，再点击结论句逆向追踪推理链。',
-    ELEMENT_QUIZ: '逐句判断法律性质：大前提（GM）、小前提（SF/GF）或裁判结论（SM）。',
-    RELATION_PUZZLE: '要素已就绪，用组合、匹配、支持、反对把法官的论证结构搭出来。',
-    FULL_GRAPH: '划选原文提取要素，独立构建论证图，提交后对照专家图谱。'
-  }[currentMode.value]
-})
-
 const activeProp = computed(() => propositions.value.find((p) => p.propId === activePropId.value) || propositions.value[0] || null)
 
 const labeledCount = computed(() => propositions.value.filter((p) => Boolean(p.tag)).length)
-
-const paperHint = computed(() => {
-  return {
-    XRAY: '点击任意高亮文句，联动定位图谱与推理链',
-    ELEMENT_QUIZ: `点击高亮文句为其定性（已完成 ${labeledCount.value}/${propositions.value.length}）`,
-    RELATION_PUZZLE: '要素与标签已就绪，在右侧搭建逻辑关系',
-    FULL_GRAPH: '鼠标划选任意文句，即可提取为新要素'
-  }[currentMode.value]
-})
 
 function snapshotState() {
   undoStack.value.push(JSON.stringify({ propositions: propositions.value, relations: relations.value }))
@@ -825,16 +777,6 @@ function toggleDraftMember(id) {
   }
 }
 
-const draftPreviewText = computed(() => {
-  const m = relDraft.members
-  if (!m.length) return '请先选择关系类型，再依次点选下方要素或子关系芯片'
-  if (relDraft.type === 'J') return `将 [${m.join(' + ')}] 组合成共同前提 ⊕`
-  if (relDraft.type === 'M') return m.length < 2 ? `已选小前提 ${m[0]}，请再点击目标大前提(GM)` : `将 ${m[0]} 涵摄匹配至规范 ${m[1]}`
-  if (relDraft.type === 'A') return m.length < 2 ? `已选反驳理由 ${m[0]}，请再点击被反驳对象` : `用 ${m[0]} 反驳否定 ${m[1]}`
-  if (relDraft.type === 'I') return `标记 [${m.join(' = ')}] 为语义同一判断`
-  return m.length < 2 ? `已选理由 ${m[0]}，请再点击被支持的结论` : `由理由 ${m[0]} 支持推导出结论 ${m[1]}`
-})
-
 function addRelationFromDraft() {
   if (relDraft.members.length < 2) {
     ElMessage.warning('请至少选择 2 个要素或子关系成员')
@@ -911,7 +853,6 @@ async function loadCase() {
       propositions.value = (draft?.propositions?.length || draft?.relations?.length) ? (draft.propositions || []) : (data.propositions || [])
       relations.value = (draft?.propositions?.length || draft?.relations?.length) ? (draft.relations || []) : (data.relations || [])
       activePropId.value = propositions.value[0]?.propId || ''
-      builderTab.value = currentMode.value === 'XRAY' ? 'list' : 'relation'
       return
     }
     const code = route.params.caseCode
@@ -933,7 +874,6 @@ async function loadCase() {
     }
 
     activePropId.value = propositions.value[0]?.propId || ''
-    builderTab.value = currentMode.value === 'XRAY' ? 'list' : 'relation'
   } finally {
     loading.value = false
     hydrating.value = false
@@ -1182,14 +1122,6 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
   opacity: 0.6;
   cursor: not-allowed;
 }
-.wb-mode-hint {
-  margin: 10px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid #f1f3f4;
-  font-size: 12.5px;
-  color: #5f6368;
-  line-height: 1.5;
-}
 
 /* ===== 主体双栏 ===== */
 .wb-main-grid {
@@ -1231,10 +1163,6 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
 .paper-title-group strong {
   font-size: 14.5px;
   color: #202124;
-}
-.paper-hint {
-  font-size: 12px;
-  color: #5f6368;
 }
 .case-no-badge {
   flex: none;
@@ -1355,40 +1283,35 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
   opacity: 0.25;
 }
 .prop-mark {
-  background: #f1f6fe;
+  background: #d3e3fd;
   color: inherit;
-  padding: 1px 3px;
-  border-radius: 5px;
-  border-bottom: 2px solid #a8c7fa;
+  padding: 1px 9px 1px 0;
+  border-radius: 999px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 .prop-mark:hover {
-  background: #e3edfd;
+  background: #c2d7fb;
 }
 .prop-mark.tag-gm {
-  background: #e8f0fe;
-  border-bottom-color: #1a73e8;
+  background: #d3e3fd;
 }
 .prop-mark.tag-sf {
-  background: #e6f4ea;
-  border-bottom-color: #1e8e3e;
+  background: #ceead6;
 }
 .prop-mark.tag-gf {
-  background: #e0f7f6;
-  border-bottom-color: #12805c;
+  background: #c6ece6;
 }
 .prop-mark.tag-sm {
-  background: #fef7e0;
-  border-bottom-color: #f9ab00;
+  background: #fde293;
 }
 .prop-mark.unlabeled {
-  background: #fef7e0;
-  border-bottom: 2px dashed #f9ab00;
+  background: #fdd663;
 }
 .prop-mark.selected {
   box-shadow: 0 0 0 2px #1a73e8;
-  background: #d3e3fd;
 }
 .prop-mark.dimmed {
   opacity: 0.22;
@@ -1396,20 +1319,34 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
 }
 .prop-badge {
   font-family: system-ui, sans-serif;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
-  color: #0b57d0;
-  background: #fff;
-  border: 1px solid #dadce0;
+  line-height: 1.5;
+  color: #fff;
+  background: #1a73e8;
   border-radius: 999px;
-  padding: 0 6px;
-  margin-right: 3px;
-  vertical-align: 2px;
+  padding: 3.5px 9px;
+  margin: 0 8px 0 0;
+  vertical-align: 1px;
+  white-space: nowrap;
   user-select: none;
 }
 .prop-badge em {
   font-style: normal;
   font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+}
+.prop-badge.tag-sf {
+  background: #1e8e3e;
+}
+.prop-badge.tag-gf {
+  background: #0b6b62;
+}
+.prop-badge.tag-sm {
+  background: #b06000;
+}
+.prop-badge.tag-empty {
+  background: #5f6368;
 }
 
 .expert-note-box {
@@ -1480,7 +1417,7 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
   background: #d93025;
 }
 .graph-canvas-box {
-  height: clamp(200px, 30vh, 300px);
+  height: clamp(180px, 26vh, 260px);
   padding: 6px 8px;
   background: #fff;
 }
@@ -1493,70 +1430,45 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
   flex-direction: column;
   overflow: hidden;
 }
-.tool-tabs {
+.tool-head {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 12px 16px;
   border-bottom: 1px solid #eceef0;
 }
-.tool-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
+.tool-head strong {
+  font-size: 14px;
+  color: #202124;
+}
+.tool-count {
+  padding: 1px 9px;
   border-radius: 999px;
-  padding: 6px 14px;
-  background: transparent;
-  color: #5f6368;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.tool-tab:hover {
-  background: #f1f3f4;
-}
-.tool-tab.active {
   background: #e8f0fe;
   color: #0b57d0;
+  font-size: 12px;
   font-weight: 600;
-}
-.tool-tab em {
-  font-style: normal;
-  font-size: 11px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: rgba(95, 99, 104, 0.12);
-  line-height: 17px;
-}
-.tool-tab.active em {
-  background: rgba(11, 87, 208, 0.14);
-}
-.tool-tabs-title {
-  padding: 0 4px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #202124;
 }
 
 /* 关系搭建 */
 .builder-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 12px 16px 14px;
 }
 .rel-type-row {
+  flex: none;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 .rel-type-pill {
-  padding: 7px 6px;
+  padding: 8px 6px;
   border-radius: 10px;
   border: 1px solid #dadce0;
   background: #fff;
@@ -1579,31 +1491,58 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
 .rel-type-pill.active b {
   color: #0b57d0;
 }
-.rel-type-pill small {
-  font-size: 10.5px;
-  color: #80868b;
-}
-.builder-preview-line {
-  padding: 8px 12px;
-  border-radius: 10px;
+.pick-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 8px 10px;
   background: #f8f9fa;
-  font-size: 12.5px;
-  color: #5f6368;
+  border-radius: 10px;
 }
-.pick-label {
-  margin-bottom: 7px;
-  font-size: 12.5px;
-  color: #3c4043;
+.pick-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pick-col.rel-col {
+  border-left: 1px solid #e7e9ec;
+  padding-left: 12px;
+}
+.pick-col-head {
+  flex: none;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #9aa0a6;
 }
 .pick-tokens {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 6px;
-  max-height: 120px;
   overflow-y: auto;
-  padding: 8px;
-  background: #f8f9fa;
-  border-radius: 10px;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+.pick-empty {
+  font-size: 12px;
+  color: #9aa0a6;
+}
+.token-btn .rel-del {
+  margin-left: 6px;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.55;
+  transition: opacity 0.12s ease;
+}
+.token-btn .rel-del:hover {
+  opacity: 1;
 }
 .token-btn {
   border: 1px solid transparent;
@@ -1640,6 +1579,7 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
   color: #681da8;
 }
 .builder-actions {
+  flex: none;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1672,44 +1612,16 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
 .wb-primary-btn:hover {
   background: #1765cc;
 }
-.rel-mini-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-top: 1px solid #f1f3f4;
-  padding-top: 10px;
-}
-.rel-mini-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: #f8f9fa;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.rel-mini-item.active {
-  background: #e8f0fe;
-}
-.r-seq {
-  flex: none;
-  min-width: 24px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #0b57d0;
-}
-.rel-mini-item code,
 .compact-rel-row code {
+  flex: none;
   font-size: 11px;
   color: #681da8;
   background: #f3e8fd;
   border-radius: 6px;
   padding: 1px 6px;
 }
-.r-human,
 .cp-text {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   color: #3c4043;
   white-space: nowrap;
@@ -1741,6 +1653,7 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2055,6 +1968,9 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
   }
   .wb-right-panel {
     min-height: 520px;
+  }
+  .tool-card {
+    min-height: 420px;
   }
   .wb-header-row {
     flex-wrap: wrap;
