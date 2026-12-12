@@ -483,10 +483,51 @@ onMounted(load)
 
 .home-page .teaching-two > .teaching-card > .teaching-heading {
   flex: none;
+  margin: -24px -24px 12px;
+  padding: 14px 24px;
 }
 
 .home-page .teaching-two > .teaching-card > .teaching-heading h2 {
   margin: 0;
+}
+
+.home-page .recent-board > .teaching-heading {
+  background: #e8f0fe;
+}
+
+.home-page .recent-board > .teaching-heading h2 {
+  color: #1967d2;
+}
+
+.home-page .recent-board .mf-lock-pills {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.home-page .recent-board .mf-lock-pill {
+  color: #174ea6;
+}
+
+.home-page .recent-board .mf-lock-pill:hover {
+  color: #0b57d0;
+}
+
+.home-page .recent-board .mf-lock-pill.active {
+  background: #ffffff;
+  color: #0b57d0;
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3);
+}
+
+.home-page .recent-board .mf-lock-count {
+  background: #d3e3fd;
+  color: #0b57d0;
+}
+
+.home-page .message-board > .teaching-heading {
+  background: #f3e8fd;
+}
+
+.home-page .message-board > .teaching-heading h2 {
+  color: #681da8;
 }
 
 .home-all-link {
@@ -630,6 +671,11 @@ onMounted(load)
   .home-page {
     height: auto;
     overflow: visible;
+  }
+
+  .home-page .teaching-two > .teaching-card > .teaching-heading {
+    margin: -18px -18px 12px;
+    padding: 12px 18px;
   }
 
   .err-bar-grid {
