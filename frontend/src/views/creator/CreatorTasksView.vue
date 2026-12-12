@@ -524,3 +524,26 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+.mf-task-card {
+  grid-template-columns: minmax(0, 1fr) 216px 348px;
+}
+
+.mf-task-actions .mf-cta-btn {
+  width: 224px;
+  justify-content: center;
+}
+
+.mf-task-actions .mf-ghost-btn {
+  width: 116px;
+  padding: 0;
+  justify-content: center;
+}
+
+@media (max-width: 980px) {
+  .mf-task-card {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

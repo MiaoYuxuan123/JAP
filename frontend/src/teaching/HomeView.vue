@@ -161,24 +161,29 @@ onMounted(load)
     <div class="teaching-two">
       <section class="teaching-card recent-board">
         <div class="teaching-heading">
-          <div v-if="!teacher" class="home-left-tabs" role="tablist">
-            <button type="button" class="home-tab-btn" :class="{ active: leftTab === 'todo' }" @click="leftTab = 'todo'">
-              待办任务 <em>{{ pendingTasks.length }}</em>
+          <div v-if="!teacher" class="mf-lock-pills" role="tablist" aria-label="切换待办任务与近期记录">
+            <button type="button" class="mf-lock-pill" :class="{ active: leftTab === 'todo' }" @click="leftTab = 'todo'">
+              待办任务 <span class="mf-lock-count">{{ pendingTasks.length }}</span>
             </button>
-            <button type="button" class="home-tab-btn" :class="{ active: leftTab === 'recent' }" @click="leftTab = 'recent'">
-              近期记录 <em>{{ (data.recent || []).length }}</em>
+            <button type="button" class="mf-lock-pill" :class="{ active: leftTab === 'recent' }" @click="leftTab = 'recent'">
+              近期记录 <span class="mf-lock-count">{{ (data.recent || []).length }}</span>
             </button>
           </div>
           <h2 v-else>近期提交</h2>
-          <RouterLink :to="teacher ? '/teaching/tasks' : '/learning/tasks'">全部任务</RouterLink>
+          <RouterLink :to="teacher ? '/teaching/tasks' : '/learning/tasks'" class="home-all-link">全部任务 →</RouterLink>
         </div>
 
         <div class="panel-scroll">
           <!-- 学生待办任务列表 -->
           <template v-if="!teacher && leftTab === 'todo'">
-            <div v-if="!pendingTasks.length" class="teaching-empty">
-              <p style="margin: 0 0 12px">{{ hasClasses ? '太棒了，当前没有待完成的课堂任务！' : '加入班级后，教师布置的任务会第一时间显示在这里。' }}</p>
-              <RouterLink to="/learning/cases"><el-button type="primary" plain size="small">前往案例库自选练习 →</el-button></RouterLink>
+            <div v-if="!pendingTasks.length" class="home-empty">
+              <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
+                <rect x="32" y="16" width="56" height="64" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
+                <rect x="48" y="9" width="24" height="14" rx="7" fill="#e8f0fe" stroke="#c6dafc" stroke-width="2" />
+                <path d="m48 50 8 8 16-18" stroke="#1a73e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <p class="home-empty-text">{{ hasClasses ? '太棒了，当前没有待完成的课堂任务' : '加入班级后，教师布置的任务会第一时间显示在这里' }}</p>
+              <RouterLink to="/learning/cases" class="home-empty-cta">前往案例库自选练习 <span aria-hidden="true">→</span></RouterLink>
             </div>
             <div v-for="t in pendingTasks" :key="t.id" class="teaching-row todo-row">
               <div class="todo-main">
@@ -190,15 +195,21 @@ onMounted(load)
                   {{ t.className }} · {{ modeLabels[t.mode] || t.mode }} · 已完成 {{ completedCaseCount(t) }} / {{ (t.cases || []).length || 1 }} 个案例
                 </p>
               </div>
-              <el-button type="primary" size="small" plain @click="openPendingTask(t)">
+              <button type="button" class="home-row-cta" @click="openPendingTask(t)">
                 {{ t.overdue ? '查看详情' : '去作答 →' }}
-              </el-button>
+              </button>
             </div>
           </template>
 
           <!-- 近期学习记录 / 教师近期提交 -->
           <template v-else>
-            <div v-if="!data.recent?.length" class="teaching-empty">{{ teacher ? '发布任务后，学生提交会显示在这里。' : '还没有提交记录，进入我的任务开始学习。' }}</div>
+            <div v-if="!data.recent?.length" class="home-empty">
+              <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
+                <rect x="26" y="16" width="68" height="60" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
+                <path d="M42 36h36M42 48h36M42 60h22" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+              <p class="home-empty-text">{{ teacher ? '发布任务后，学生提交会显示在这里' : '还没有提交记录，进入我的任务开始学习' }}</p>
+            </div>
             <div v-for="a in data.recent" :key="a.id" class="teaching-row">
               <div><RouterLink :to="`/learning/submissions/${a.id}`">{{ a.title }}</RouterLink><p class="muted">{{ a.realName || '我的作答' }} · V{{ a.version }} · {{ formatTime(a.submittedAt) }}</p></div>
               <strong>{{ a.totalScore }} 分</strong>
@@ -213,7 +224,15 @@ onMounted(load)
           <button v-if="unreadCount" type="button" class="msg-readall" @click="markAllRead">全部已读</button>
         </div>
         <div class="panel-scroll">
-          <div v-if="!messages.length" class="teaching-empty">暂无消息</div>
+          <div v-if="!messages.length" class="home-empty">
+            <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
+              <rect x="24" y="22" width="72" height="50" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
+              <path d="m27 25 33 23 33-23" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="94" cy="24" r="10" fill="#e8f0fe" stroke="#c6dafc" stroke-width="2" />
+              <path d="M94 19v10M89 24h10" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+            <p class="home-empty-text">暂无消息</p>
+          </div>
           <article v-for="m in messages" :key="m.id" class="message-item" :class="{ unread: !(m.isRead || m.read) }">
           <div class="message-item-top">
             <strong>{{ m.title }}</strong>
@@ -358,35 +377,66 @@ onMounted(load)
   gap: 10px;
 }
 
-.home-left-tabs {
+.home-empty {
+  flex: 1;
+  min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 16px;
+  text-align: center;
 }
-.home-tab-btn {
+
+.home-empty-art {
+  width: 108px;
+  height: auto;
+  flex: none;
+}
+
+.home-empty-text {
+  margin: 0;
+  color: #5f6368;
+  font-size: 13.5px;
+}
+
+.home-empty-cta {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  height: 38px;
+  padding: 0 18px;
   border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.home-empty-cta:hover {
+  background: #d3e3fd;
+}
+
+.home-row-cta {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
   border: 0;
-  background: transparent;
-  color: #1967d2;
-  font-size: 15px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s ease;
 }
-.home-tab-btn em {
-  font-style: normal;
-  font-size: 12px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(25, 103, 210, 0.14);
-}
-.home-tab-btn.active {
-  background: #ffffff;
-  color: #0b57d0;
-  box-shadow: 0 1px 3px rgba(11, 87, 208, 0.14);
+
+.home-row-cta:hover {
+  background: #d3e3fd;
 }
 
 .todo-row {
@@ -433,34 +483,30 @@ onMounted(load)
 
 .home-page .teaching-two > .teaching-card > .teaching-heading {
   flex: none;
-  margin: -24px -24px 12px;
-  padding: 14px 24px;
 }
 
 .home-page .teaching-two > .teaching-card > .teaching-heading h2 {
   margin: 0;
 }
 
-.home-page .recent-board > .teaching-heading {
-  background: #e8f0fe;
-}
-
-.home-page .recent-board > .teaching-heading h2,
-.home-page .recent-board > .teaching-heading a {
-  color: #1967d2;
-}
-
-.home-page .recent-board > .teaching-heading a {
+.home-all-link {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid #dadce0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1a73e8;
+  font-size: 13px;
   font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.home-page .message-board > .teaching-heading {
-  background: #f3e8fd;
-}
-
-.home-page .message-board > .teaching-heading h2,
-.home-page .message-board > .teaching-heading :deep(.el-button) {
-  color: #681da8;
+.home-all-link:hover {
+  background: #f8f9fa;
+  color: #174ea6;
 }
 
 /* 消息与近期提交：统一卡片行，条目之间留白一致 */
@@ -584,11 +630,6 @@ onMounted(load)
   .home-page {
     height: auto;
     overflow: visible;
-  }
-
-  .home-page .teaching-two > .teaching-card > .teaching-heading {
-    margin: -18px -18px 12px;
-    padding: 12px 18px;
   }
 
   .err-bar-grid {

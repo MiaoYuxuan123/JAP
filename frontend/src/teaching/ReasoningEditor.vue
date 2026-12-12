@@ -122,10 +122,10 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
 </template>
 <style scoped>
 .re-columns { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 0.92fr) minmax(0, 1.16fr); gap: 18px; align-items: stretch; }
-.re-col { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 248px); min-height: 420px; padding: 18px 20px; }
+.re-col { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 248px); min-height: 420px; padding: 18px 20px; overflow: hidden; }
 .re-col h2 { flex: none; margin: 0 0 10px; }
 .re-col-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
-.re-paper { flex: 1; min-height: 0; max-height: none; overflow-x: hidden; }
+.re-paper { flex: 1; min-height: 0; max-height: none; min-width: 0; max-width: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
 .re-mark { background: #e8f0fe; color: inherit; padding: 1px 3px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .re-mark.tone-SF { background: #e6f4ea; }
 .re-mark.tone-GF { background: #c6ece6; }
