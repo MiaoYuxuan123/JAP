@@ -38,51 +38,38 @@
     <section>
       <h3 class="guide-subhead" style="margin-bottom: 14px">二、命题性质标签</h3>
       <div class="mf-card tag-table-card">
-        <table class="tag-table">
-          <colgroup>
-            <col style="width: 230px" />
-            <col style="width: 190px" />
-            <col style="width: 240px" />
-            <col />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>标签</th>
-              <th>层级</th>
-              <th>定位</th>
-              <th>标志性表述</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="row in tagRows" :key="row.code">
-              <tr
-                class="tag-row"
-                :class="{ active: selected === row.code }"
-                tabindex="0"
-                @click="toggleTag(row.code)"
-                @keydown.enter.prevent="toggleTag(row.code)"
-              >
-                <td><span class="tag-pill" :class="tagTone(row.code)">{{ row.code }} · {{ row.name }}</span></td>
-                <td class="tag-level">{{ row.level }}</td>
-                <td>{{ row.roleLabel }}</td>
-                <td class="tag-cue-cell">{{ row.cueWords }}</td>
-              </tr>
-              <tr v-if="selected === row.code" class="tag-detail-row">
-                <td colspan="4">
-                  <div class="tag-detail-body">
-                    <p class="tag-detail-def">{{ row.definition }}</p>
-                    <div v-if="row.examples.length" class="tag-detail-examples">
-                      <div v-for="(ex, i) in row.examples" :key="i" class="tag-detail-ex">
-                        <p>“{{ ex.text }}”</p>
-                        <span>—— 摘自《{{ ex.sourceCase }}》</span>
-                      </div>
-                    </div>
-                  </div>
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
+        <div class="tag-table">
+          <div class="tag-table-head">
+            <span>标签</span>
+            <span>层级</span>
+            <span>定位</span>
+            <span>标志性表述</span>
+          </div>
+          <div v-for="row in tagRows" :key="row.code" class="tag-table-item">
+            <div
+              class="tag-row"
+              :class="{ active: selected === row.code }"
+              role="button"
+              tabindex="0"
+              @click="toggleTag(row.code)"
+              @keydown.enter.prevent="toggleTag(row.code)"
+            >
+              <span><span class="tag-pill" :class="tagTone(row.code)">{{ row.code }} · {{ row.name }}</span></span>
+              <span class="tag-level">{{ row.level }}</span>
+              <span>{{ row.roleLabel }}</span>
+              <span class="tag-cue-cell">{{ row.cueWords }}</span>
+            </div>
+            <div v-if="selected === row.code" class="tag-detail-body">
+              <p class="tag-detail-def">{{ row.definition }}</p>
+              <div v-if="row.examples.length" class="tag-detail-examples">
+                <div v-for="(ex, i) in row.examples" :key="i" class="tag-detail-ex">
+                  <p>“{{ ex.text }}”</p>
+                  <span>—— 摘自《{{ ex.sourceCase }}》</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -252,48 +239,44 @@ onMounted(async () => {
   overflow-x: auto;
 }
 .tag-table {
-  width: 100%;
   min-width: 760px;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
   font-size: 13px;
 }
-.tag-table th {
-  padding: 0 14px 10px;
-  text-align: left;
+.tag-table-head,
+.tag-row {
+  display: grid;
+  grid-template-columns: 230px 190px 240px minmax(0, 1fr);
+  align-items: center;
+}
+.tag-table-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e8eaed;
   font-size: 12px;
   font-weight: 600;
   color: #5f6368;
-  border-bottom: 1px solid #e8eaed;
 }
-.tag-table td {
-  padding: 12px 14px;
-  border-bottom: 1px solid #f1f3f4;
-  color: #3c4043;
-  vertical-align: middle;
-  overflow-wrap: anywhere;
+.tag-table-head span,
+.tag-row > span {
+  padding: 0 14px;
 }
-.tag-table th:first-child,
-.tag-table td:first-child {
+.tag-table-head span:first-child,
+.tag-row > span:first-child {
   padding-left: 4px;
 }
-.tag-table tbody tr.tag-row {
+.tag-row {
+  padding: 12px 0;
+  border-bottom: 1px solid #f1f3f4;
+  color: #3c4043;
   cursor: pointer;
 }
-.tag-table tbody tr.tag-row:hover td {
+.tag-row:hover {
   background: #f8fafd;
 }
-.tag-table tbody tr.tag-row.active td {
+.tag-row.active {
   background: #eef4ff;
-  border-bottom-color: #d2e3fc;
 }
-.tag-table tbody tr.tag-detail-row td {
-  background: #fbfcfe;
-  border-bottom-color: #d2e3fc;
-}
-.tag-table tbody tr:last-child td {
-  border-bottom: 0;
+.tag-row > span {
+  overflow-wrap: anywhere;
 }
 .tag-level {
   color: #5f6368;
@@ -303,7 +286,9 @@ onMounted(async () => {
   color: #5f6368;
 }
 .tag-detail-body {
-  padding: 2px 0 6px;
+  padding: 10px 14px 14px;
+  background: #fbfcfe;
+  border-bottom: 1px solid #f1f3f4;
 }
 .tag-detail-def {
   margin: 0 0 10px;
