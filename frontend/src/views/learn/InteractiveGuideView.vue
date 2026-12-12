@@ -37,60 +37,47 @@
     <!-- 命题性质标签全景与释义 -->
     <section>
       <h3 class="guide-subhead" style="margin-bottom: 14px">二、命题性质标签</h3>
-      <div class="mf-card">
-        <div class="tag-groups">
-          <div
-            v-for="g in tagGroups"
-            :key="g.code"
-            class="tag-group"
-            :class="{ 'is-norm': g.children }"
-          >
-            <template v-if="g.children">
-              <span class="tag-pill" :class="tagTone(g.code)">{{ g.code }} · {{ g.name }}</span>
-              <div class="tag-chips">
-                <button
-                  v-for="t in g.children"
-                  :key="t.code"
-                  type="button"
-                  class="tag-pill tag-chip"
-                  :class="[tagTone(t.code), { active: selected === t.code }]"
-                  :disabled="!exemplarMap[t.code]"
-                  @click="toggleTag(t.code)"
-                >
-                  {{ t.code }} · {{ t.name }}
-                </button>
-              </div>
+      <div class="mf-card tag-table-card">
+        <table class="tag-table">
+          <thead>
+            <tr>
+              <th>标签</th>
+              <th>层级</th>
+              <th>定位</th>
+              <th>标志性表述</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="row in tagRows" :key="row.code">
+              <tr
+                class="tag-row"
+                :class="{ active: selected === row.code }"
+                tabindex="0"
+                @click="toggleTag(row.code)"
+                @keydown.enter.prevent="toggleTag(row.code)"
+              >
+                <td><span class="tag-pill" :class="tagTone(row.code)">{{ row.code }} · {{ row.name }}</span></td>
+                <td class="tag-level">{{ row.level }}</td>
+                <td>{{ row.roleLabel }}</td>
+                <td class="tag-cue-cell">{{ row.cueWords }}</td>
+              </tr>
+              <tr v-if="selected === row.code" class="tag-detail-row">
+                <td colspan="4">
+                  <div class="tag-detail-body">
+                    <p class="tag-detail-def">{{ row.definition }}</p>
+                    <div v-if="row.examples.length" class="tag-detail-examples">
+                      <div v-for="(ex, i) in row.examples" :key="i" class="tag-detail-ex">
+                        <p>“{{ ex.text }}”</p>
+                        <span>—— 摘自《{{ ex.sourceCase }}》</span>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
             </template>
-            <button
-              v-else
-              type="button"
-              class="tag-pill tag-chip is-leaf"
-              :class="[tagTone(g.code), { active: selected === g.code }]"
-              :disabled="!exemplarMap[g.code]"
-              @click="toggleTag(g.code)"
-            >
-              {{ g.code }} · {{ g.name }}
-            </button>
-          </div>
-        </div>
+          </tbody>
+        </table>
       </div>
-
-      <article v-if="selectedItem" class="mf-card tag-detail">
-        <div class="tag-detail-top">
-          <span class="tag-pill" :class="tagTone(selectedItem.code)">
-            {{ selectedItem.code }} · {{ selectedItem.name }}
-          </span>
-          <span class="tag-detail-role">{{ selectedItem.roleLabel }}</span>
-        </div>
-        <p class="tag-detail-def">{{ selectedItem.definition }}</p>
-        <div class="tag-detail-cue">标志性表述：{{ selectedItem.cueWords }}</div>
-        <div v-if="selectedItem.examples?.length" class="tag-detail-examples">
-          <div v-for="(ex, i) in selectedItem.examples" :key="i" class="tag-detail-ex">
-            <p>“{{ ex.text }}”</p>
-            <span>—— 摘自《{{ ex.sourceCase }}》</span>
-          </div>
-        </div>
-      </article>
     </section>
   </main>
 </template>
@@ -106,15 +93,17 @@ const flipped = ref({})
 const selected = ref('')
 
 const exemplarMap = computed(() => Object.fromEntries(exemplars.value.map(e => [e.code, e])))
-const selectedItem = computed(() => exemplarMap.value[selected.value] || null)
-const tagGroups = computed(() => {
+const tagRows = computed(() => {
   const nameOf = code => exemplarMap.value[code]?.name || tagLabels[code] || code
-  const leaf = code => ({ code, name: nameOf(code) })
+  const make = (code, level) => {
+    const e = exemplarMap.value[code] || {}
+    return { code, name: nameOf(code), level, roleLabel: e.roleLabel || '', definition: e.definition || '', cueWords: e.cueWords || '', examples: e.examples || [] }
+  }
   return [
-    leaf('SF'),
-    leaf('GF'),
-    leaf('SM'),
-    { code: 'GM', name: nameOf('GM'), children: ['GM-L', 'GM-I', 'GM-C', 'GM-U', 'GM-M', 'GM-O'].map(leaf) }
+    make('SF', '一级'),
+    make('GF', '一级'),
+    make('SM', '一级'),
+    ...['GM-L', 'GM-I', 'GM-C', 'GM-U', 'GM-M', 'GM-O'].map(c => make(c, '二级 · GM 一般规范'))
   ]
 })
 
@@ -253,94 +242,66 @@ onMounted(async () => {
   }
 }
 
-.tag-groups {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2fr);
-  gap: 12px;
+.tag-table-card {
+  overflow-x: auto;
 }
-.tag-group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 104px;
-  padding: 14px 16px;
-  border-radius: 12px;
+.tag-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tag-table th {
+  padding: 0 14px 10px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5f6368;
+  border-bottom: 1px solid #e8eaed;
+  white-space: nowrap;
+}
+.tag-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f3f4;
+  color: #3c4043;
+  vertical-align: middle;
+}
+.tag-table th:first-child,
+.tag-table td:first-child {
+  padding-left: 4px;
+}
+.tag-table tbody tr.tag-row {
+  cursor: pointer;
+}
+.tag-table tbody tr.tag-row:hover td {
   background: #f8fafd;
 }
-.tag-group:not(.is-norm) {
-  justify-content: center;
+.tag-table tbody tr.tag-row.active td {
+  background: #eef4ff;
+  border-bottom-color: #d2e3fc;
 }
-.tag-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.tag-table tbody tr.tag-detail-row td {
+  background: #fbfcfe;
+  border-bottom-color: #d2e3fc;
 }
-.tag-pill.tag-chip {
-  border-radius: 999px;
-  padding: 7px 13px;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: box-shadow 0.15s ease;
+.tag-table tbody tr:last-child td {
+  border-bottom: 0;
 }
-.tag-pill.tag-chip.is-leaf {
-  padding: 9px 16px;
-  font-size: 13.5px;
+.tag-level {
+  color: #5f6368;
+  white-space: nowrap;
 }
-.tag-pill.tag-chip:hover:not(:disabled) {
-  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.16);
+.tag-cue-cell {
+  color: #5f6368;
 }
-.tag-pill.tag-chip:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.tag-pill.tag-chip.active {
-  color: #fff;
-}
-.tag-pill.tag-chip.active.tag-gm {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
-}
-.tag-pill.tag-chip.active.tag-sf {
-  background: #047857;
-  border-color: #047857;
-}
-.tag-pill.tag-chip.active.tag-gf {
-  background: #0f766e;
-  border-color: #0f766e;
-}
-.tag-pill.tag-chip.active.tag-sm {
-  background: #c2410c;
-  border-color: #c2410c;
-}
-.tag-detail {
-  margin-top: 16px;
-}
-.tag-detail-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.tag-detail-role {
-  font-size: 12px;
-  color: var(--mf-muted);
-  font-weight: 600;
+.tag-detail-body {
+  padding: 2px 0 6px;
 }
 .tag-detail-def {
-  margin: 0 0 8px;
-  font-size: 13.5px;
-  color: #2c3e5d;
-  line-height: 1.55;
-}
-.tag-detail-cue {
-  font-size: 12px;
-  color: #1d4ed8;
-  background: #f3f8ff;
-  padding: 6px 10px;
-  border-radius: 7px;
-  margin-bottom: 10px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #202124;
+  line-height: 1.6;
 }
 .tag-detail-examples {
   display: flex;
@@ -348,29 +309,19 @@ onMounted(async () => {
   gap: 8px;
 }
 .tag-detail-ex {
-  padding: 9px 11px;
+  padding: 10px 12px;
   border-radius: 8px;
-  background: #f9fbfd;
+  background: #f8fafd;
   border-left: 3px solid #93c5fd;
 }
 .tag-detail-ex p {
   margin: 0 0 4px;
   font-size: 12.5px;
   color: #1e293b;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .tag-detail-ex span {
   font-size: 11.5px;
   color: #64748b;
-}
-@media (max-width: 960px) {
-  .tag-groups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 560px) {
-  .tag-groups {
-    grid-template-columns: 1fr;
-  }
 }
 </style>
