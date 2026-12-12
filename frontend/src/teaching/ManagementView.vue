@@ -1,11 +1,14 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
 import { useRequest } from './shared'
 const { busy, error, run } = useRequest()
 const classes = ref([]), members = ref([]), selected = ref(null), students = ref([]), keyword = ref(''), studentId = ref(null)
 const creating = ref(false), editingId = ref(null)
+const memberPage = ref(1), memberPageSize = 10
+const pagedMembers = computed(() => members.value.slice((memberPage.value - 1) * memberPageSize, memberPage.value * memberPageSize))
+watch(() => members.value.length, n => { const max = Math.max(1, Math.ceil(n / memberPageSize)); if (memberPage.value > max) memberPage.value = max })
 const form = reactive({ name: '', joinCode: '', id: null })
 const codePattern = /^[A-Za-z0-9]{4,32}$/
 const codeReady = computed(() => {
@@ -23,7 +26,7 @@ async function load() {
     }
   })
 }
-async function select(c) { selected.value = c; await run(async () => { members.value = await client.get(`/teaching/classes/${c.id}/members`) }) }
+async function select(c) { selected.value = c; memberPage.value = 1; await run(async () => { members.value = await client.get(`/teaching/classes/${c.id}/members`) }) }
 function startCreate() {
   editingId.value = null
   Object.assign(form, { name: '', joinCode: '', id: null })
@@ -151,7 +154,7 @@ onMounted(load)
         </el-select>
         <el-button :disabled="!studentId" @click="add">添加到班级</el-button>
       </form>
-      <el-table :data="members" style="margin-top:20px">
+      <el-table :data="pagedMembers" style="margin-top:20px">
         <el-table-column prop="realName" label="姓名" />
         <el-table-column prop="username" label="账号" />
         <el-table-column label="任务完成">
@@ -161,6 +164,7 @@ onMounted(load)
           <template #default="{ row }"><el-button text type="danger" @click="remove(row.id)">移出班级</el-button></template>
         </el-table-column>
       </el-table>
+      <el-pagination v-if="members.length > memberPageSize" v-model:current-page="memberPage" :page-size="memberPageSize" :total="members.length" layout="prev, pager, next, jumper" background class="teaching-pager" style="margin-top:14px" />
     </section>
   </div>
 </template>
