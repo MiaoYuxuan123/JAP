@@ -11,7 +11,7 @@
           <div class="annotate-title-group">
             <strong>{{ data.document.title }}</strong>
           </div>
-          <el-button v-if="data.config?.attachmentName" size="small" type="primary" plain @click="openGuide">
+          <el-button v-if="data.config?.attachmentName" size="small" type="primary" plain class="guide-btn" @click="openGuide">
             标注指南
           </el-button>
         </div>
@@ -97,7 +97,7 @@
               <el-button v-if="!propositionLocked && !isArbitration" link type="danger" @click.stop="deleteProposition(p)">删除</el-button>
             </span>
           </div>
-          <el-empty v-if="!propositions.length" description="暂无要素" :image-size="72" />
+          <div v-if="!propositions.length" class="list-empty">暂无要素</div>
         </div>
 
         <div
@@ -138,7 +138,7 @@
               <el-button link type="danger" @click.stop="deleteRelation(r.relation || r)">删除</el-button>
             </span>
           </div>
-          <el-empty v-if="!relations.length" description="暂无关系" :image-size="72" />
+          <div v-if="!relations.length" class="list-empty">暂无关系</div>
         </div>
       </aside>
 
@@ -1554,3 +1554,372 @@ onUnmounted(() => {
   stopWorkspaceResize()
 })
 </script>
+
+<style scoped>
+/* 工作台视觉对齐系统 M3 规范 */
+
+/* 顶栏 */
+.annotate-page .annotate-topbar {
+  background: #fff;
+  border-bottom: 1px solid #dadce0;
+  box-shadow: none;
+}
+
+.annotate-page .annotate-workbar {
+  padding: 0 20px;
+}
+
+.annotate-page .annotate-title-group strong {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  color: #202124;
+  letter-spacing: 0;
+}
+
+.annotate-page :deep(.el-button) {
+  border-radius: 999px;
+}
+
+.annotate-page :deep(.annotate-back-btn) {
+  min-width: 0 !important;
+  height: 36px !important;
+  padding: 0 16px !important;
+  color: #1a73e8 !important;
+  background: #fff !important;
+  border-color: #dadce0 !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.annotate-page :deep(.annotate-back-btn:hover),
+.annotate-page :deep(.annotate-back-btn:focus) {
+  color: #174ea6 !important;
+  background: #f8f9fa !important;
+  border-color: #dadce0 !important;
+}
+
+.annotate-page :deep(.guide-btn) {
+  height: 32px;
+  padding: 0 14px;
+  color: #0b57d0;
+  background: #e8f0fe;
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.annotate-page :deep(.guide-btn:hover) {
+  color: #0b57d0;
+  background: #d3e3fd;
+  border-color: transparent;
+}
+
+.annotate-page :deep(.topbar-btn) {
+  height: 36px;
+  min-width: 0;
+  padding: 0 18px;
+  color: #1a73e8;
+  border-color: #dadce0;
+  background: #fff;
+}
+
+.annotate-page :deep(.topbar-btn.ghost:hover) {
+  color: #174ea6;
+  background: #f8f9fa;
+  border-color: #dadce0;
+}
+
+.annotate-page :deep(.submit-btn) {
+  height: 36px;
+  min-width: 0;
+  padding: 0 22px;
+  color: #fff;
+  background: #1a73e8;
+  border-color: #1a73e8;
+  font-weight: 500;
+}
+
+.annotate-page :deep(.submit-btn:hover) {
+  background: #1765cc;
+  border-color: #1765cc;
+}
+
+.annotate-page .toolbar :deep(.el-button),
+.annotate-page .graph-toolbar-actions :deep(.el-button) {
+  height: 32px;
+}
+
+.annotate-page :deep(.el-tag) {
+  border-radius: 999px;
+}
+
+/* 卡片与标题 */
+.annotate-page .annotate-card {
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+.annotate-page .section-title h3,
+.annotate-page .list-card h3,
+.annotate-page .text-card h3,
+.annotate-page .graph-card h3,
+.annotate-page .relation-builder h3 {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  color: #202124;
+  letter-spacing: 0;
+}
+
+.annotate-page .section-title :deep(.el-tag) {
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+  font-weight: 600;
+}
+
+/* 列表 */
+.annotate-page .list-box {
+  padding: 6px;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.annotate-page .proposition-table-list,
+.annotate-page .relation-box {
+  background: #fff;
+}
+
+.annotate-page .list-empty {
+  padding: 48px 12px;
+  text-align: center;
+  color: #80868b;
+  font-size: 13px;
+}
+
+.annotate-page .proposition-table-head,
+.annotate-page .relation-table-head {
+  background: #f8f9fa;
+  color: #5f6368;
+  font-weight: 600;
+  border-bottom: 1px solid #e8eaed;
+  box-shadow: none;
+}
+
+.annotate-page .proposition-table-row,
+.annotate-page .relation-table-row {
+  border-bottom: 1px solid #f1f3f4;
+}
+
+.annotate-page .proposition-table-row:hover,
+.annotate-page .relation-table-row:hover {
+  background: #f8f9fa;
+}
+
+.annotate-page .relation-table-row.active,
+.annotate-page .relation-table-row.active:hover {
+  background: #e8f0fe;
+  color: #0b57d0;
+}
+
+.annotate-page .proposition-table-row .proposition-row-actions {
+  background: linear-gradient(90deg, rgba(248, 249, 250, 0), #f8f9fa 28%);
+}
+
+.annotate-page .relation-box .relation-table-row .item-actions {
+  background: linear-gradient(90deg, rgba(248, 249, 250, 0), #f8f9fa 26%);
+}
+
+.annotate-page .relation-box .relation-table-row.active .item-actions {
+  background: linear-gradient(90deg, rgba(232, 240, 254, 0), #e8f0fe 26%);
+}
+
+/* 原文 */
+.annotate-page .source-text {
+  background: #fafbfc;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+}
+
+.annotate-page .source-text :deep(.annotation-mark) {
+  background: #1a73e8;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.annotate-page .source-text :deep(.annotation-mark.pending) {
+  background: #b06000;
+  box-shadow: none;
+}
+
+.annotate-page .source-text :deep(.annotation-text) {
+  background: #e8f0fe;
+  box-shadow: inset 0 -2px 0 #1a73e8;
+}
+
+.annotate-page .source-text :deep(.annotation-text.pending) {
+  background: #fef7e0;
+  box-shadow: inset 0 -2px 0 #f9ab00;
+}
+
+/* 关系组装 */
+.annotate-page .relation-builder {
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+.annotate-page .relation-buttons :deep(.el-button) {
+  height: 38px;
+  color: #3c4043;
+  border-color: #dadce0;
+  background: #fff;
+  font-weight: 500;
+}
+
+.annotate-page .relation-buttons :deep(.el-button:hover) {
+  color: #0b57d0;
+  border-color: #dadce0;
+  background: #f8f9fa;
+}
+
+.annotate-page .relation-buttons :deep(.el-button.active) {
+  color: #0b57d0;
+  border-color: transparent;
+  background: #e8f0fe;
+  font-weight: 600;
+}
+
+.annotate-page .relation-input-card.modern-builder {
+  background: #fff;
+  border: 1px solid #e8eaed;
+  border-radius: 14px;
+}
+
+.annotate-page .relation-builder-head {
+  background: #f8f9fa;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+}
+
+.annotate-page .relation-type-preview {
+  color: #1a73e8;
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+.annotate-page .relation-builder-head strong {
+  font-weight: 600;
+  color: #202124;
+}
+
+.annotate-page .relation-builder-head span {
+  color: #5f6368;
+}
+
+.annotate-page .member-slot {
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+}
+
+.annotate-page .member-index {
+  background: #e8f0fe;
+  color: #0b57d0;
+  font-weight: 600;
+}
+
+.annotate-page .add-member-btn {
+  border-color: #dadce0;
+  border-radius: 12px;
+  color: #1a73e8;
+}
+
+.annotate-page .add-member-btn:hover {
+  border-color: #dadce0;
+  background: #f8f9fa;
+}
+
+/* 图谱占位 */
+.annotate-page .graph-placeholder {
+  border: 1px dashed #dadce0;
+  border-radius: 12px;
+  background: #f8f9fa;
+  color: #5f6368;
+}
+
+.annotate-page .graph-placeholder strong {
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: #3c4043;
+}
+
+/* 标签弹层 */
+.annotate-page .tag-popover {
+  border: 1px solid #dadce0;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(60, 64, 67, 0.18);
+}
+
+.annotate-page .tag-popover-head strong {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: #202124;
+}
+
+.annotate-page .modern-tag-actions {
+  border-top: 1px solid #e8eaed;
+}
+
+.annotate-page .tag-group-title {
+  color: #5f6368;
+  letter-spacing: 0.04em;
+}
+
+.annotate-page .modern-tag-option {
+  border-color: #dadce0;
+  border-radius: 12px;
+}
+
+.annotate-page .modern-tag-option strong {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.annotate-page .modern-tag-option span {
+  color: #5f6368;
+}
+
+.annotate-page .modern-tag-option:hover {
+  border-color: #1a73e8;
+  background: #f8f9fa;
+}
+
+.annotate-page .modern-tag-option.selected,
+.annotate-page .modern-tag-option.selected:hover {
+  border-color: transparent;
+  background: #e8f0fe;
+  box-shadow: none;
+}
+
+.annotate-page .modern-tag-option.selected strong,
+.annotate-page .modern-tag-option.selected span {
+  color: #0b57d0;
+}
+
+/* 拖拽分隔条 */
+.annotate-page .resize-handle::before {
+  background: #dadce0;
+}
+
+.annotate-page .resize-handle:hover::before {
+  background: #1a73e8;
+}
+</style>
