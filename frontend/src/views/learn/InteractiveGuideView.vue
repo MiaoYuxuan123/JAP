@@ -34,36 +34,94 @@
       </div>
     </section>
 
-    <!-- 活体命题性质词典 -->
+    <!-- 命题性质标签全景与释义 -->
     <section>
-      <h3 class="guide-subhead" style="margin-bottom: 14px">二、命题性质双语映射与真实文书活体例句</h3>
-      <div class="dict-grid">
-        <article v-for="item in exemplars" :key="item.code" class="mf-card dict-card">
-          <div class="dict-top">
-            <span class="tag-pill" :class="tagTone(item.code)">{{ item.code }} · {{ item.name }}</span>
-            <span class="role-badge">{{ item.roleLabel }}</span>
+      <h3 class="guide-subhead" style="margin-bottom: 14px">二、命题性质标签</h3>
+      <div class="mf-card">
+        <div class="tag-groups">
+          <div
+            v-for="g in tagGroups"
+            :key="g.code"
+            class="tag-group"
+            :class="{ 'is-norm': g.children }"
+          >
+            <template v-if="g.children">
+              <span class="tag-pill" :class="tagTone(g.code)">{{ g.code }} · {{ g.name }}</span>
+              <div class="tag-chips">
+                <button
+                  v-for="t in g.children"
+                  :key="t.code"
+                  type="button"
+                  class="tag-pill tag-chip"
+                  :class="[tagTone(t.code), { active: selected === t.code }]"
+                  :disabled="!exemplarMap[t.code]"
+                  @click="toggleTag(t.code)"
+                >
+                  {{ t.code }} · {{ t.name }}
+                </button>
+              </div>
+            </template>
+            <button
+              v-else
+              type="button"
+              class="tag-pill tag-chip is-leaf"
+              :class="[tagTone(g.code), { active: selected === g.code }]"
+              :disabled="!exemplarMap[g.code]"
+              @click="toggleTag(g.code)"
+            >
+              {{ g.code }} · {{ g.name }}
+            </button>
           </div>
-          <p class="dict-def">{{ item.definition }}</p>
-          <div class="dict-cue">标志性表述：{{ item.cueWords }}</div>
-          <div v-if="item.examples?.length" class="dict-examples">
-            <div v-for="(ex, i) in item.examples" :key="i" class="dict-ex-item">
-              <p>“{{ ex.text }}”</p>
-              <span>—— 摘自《{{ ex.sourceCase }}》</span>
-            </div>
-          </div>
-        </article>
+        </div>
       </div>
+
+      <article v-if="selectedItem" class="mf-card tag-detail">
+        <div class="tag-detail-top">
+          <span class="tag-pill" :class="tagTone(selectedItem.code)">
+            {{ selectedItem.code }} · {{ selectedItem.name }}
+          </span>
+          <span class="tag-detail-role">{{ selectedItem.roleLabel }}</span>
+        </div>
+        <p class="tag-detail-def">{{ selectedItem.definition }}</p>
+        <div class="tag-detail-cue">标志性表述：{{ selectedItem.cueWords }}</div>
+        <div v-if="selectedItem.examples?.length" class="tag-detail-examples">
+          <div v-for="(ex, i) in selectedItem.examples" :key="i" class="tag-detail-ex">
+            <p>“{{ ex.text }}”</p>
+            <span>—— 摘自《{{ ex.sourceCase }}》</span>
+          </div>
+        </div>
+      </article>
     </section>
   </main>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import client from '../../api/client'
+import { tagLabels } from '../../teaching/shared'
 
 const loading = ref(false)
 const exemplars = ref([])
 const flipped = ref({})
+const selected = ref('')
+
+const exemplarMap = computed(() => Object.fromEntries(exemplars.value.map(e => [e.code, e])))
+const selectedItem = computed(() => exemplarMap.value[selected.value] || null)
+const tagGroups = computed(() => {
+  const nameOf = code => exemplarMap.value[code]?.name || tagLabels[code] || code
+  const leaf = code => ({ code, name: nameOf(code) })
+  return [
+    leaf('SF'),
+    leaf('GF'),
+    leaf('SM'),
+    { code: 'GM', name: nameOf('GM'), children: ['GM-L', 'GM-I', 'GM-C', 'GM-U', 'GM-M', 'GM-O'].map(leaf) }
+  ]
+})
+
+function toggleTag(code) {
+  if (!exemplarMap.value[code]) return
+  selected.value = selected.value === code ? '' : code
+}
 
 const relationCards = [
   { code: 'S', symbol: '● →', name: '支持关系', desc: '单一命题或组合/匹配结构为另一结论成立提供正面理由。', cues: '因此、所以、据此认定、综上' },
@@ -195,34 +253,88 @@ onMounted(async () => {
   }
 }
 
-.dict-grid {
+.tag-groups {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2fr);
+  gap: 12px;
 }
-.dict-card {
+.tag-group {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  min-height: 104px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f8fafd;
 }
-.dict-top {
+.tag-group:not(.is-norm) {
+  justify-content: center;
+}
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tag-pill.tag-chip {
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+.tag-pill.tag-chip.is-leaf {
+  padding: 9px 16px;
+  font-size: 13.5px;
+}
+.tag-pill.tag-chip:hover:not(:disabled) {
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.16);
+}
+.tag-pill.tag-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tag-pill.tag-chip.active {
+  color: #fff;
+}
+.tag-pill.tag-chip.active.tag-gm {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+.tag-pill.tag-chip.active.tag-sf {
+  background: #047857;
+  border-color: #047857;
+}
+.tag-pill.tag-chip.active.tag-gf {
+  background: #0f766e;
+  border-color: #0f766e;
+}
+.tag-pill.tag-chip.active.tag-sm {
+  background: #c2410c;
+  border-color: #c2410c;
+}
+.tag-detail {
+  margin-top: 16px;
+}
+.tag-detail-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
 }
-.role-badge {
+.tag-detail-role {
   font-size: 12px;
   color: var(--mf-muted);
   font-weight: 600;
 }
-.dict-def {
+.tag-detail-def {
   margin: 0 0 8px;
   font-size: 13.5px;
   color: #2c3e5d;
   line-height: 1.55;
 }
-.dict-cue {
+.tag-detail-cue {
   font-size: 12px;
   color: #1d4ed8;
   background: #f3f8ff;
@@ -230,30 +342,34 @@ onMounted(async () => {
   border-radius: 7px;
   margin-bottom: 10px;
 }
-.dict-examples {
+.tag-detail-examples {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: auto;
 }
-.dict-ex-item {
+.tag-detail-ex {
   padding: 9px 11px;
   border-radius: 8px;
   background: #f9fbfd;
   border-left: 3px solid #93c5fd;
 }
-.dict-ex-item p {
+.tag-detail-ex p {
   margin: 0 0 4px;
   font-size: 12.5px;
   color: #1e293b;
   line-height: 1.5;
 }
-.dict-ex-item span {
+.tag-detail-ex span {
   font-size: 11.5px;
   color: #64748b;
 }
-@media (max-width: 900px) {
-  .dict-grid {
+@media (max-width: 960px) {
+  .tag-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .tag-groups {
     grid-template-columns: 1fr;
   }
 }
