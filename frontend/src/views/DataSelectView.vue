@@ -2,16 +2,10 @@
   <div v-if="detail" class="mf-task-hub data-select-hub">
     <section class="mf-task-banner">
       <div class="mf-task-banner-left">
-        <button type="button" class="mf-back-link" @click="$router.push('/tasks')">
+        <button type="button" class="mf-ghost-btn back-pill" @click="$router.push('/tasks')">
           ← 返回协同标注列表
         </button>
         <div class="mf-task-head">
-          <span
-            v-for="r in viewerRoleDisplay"
-            :key="r.role"
-            class="task-role-tag"
-            :class="r.roleClass"
-          >我的身份：{{ r.roleLabel }}</span>
           <h1 class="mf-hub-title" style="padding-left: 0; font-size: 22px">
             {{ detail.summary.taskName }}
           </h1>
@@ -207,7 +201,6 @@ import {
   hasReviewerDraft,
   isAnnotatorSegmentationSubmitted,
   resolveDocStageForParticipant,
-  resolveTaskViewerRoles,
   reviewerCanAccessReview,
   stageLabel
 } from '../utils/taskRows'
@@ -244,7 +237,6 @@ const canBatchExport = computed(() => {
   )
 })
 const exportAnnotatorId = computed(() => resolveExportAnnotatorId(detail.value, auth.user))
-const viewerRoleDisplay = computed(() => resolveTaskViewerRoles(detail.value, auth.user))
 
 const participantFlags = computed(() => ({
   isAnnotator: canAnnotate.value,
@@ -548,6 +540,10 @@ onMounted(load)
   max-width: 760px;
 }
 
+.back-pill {
+  align-self: flex-start;
+}
+
 .mf-hub-title::before {
   display: none;
 }
@@ -568,10 +564,41 @@ onMounted(load)
   font-weight: 600;
 }
 
+/* 固定动作列宽度，所有按钮等宽等高，保证各行的阶段进度条左端对齐 */
+.data-select-hub .mf-task-actions {
+  width: 176px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.data-select-hub .mf-task-actions > .mf-cta-btn,
+.data-select-hub .mf-task-actions > .mf-ghost-btn {
+  width: 100%;
+  padding: 0 12px;
+}
+
 .waiting-hint {
-  font-size: 13px;
-  color: #7c8da8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f1f3f4;
+  color: #5f6368;
+  font-size: 14px;
   font-weight: 500;
-  padding: 0 8px;
+}
+
+@media (min-width: 981px) {
+  .data-select-hub .mf-doc-card {
+    grid-template-columns: auto minmax(0, 1.2fr) minmax(240px, 1fr) 176px;
+  }
+
+  .data-select-hub .mf-doc-card.no-check {
+    grid-template-columns: minmax(0, 1.2fr) minmax(240px, 1fr) 176px;
+  }
 }
 </style>
