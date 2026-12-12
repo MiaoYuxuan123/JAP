@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { tagLabels, relationLabels } from './shared'
+import GraphCanvas from '../components/GraphCanvas.vue'
 import { ElMessage } from 'element-plus'
 const props = defineProps({ modelValue: { type: Object, required: true }, body: { type: String, default: '' }, mode: { type: String, default: 'FULL_GRAPH' }, readonly: Boolean, columns: Boolean })
 const emit = defineEmits(['update:modelValue'])
@@ -36,7 +37,6 @@ function changeRel(id, key, value) {
   update(a => a.relations.find(r => r.relId === id)[key] = value)
 }
 function removeRel(id) { update(a => { const deleted = new Set([id]); let changed = true; while (changed) { changed = false; for (const r of a.relations) if (!deleted.has(r.relId) && r.members?.some(m => deleted.has(m))) { deleted.add(r.relId); changed = true } } a.relations = a.relations.filter(r => !deleted.has(r.relId)) }) }
-const graphWidth = computed(() => props.columns ? 430 : 720)
 const paperSegments = computed(() => {
   const segments = []
   let cursor = 0
@@ -49,16 +49,10 @@ const paperSegments = computed(() => {
   if (cursor < props.body.length) segments.push({ text: props.body.slice(cursor), prop: null })
   return segments
 })
-const nodes = computed(() => {
-  if (props.columns) return [
-    ...propositions.value.map((p, i) => ({ id: p.propId, label: p.propId, x: 75 + (i % 3) * 140, y: 30 + Math.floor(i / 3) * 56, relation: false })),
-    ...relations.value.map((r, i) => ({ id: r.relId, label: r.relId, x: 75 + ((propositions.value.length + i) % 3) * 140, y: 30 + Math.floor((propositions.value.length + i) / 3) * 56, relation: true }))
-  ]
-  return [
-    ...propositions.value.map((p, i) => ({ id: p.propId, label: `${p.propId} ${p.text || props.body.slice(p.startPos, p.endPos)}`, x: 120 + (i % 3) * 240, y: 55 + Math.floor(i / 3) * 80, relation: false })),
-    ...relations.value.map((r, i) => ({ id: r.relId, label: `${r.relId} ${relationLabels[r.type] || '待选择'}`, x: 120 + (i % 3) * 240, y: 55 + Math.ceil(propositions.value.length / 3) * 80 + Math.floor(i / 3) * 80, relation: true }))
-  ].map(n => ({ ...n, ...(props.modelValue.graphPositions?.[n.id] || {}) }))
-})
+const nodes = computed(() => [
+  ...propositions.value.map((p, i) => ({ id: p.propId, label: `${p.propId} ${p.text || props.body.slice(p.startPos, p.endPos)}`, x: 120 + (i % 3) * 240, y: 55 + Math.floor(i / 3) * 80, relation: false })),
+  ...relations.value.map((r, i) => ({ id: r.relId, label: `${r.relId} ${relationLabels[r.type] || '待选择'}`, x: 120 + (i % 3) * 240, y: 55 + Math.ceil(propositions.value.length / 3) * 80 + Math.floor(i / 3) * 80, relation: true }))
+].map(n => ({ ...n, ...(props.modelValue.graphPositions?.[n.id] || {}) })))
 const height = computed(() => Math.max(250, ...nodes.value.map(n => n.y + 50)))
 const edges = computed(() => relations.value.flatMap(r => (r.members || []).map((member, i) => ({ from: nodes.value.find(n => n.id === member), to: nodes.value.find(n => n.id === r.relId), target: i === (r.members.length - 1) && ['S', 'A', 'M'].includes(r.type), id: `${r.relId}-${i}` }))).filter(e => e.from && e.to))
 function move(e) { if (!dragging.value || props.readonly) return; const box = e.currentTarget.getBoundingClientRect(); const x = Math.max(60, Math.min(660, (e.clientX - box.left) * 720 / box.width)), y = Math.max(30, Math.min(height.value - 30, (e.clientY - box.top) * height.value / box.height)); update(a => { a.graphPositions ||= {}; a.graphPositions[dragging.value] = { x, y } }) }
@@ -80,16 +74,14 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
     </section>
     <section class="teaching-card re-col">
       <h2>论证关系与图示</h2>
-      <div class="re-col-scroll">
+      <div class="re-col-scroll re-rel-scroll">
         <div v-for="r in relations" :key="r.relId" class="re-rel">
           <p class="re-rel-line"><strong>{{ r.relId }}</strong><span class="re-tag t-rel">{{ r.type }} · {{ relationLabels[r.type] || '待选择' }}</span><span class="re-rel-members">{{ r.members?.join(' → ') || '暂无成员' }}</span></p>
         </div>
         <p v-if="!relations.length" class="re-empty">暂无关系</p>
-        <svg v-if="nodes.length" class="teaching-graph re-graph" :style="{ aspectRatio: `${graphWidth} / ${height}` }" :viewBox="`0 0 ${graphWidth} ${height}`" role="img" aria-label="法律论证结构图">
-          <defs><marker id="teaching-arrow-columns" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="#779ac6" /></marker></defs>
-          <line v-for="e in edges" :key="e.id" :x1="e.target ? e.to.x : e.from.x" :y1="e.target ? e.to.y : e.from.y" :x2="e.target ? e.from.x : e.to.x" :y2="e.target ? e.from.y : e.to.y" marker-end="url(#teaching-arrow-columns)" />
-          <g v-for="n in nodes" :key="n.id"><rect :x="n.x - 27" :y="n.y - 13" width="54" height="26" rx="13" :fill="n.relation ? '#e6f4ea' : '#e8f0fe'" stroke="#9ab7d9" /><text :x="n.x" :y="n.y + 4" text-anchor="middle" :fill="n.relation ? '#1e8e3e' : '#174ea6'">{{ n.id }}</text></g>
-        </svg>
+      </div>
+      <div class="re-graph-stage">
+        <GraphCanvas :propositions="propositions" :relations="relations" />
       </div>
     </section>
   </div>
@@ -133,7 +125,7 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
 .re-col { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 248px); min-height: 420px; padding: 18px 20px; }
 .re-col h2 { flex: none; margin: 0 0 10px; }
 .re-col-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
-.re-paper { flex: 1; min-height: 0; max-height: none; }
+.re-paper { flex: 1; min-height: 0; max-height: none; overflow-x: hidden; }
 .re-mark { background: #e8f0fe; color: inherit; padding: 1px 3px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .re-mark.tone-SF { background: #e6f4ea; }
 .re-mark.tone-GF { background: #c6ece6; }
@@ -159,7 +151,11 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
 .re-rel-line { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.6; color: #3c4043; }
 .re-rel-line strong { color: #174ea6; }
 .re-rel-members { color: #3c4043; overflow-wrap: anywhere; }
-.re-graph { width: 100%; height: auto; margin-top: 12px; }
+.re-rel-scroll { flex: none; max-height: 34%; }
+.re-graph-stage { flex: 1; min-height: 220px; margin-top: 12px; display: flex; flex-direction: column; }
+.re-graph-stage :deep(.graph-canvas) { min-height: 0; }
+.re-graph-stage :deep(.graph-canvas-viewport-wrap),
+.re-graph-stage :deep(.graph-canvas-flow) { min-height: 0; }
 .re-empty { padding: 18px 0; text-align: center; color: #9aa0a6; font-size: 13px; }
 @media (max-width: 1000px) {
   .re-columns { grid-template-columns: 1fr; }
