@@ -218,8 +218,8 @@
   font-weight: 700;
 }
 .mf-page {
-  padding: 28px 34px 48px;
-  max-width: 1440px;
+  padding: 4px 0 0;
+  max-width: 1280px;
   width: 100%;
   margin: 0 auto;
 }
@@ -364,9 +364,6 @@
   }
   .mf-sidebar-footer {
     display: none;
-  }
-  .mf-page {
-    padding: 20px 16px 36px;
   }
 }
 

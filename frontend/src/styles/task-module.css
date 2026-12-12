@@ -5,9 +5,9 @@
 
 /* ── 1. HUB CONTAINER ── */
 .mf-task-hub {
-  max-width: 1320px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 26px 32px 52px;
+  padding: 4px 0 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -723,10 +723,6 @@
 }
 
 @media (max-width: 980px) {
-  .mf-task-hub {
-    padding: 18px 16px 36px;
-  }
-
   .mf-task-card {
     grid-template-columns: 1fr;
     gap: 12px;
