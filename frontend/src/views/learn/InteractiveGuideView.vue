@@ -39,6 +39,12 @@
       <h3 class="guide-subhead" style="margin-bottom: 14px">二、命题性质标签</h3>
       <div class="mf-card tag-table-card">
         <table class="tag-table">
+          <colgroup>
+            <col style="width: 230px" />
+            <col style="width: 190px" />
+            <col style="width: 240px" />
+            <col />
+          </colgroup>
           <thead>
             <tr>
               <th>标签</th>
@@ -247,8 +253,10 @@ onMounted(async () => {
 }
 .tag-table {
   width: 100%;
-  min-width: 720px;
-  border-collapse: collapse;
+  min-width: 760px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 .tag-table th {
@@ -258,13 +266,13 @@ onMounted(async () => {
   font-weight: 600;
   color: #5f6368;
   border-bottom: 1px solid #e8eaed;
-  white-space: nowrap;
 }
 .tag-table td {
   padding: 12px 14px;
   border-bottom: 1px solid #f1f3f4;
   color: #3c4043;
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 .tag-table th:first-child,
 .tag-table td:first-child {
