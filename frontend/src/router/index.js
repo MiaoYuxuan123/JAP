@@ -35,6 +35,7 @@ const routes = [
   { path: '/learn', component: () => import('../views/learn/StudentHubView.vue') },
   { path: '/learn/cases', redirect: () => (useAuthStore().user?.role === 'admin' || useAuthStore().user?.canCreateTask) ? '/teaching/materials' : '/learning/cases' },
   { path: '/learn/assignment/:assignmentId/cases/:caseId', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
+  { path: '/learn/material/:materialId', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/workbench/:caseCode', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/report/:attemptId', component: () => import('../views/learn/DiagnosticReportView.vue') },
   { path: '/learn/profile', component: () => import('../views/learn/LiteracyProfileView.vue') },

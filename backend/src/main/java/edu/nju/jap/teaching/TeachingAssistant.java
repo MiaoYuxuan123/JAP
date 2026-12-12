@@ -14,14 +14,58 @@ public class TeachingAssistant {
     final TeachingStore s;final TeachingSearch search;final TeachingAssignmentService tasks;final Environment env;
     final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     public TeachingAssistant(TeachingStore s,TeachingSearch search,TeachingAssignmentService tasks,Environment env){this.s=s;this.search=search;this.tasks=tasks;this.env=env;}
+    String bodyFingerprint(String text){
+        return text==null?"":text.replaceAll("\\s+","");
+    }
+    void excludeMaterial(Set<Long> excludedIds,Set<String> excludedBodies,long materialId){
+        excludedIds.add(materialId);
+        var rows=s.list("SELECT id,body,seed_code FROM teaching_material WHERE id=?",materialId);
+        for(var r:rows){
+            String fp=bodyFingerprint(str(r,"body"));
+            if(!fp.isEmpty()) excludedBodies.add(fp);
+            String seed=str(r,"seedCode");
+            if(!seed.isBlank()){
+                for(var same:s.list("SELECT id FROM teaching_material WHERE seed_code=?",seed))
+                    excludedIds.add(num(same.get("id")));
+            }
+        }
+    }
     public Map<String,Object> ask(User u,Map<String,Object> body){
-        String question=required(body,"question",2000);Object tid=body.get("assignmentId");long excluded=-1;
-        if(tid!=null)excluded=num(tasks.accessible(u,num(tid)).get("materialId"));
-        final long excludedMaterial=excluded;
-        List<Map<String,Object>> sources=new ArrayList<>(search.related(u,question).stream().filter(m->num(m.get("id"))!=excludedMaterial).limit(5).toList());
-        var history=s.list("SELECT sub.id,sub.assignment_id,sub.answer_json,a.title,a.material_id FROM teaching_submission sub JOIN teaching_assignment a ON sub.assignment_id=a.id WHERE sub.user_id=? AND sub.version=(SELECT MAX(x.version) FROM teaching_submission x WHERE x.assignment_id=sub.assignment_id AND x.user_id=sub.user_id) ORDER BY sub.id DESC LIMIT 30",u.id);
+        String question=required(body,"question",2000);
+        Set<Long> excludedMaterials=new HashSet<>();
+        Set<String> excludedBodies=new HashSet<>();
+        Object tid=body.get("assignmentId");
+        if(tid!=null&&!String.valueOf(tid).isBlank()){
+            long assignmentId=num(tid);
+            excludeMaterial(excludedMaterials,excludedBodies,num(tasks.accessible(u,assignmentId).get("materialId")));
+            for(var row:s.list("SELECT material_id FROM teaching_assignment_case WHERE assignment_id=?",assignmentId))
+                if(row.get("materialId")!=null) excludeMaterial(excludedMaterials,excludedBodies,num(row.get("materialId")));
+        }
+        Object mid=body.get("materialId");
+        if(mid!=null&&!String.valueOf(mid).isBlank()){
+            long materialId=num(mid);
+            search.materials.detail(u,materialId);
+            excludeMaterial(excludedMaterials,excludedBodies,materialId);
+        }
+        Object codeRaw=body.get("caseCode");
+        if(codeRaw!=null&&!String.valueOf(codeRaw).isBlank()){
+            String code=String.valueOf(codeRaw).trim();
+            for(var row:s.list("SELECT id FROM teaching_material WHERE seed_code=?",code))
+                excludeMaterial(excludedMaterials,excludedBodies,num(row.get("id")));
+        }
+        if(!excludedBodies.isEmpty()){
+            for(var m:search.corpus(u)){
+                if(excludedBodies.contains(bodyFingerprint(str(m,"body")))) excludedMaterials.add(num(m.get("id")));
+            }
+        }
+        List<Map<String,Object>> sources=new ArrayList<>(search.related(u,question).stream().filter(m->!excludedMaterials.contains(num(m.get("id")))).limit(5).toList());
+        var history=s.list("SELECT sub.id,sub.assignment_id,sub.assignment_case_id,sub.answer_json,a.title,COALESCE(ac.material_id,a.material_id) material_id,COALESCE(ac.snapshot_json,a.snapshot_json) snap_json FROM teaching_submission sub JOIN teaching_assignment a ON sub.assignment_id=a.id LEFT JOIN teaching_assignment_case ac ON sub.assignment_case_id=ac.id WHERE sub.user_id=? AND sub.version=(SELECT MAX(x.version) FROM teaching_submission x WHERE x.assignment_id=sub.assignment_id AND COALESCE(x.assignment_case_id,0)=COALESCE(sub.assignment_case_id,0) AND x.user_id=sub.user_id) ORDER BY sub.id DESC LIMIT 30",u.id);
         var query=TeachingSearch.terms(question);
-        for(var sub:history){if(num(sub.get("materialId"))==excludedMaterial)continue;String excerpt=str(sub,"answerJson");
+        for(var sub:history){
+            if(excludedMaterials.contains(num(sub.get("materialId"))))continue;
+            String snapBody=str(s.map(sub.get("snapJson")),"body");
+            if(!snapBody.isEmpty()&&excludedBodies.contains(bodyFingerprint(snapBody)))continue;
+            String excerpt=str(sub,"answerJson");
             double score=TeachingSearch.cosine(query,TeachingSearch.terms(str(sub,"title")+excerpt));if(score<=0)continue;
             sources.add(Map.of("id","attempt-"+sub.get("id"),"title","我的历史作答："+sub.get("title"),"snippet",excerpt.substring(0,Math.min(240,excerpt.length())),"url","/learning/submissions/"+sub.get("id"),"score",score));}
         sources.sort(Comparator.comparingDouble(x->-((Number)x.get("score")).doubleValue()));sources=new ArrayList<>(sources.stream().limit(5).toList());

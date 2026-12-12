@@ -1,13 +1,121 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
 import client from '../api/client'
 import { isTeacher, useRequest, formatTime, messageRoute, modeLabels } from './shared'
+
 const auth = useAuthStore(), router = useRouter(), teacher = isTeacher(), data = ref({}), messages = ref([])
 const { busy, error, run } = useRequest()
+const loaded = ref(false)
+const leftTab = ref('todo')
+const joinCode = ref('')
+const joinBusy = ref(false)
+const joinDialog = ref(false)
+
+const trainModeMap = {
+  LABEL: 'ELEMENT_QUIZ',
+  RELATION: 'RELATION_PUZZLE',
+  SEGMENTATION: 'SEGMENTATION',
+  FULL_GRAPH: 'FULL_GRAPH'
+}
+
 const unreadCount = computed(() => messages.value.filter(m => !m.isRead && !m.read).length)
-async function load() { await run(async () => { const [d, m] = await Promise.all([client.get('/teaching/dashboard'), client.get('/messages')]); data.value = d; messages.value = m.list || [] }) }
+const hasClasses = computed(() => (data.value.classes || []).length > 0)
+
+const topErrorsTotal = computed(() => (data.value.topErrors || []).reduce((acc, item) => acc + Number(item.count || 0), 0))
+
+const topErrorBars = computed(() => {
+  const list = data.value.topErrors || []
+  if (!list.length) return []
+  const total = topErrorsTotal.value
+  const toneMap = { '标签': 'blue', '关系': 'purple', '切割': 'amber', '图示': 'teal' }
+  return list.map((e, idx) => {
+    const raw = String(e.label || '')
+    const sep = raw.indexOf('：')
+    const category = sep > 0 ? raw.slice(0, sep) : '错因'
+    const reason = sep > 0 ? raw.slice(sep + 1) : raw
+    const count = Math.max(0, Number(e.count || 0))
+    const sharePct = total > 0 ? Math.round((count / total) * 100) : 0
+    return {
+      rank: idx + 1,
+      label: raw,
+      category,
+      reason,
+      count,
+      tone: toneMap[category] || 'blue',
+      sharePct,
+      barPct: count <= 0 ? 0 : sharePct
+    }
+  })
+})
+
+const pendingTasks = computed(() => {
+  const list = (data.value.tasks || []).filter(t => t.status !== '已完成' && !t.archived)
+  return [...list].sort((a, b) => {
+    const aOver = a.overdue ? 1 : 0
+    const bOver = b.overdue ? 1 : 0
+    if (aOver !== bOver) return aOver - bOver
+    const aTime = a.deadline ? new Date(a.deadline).getTime() : Number.MAX_SAFE_INTEGER
+    const bTime = b.deadline ? new Date(b.deadline).getTime() : Number.MAX_SAFE_INTEGER
+    return aTime - bTime
+  })
+})
+
+function deadlineBadge(t) {
+  if (!t.deadline) return { text: '不限时', tone: 'neutral' }
+  const diff = new Date(t.deadline).getTime() - Date.now()
+  if (diff <= 0 || t.overdue) return { text: '已截止', tone: 'danger' }
+  if (diff <= 24 * 3600 * 1000) return { text: '24小时内截止', tone: 'warn' }
+  return { text: `截止 ${formatTime(t.deadline)}`, tone: 'info' }
+}
+
+function completedCaseCount(t) {
+  return (t.cases || []).filter(c => c.status === '已完成').length
+}
+
+function openPendingTask(t) {
+  const nextCase = (t.cases || []).find(c => c.status !== '已完成') || (t.cases || [])[0]
+  if (nextCase) {
+    router.push({
+      path: `/learn/assignment/${t.id}/cases/${nextCase.id}`,
+      query: { mode: trainModeMap[t.mode] || 'FULL_GRAPH' }
+    })
+  } else {
+    router.push(`/learning/tasks/${t.id}`)
+  }
+}
+
+async function load() {
+  await run(async () => {
+    const [d, m] = await Promise.all([client.get('/teaching/dashboard'), client.get('/messages')])
+    data.value = d
+    messages.value = m.list || []
+    loaded.value = true
+    if (!teacher && !pendingTasks.value.length && (d.recent || []).length) {
+      leftTab.value = 'recent'
+    }
+  })
+}
+
+async function joinClass() {
+  const code = joinCode.value.trim()
+  if (!code || joinBusy.value) return
+  joinBusy.value = true
+  try {
+    await client.post('/teaching/classes/join', { code })
+    joinCode.value = ''
+    joinDialog.value = false
+    ElMessage.success('已成功加入班级')
+    await load()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.message || '加入失败，请检查班级加入码是否正确')
+  } finally {
+    joinBusy.value = false
+  }
+}
+
 async function openMessage(m) { await client.put(`/messages/${m.id}/read`); const target = messageRoute(m); if (target) router.push(target); else await load() }
 async function markAllRead() { await run(async () => { await client.put('/messages/read-all'); messages.value.forEach(m => { m.isRead = true }) }) }
 function taskOf(m) {
@@ -20,29 +128,85 @@ function messageAction(m) {
 }
 onMounted(load)
 </script>
+
 <template>
   <div class="teaching-page home-page" v-loading="busy">
     <header class="teaching-heading">
       <div><h1>{{ auth.user?.realName }}，欢迎回来</h1></div>
+      <div v-if="!teacher && hasClasses" class="teaching-actions">
+        <el-button type="primary" plain @click="joinDialog = true">加入新班级</el-button>
+      </div>
     </header>
     <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+
     <div class="teaching-stats">
       <div class="teaching-stat tone-blue"><span>{{ teacher ? '班级学生' : '我的任务' }}</span><strong>{{ teacher ? (data.totalStudents || 0) : (data.totalTasks || 0) }}</strong></div>
       <div class="teaching-stat tone-green"><span>任务完成率</span><strong>{{ data.completionRate || 0 }}%</strong></div>
       <div class="teaching-stat tone-amber"><span>{{ teacher ? '班级最新成绩均分' : '已学习案例' }}</span><strong>{{ teacher ? (data.avgScore || 0) : (data.learnedCases || 0) }}</strong></div>
       <div class="teaching-stat" :class="unreadCount ? 'tone-red' : 'tone-neutral'"><span>未读消息</span><strong>{{ unreadCount }}</strong></div>
     </div>
+
+    <!-- 新学生未加入任何班级时的首页直接引导条 -->
+    <section v-if="!teacher && loaded && !hasClasses" class="join-onboarding-bar">
+      <div class="join-ob-copy">
+        <strong>还没有加入课堂班级</strong>
+        <span>输入教师提供的班级加入码，即可接收课堂任务并同步学习进度。</span>
+      </div>
+      <form class="join-ob-form" @submit.prevent="joinClass">
+        <el-input v-model="joinCode" placeholder="输入班级加入码" maxlength="32" clearable style="width: 220px" />
+        <el-button type="primary" native-type="submit" :loading="joinBusy" :disabled="!joinCode.trim()">立即加入</el-button>
+      </form>
+    </section>
+
     <div class="teaching-two">
       <section class="teaching-card recent-board">
-        <div class="teaching-heading"><h2>{{ teacher ? '近期提交' : '近期学习记录' }}</h2><RouterLink :to="teacher ? '/teaching/tasks' : '/learning/tasks'">全部任务</RouterLink></div>
-        <div class="panel-scroll">
-          <div v-if="!data.recent?.length" class="teaching-empty">暂无提交记录</div>
-          <div v-for="a in data.recent" :key="a.id" class="teaching-row">
-            <div><RouterLink :to="`/learning/submissions/${a.id}`">{{ a.title }}</RouterLink><p class="muted">{{ a.realName || '我的作答' }} · V{{ a.version }} · {{ formatTime(a.submittedAt) }}</p></div>
-            <strong>{{ a.totalScore }} 分</strong>
+        <div class="teaching-heading">
+          <div v-if="!teacher" class="home-left-tabs" role="tablist">
+            <button type="button" class="home-tab-btn" :class="{ active: leftTab === 'todo' }" @click="leftTab = 'todo'">
+              待办任务 <em>{{ pendingTasks.length }}</em>
+            </button>
+            <button type="button" class="home-tab-btn" :class="{ active: leftTab === 'recent' }" @click="leftTab = 'recent'">
+              近期记录 <em>{{ (data.recent || []).length }}</em>
+            </button>
           </div>
+          <h2 v-else>近期提交</h2>
+          <RouterLink :to="teacher ? '/teaching/tasks' : '/learning/tasks'">全部任务</RouterLink>
+        </div>
+
+        <div class="panel-scroll">
+          <!-- 学生待办任务列表 -->
+          <template v-if="!teacher && leftTab === 'todo'">
+            <div v-if="!pendingTasks.length" class="teaching-empty">
+              <p style="margin: 0 0 12px">{{ hasClasses ? '太棒了，当前没有待完成的课堂任务！' : '加入班级后，教师布置的任务会第一时间显示在这里。' }}</p>
+              <RouterLink to="/learning/cases"><el-button type="primary" plain size="small">前往案例库自选练习 →</el-button></RouterLink>
+            </div>
+            <div v-for="t in pendingTasks" :key="t.id" class="teaching-row todo-row">
+              <div class="todo-main">
+                <div class="todo-title-line">
+                  <strong>{{ t.title }}</strong>
+                  <span class="due-pill" :class="deadlineBadge(t).tone">{{ deadlineBadge(t).text }}</span>
+                </div>
+                <p class="muted todo-meta">
+                  {{ t.className }} · {{ modeLabels[t.mode] || t.mode }} · 已完成 {{ completedCaseCount(t) }} / {{ (t.cases || []).length || 1 }} 个案例
+                </p>
+              </div>
+              <el-button type="primary" size="small" plain @click="openPendingTask(t)">
+                {{ t.overdue ? '查看详情' : '去作答 →' }}
+              </el-button>
+            </div>
+          </template>
+
+          <!-- 近期学习记录 / 教师近期提交 -->
+          <template v-else>
+            <div v-if="!data.recent?.length" class="teaching-empty">{{ teacher ? '发布任务后，学生提交会显示在这里。' : '还没有提交记录，进入我的任务开始学习。' }}</div>
+            <div v-for="a in data.recent" :key="a.id" class="teaching-row">
+              <div><RouterLink :to="`/learning/submissions/${a.id}`">{{ a.title }}</RouterLink><p class="muted">{{ a.realName || '我的作答' }} · V{{ a.version }} · {{ formatTime(a.submittedAt) }}</p></div>
+              <strong>{{ a.totalScore }} 分</strong>
+            </div>
+          </template>
         </div>
       </section>
+
       <section class="teaching-card message-board">
         <div class="teaching-heading">
           <h2>消息</h2>
@@ -74,18 +238,45 @@ onMounted(load)
         </div>
       </section>
     </div>
-    <section v-if="teacher" class="teaching-card">
-      <h2>班级高频错因</h2>
-      <p v-if="!data.topErrors?.length" class="muted">暂无错因记录</p>
-      <div v-for="e in data.topErrors || []" :key="e.label" class="teaching-row"><span>{{ e.label }}</span><el-tag>{{ e.count }} 次</el-tag></div>
+
+    <section v-if="teacher" class="teaching-card top-errors-card">
+      <div class="teaching-heading" style="margin-bottom: 10px !important">
+        <div>
+          <h2 style="margin: 0">班级高频错因分布</h2>
+        </div>
+        <span v-if="topErrorBars.length" class="err-summary-pill">
+          共统计 {{ topErrorsTotal }} 次失误 · 高频 Top {{ topErrorBars.length }}
+        </span>
+      </div>
+      <p v-if="!topErrorBars.length" class="muted" style="margin: 0">暂无错因记录，学生提交作业后将自动统计全班高频薄弱点。</p>
+      <div v-else class="err-bar-grid">
+        <div v-for="item in topErrorBars" :key="item.label" class="err-bar-item">
+          <div class="err-bar-top">
+            <span class="err-rank">#{{ item.rank }}</span>
+            <span class="err-cat" :class="`tone-${item.tone}`">{{ item.category }}</span>
+            <span class="err-reason" :title="item.reason">{{ item.reason }}</span>
+            <strong class="err-count">{{ item.count }} 次 <small>({{ item.sharePct }}%)</small></strong>
+          </div>
+          <div class="err-track">
+            <i class="err-fill" :class="`tone-${item.tone}`" :style="{ width: `${item.barPct}%` }" />
+          </div>
+        </div>
+      </div>
     </section>
+
+    <el-dialog v-model="joinDialog" title="加入新班级" width="420px">
+      <p class="muted" style="margin-top: 0">输入教师提供的班级加入码即可加入对应课堂。</p>
+      <form class="join-ob-form" @submit.prevent="joinClass">
+        <el-input v-model="joinCode" placeholder="输入班级加入码" maxlength="32" clearable style="flex: 1" />
+        <el-button type="primary" native-type="submit" :loading="joinBusy" :disabled="!joinCode.trim()">加入班级</el-button>
+      </form>
+    </el-dialog>
   </div>
 </template>
 
 <style scoped>
 /* 首页整体锁定在一屏内，内容在卡片内部滚动 */
 .home-page {
-  /* 64px 顶栏 + 24px 主区上内边距 + 4px .teaching-page 上内边距 + 48px 下内边距 */
   height: calc(100vh - 140px);
   min-height: 0;
   overflow: hidden;
@@ -93,7 +284,8 @@ onMounted(load)
 
 .home-page > .teaching-heading,
 .home-page > .teaching-stats,
-.home-page > .teaching-card {
+.home-page > .teaching-card,
+.home-page > .join-onboarding-bar {
   flex: none;
 }
 
@@ -125,6 +317,94 @@ onMounted(load)
 .home-page .teaching-stat.tone-amber { background: #fef7e0; color: #b06000; }
 .home-page .teaching-stat.tone-red { background: #fce8e6; color: #b3261e; }
 .home-page .teaching-stat.tone-neutral { background: #f1f3f4; color: #5f6368; }
+
+.join-onboarding-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: #f0f6ff;
+  border: 1px solid #c2d7fa;
+}
+.join-ob-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.join-ob-copy strong {
+  font-size: 14.5px;
+  color: #174ea6;
+}
+.join-ob-copy span {
+  font-size: 13px;
+  color: #3c4043;
+}
+.join-ob-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-left-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.home-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #1967d2;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-tab-btn em {
+  font-style: normal;
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(25, 103, 210, 0.14);
+}
+.home-tab-btn.active {
+  background: #ffffff;
+  color: #0b57d0;
+  box-shadow: 0 1px 3px rgba(11, 87, 208, 0.14);
+}
+
+.todo-row {
+  align-items: center;
+}
+.todo-main {
+  min-width: 0;
+  flex: 1;
+}
+.todo-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.todo-meta {
+  margin: 4px 0 0 !important;
+}
+.due-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.due-pill.danger { background: #fce8e6; color: #b3261e; }
+.due-pill.warn { background: #fef7e0; color: #b06000; }
+.due-pill.info { background: #e8f0fe; color: #174ea6; }
+.due-pill.neutral { background: #f1f3f4; color: #5f6368; }
 
 /* 近期学习记录 / 消息：等宽等高，标题固定，内容在框内滚动 */
 .home-page .teaching-two {
@@ -300,5 +580,102 @@ onMounted(load)
     margin: -18px -18px 12px;
     padding: 12px 18px;
   }
+
+  .err-bar-grid {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .top-errors-card {
+    max-height: none;
+    overflow: visible;
+  }
 }
+
+.top-errors-card {
+  padding: 16px 20px;
+  max-height: 215px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.err-summary-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1f3f4;
+  color: #5f6368;
+}
+.err-bar-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 10px 20px;
+  align-content: start;
+}
+.err-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.err-bar-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  min-width: 0;
+}
+.err-rank {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #80868b;
+}
+.err-cat {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+.err-cat.tone-blue { background: #e8f0fe; color: #174ea6; }
+.err-cat.tone-purple { background: #f3e8fd; color: #681da8; }
+.err-cat.tone-amber { background: #fef7e0; color: #b06000; }
+.err-cat.tone-teal { background: #e4f7fb; color: #007b83; }
+.err-reason {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #1f1f1f;
+}
+.err-count {
+  flex: none;
+  font-size: 12.5px;
+  color: #1f1f1f;
+}
+.err-count small {
+  font-weight: 500;
+  color: #5f6368;
+}
+.err-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #eef2f6;
+  overflow: hidden;
+}
+.err-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.err-fill.tone-blue { background: linear-gradient(90deg, #4285f4, #1a73e8); }
+.err-fill.tone-purple { background: linear-gradient(90deg, #a142f4, #7627bb); }
+.err-fill.tone-amber { background: linear-gradient(90deg, #fbbc04, #e37400); }
+.err-fill.tone-teal { background: linear-gradient(90deg, #24c1e0, #007b83); }
 </style>

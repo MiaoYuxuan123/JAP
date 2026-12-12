@@ -52,6 +52,9 @@
           <button type="button" class="wb-tool-btn" @click="dictDrawer = true">
             <BookOpen :size="15" /> 法源词典
           </button>
+          <button type="button" class="wb-tool-btn" @click="assistantDrawer = true">
+            <MessageCircleQuestion :size="15" /> 类题助手
+          </button>
           <template v-if="currentMode !== 'XRAY'">
             <button type="button" class="wb-icon-btn" :disabled="isReadonly || !undoStack.length" title="撤回" aria-label="撤回" @click="undo">
               <Undo2 :size="16" />
@@ -454,6 +457,116 @@
       </template>
     </el-dialog>
 
+    <!-- 案例库自选练习即时批改结果弹窗 -->
+    <el-dialog v-model="practiceResultVisible" title="自选练习即时批改诊断" width="600px">
+      <template v-if="practiceResult">
+        <div class="practice-res-hero">
+          <div class="practice-res-score" :class="{ high: practiceResult.totalScore >= 85 }">
+            <strong>{{ practiceResult.totalScore }}</strong>
+            <span>/ 100 分</span>
+          </div>
+          <div class="practice-res-meta">
+            <div class="practice-res-dims">
+              <span v-if="currentMode === 'SEGMENTATION' || currentMode === 'FULL_GRAPH'">切割 {{ practiceResult.segmentScore }}</span>
+              <span v-if="currentMode === 'ELEMENT_QUIZ' || currentMode === 'FULL_GRAPH'">标签 {{ practiceResult.labelScore }}</span>
+              <span v-if="currentMode === 'RELATION_PUZZLE' || (currentMode === 'FULL_GRAPH' && !(practiceResult.rule || '').includes('无标准关系'))">关系 {{ practiceResult.relationScore }}</span>
+            </div>
+            <p>{{ practiceResult.rule }}</p>
+          </div>
+        </div>
+        <div v-if="!(practiceResult.issues || []).length" class="practice-res-perfect">
+          全部正确！你已准确掌握本案的标准论证解构。
+        </div>
+        <div v-else class="practice-res-issues">
+          <div v-for="(it, idx) in practiceResult.issues" :key="it.key || idx" class="practice-issue-row">
+            <div class="practice-issue-top">
+              <el-tag size="small" type="warning">{{ it.type }}</el-tag>
+              <span>作答：<b>{{ it.studentAnswer }}</b> → 标准：<b>{{ it.expectedAnswer }}</b></span>
+            </div>
+            <p class="practice-issue-prompt">“{{ it.prompt }}”</p>
+            <p class="practice-issue-reason">{{ it.reason }}</p>
+          </div>
+        </div>
+      </template>
+      <template #footer>
+        <el-button @click="practiceResultVisible = false">返回继续修改</el-button>
+        <el-button type="primary" @click="practiceResultVisible = false; switchMode('XRAY')">进入说理透视镜对照标准 →</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 类题助手侧边抽屉（自动屏蔽当前考核案例答案，仅检索相似案例与个人历史作答） -->
+    <el-drawer v-model="assistantDrawer" title="类题助手 · 相似案情与思路参考" size="460px">
+      <div class="assist-drawer-body">
+        <p class="assist-desc">输入当前卡壳的争点、法条或文书片段，检索相似示范案例与本人历史作答（系统已自动屏蔽本案标准答案）。</p>
+
+        <div class="assist-quick-chips">
+          <button
+            v-if="activeProp"
+            type="button"
+            class="assist-chip highlight"
+            @click="askQuickQuestion(`请帮我找与以下文句争点相似的案例：「${(activeProp.text || '').slice(0, 60)}」`)"
+          >
+            检索当前选中句（{{ activeProp.propId }}）的类似案例
+          </button>
+          <button
+            v-for="q in assistantPresets"
+            :key="q"
+            type="button"
+            class="assist-chip"
+            @click="askQuickQuestion(q)"
+          >
+            {{ q }}
+          </button>
+        </div>
+
+        <form class="assist-form" @submit.prevent="askAssistant">
+          <el-input
+            v-model="assistantQuestion"
+            type="textarea"
+            :rows="3"
+            maxlength="2000"
+            placeholder="例如：如何区分法官对法条的阐释（GM-I）与法律条文原文（GM-L）？"
+          />
+          <div class="assist-form-actions">
+            <el-button v-if="assistantResult" text size="small" @click="assistantResult = null; assistantError = ''">清空结果</el-button>
+            <el-button type="primary" native-type="submit" :loading="assistantBusy" :disabled="!assistantQuestion.trim()">
+              查找相似类题与思路
+            </el-button>
+          </div>
+        </form>
+
+        <p v-if="assistantError" class="assist-error" role="alert">{{ assistantError }}</p>
+
+        <div v-if="assistantResult" class="assist-result">
+          <div class="assist-res-head">
+            <el-tag size="small" :type="assistantResult.mode === 'ai' ? 'success' : 'primary'">
+              {{ assistantResult.mode === 'ai' ? 'AI 思路指引' : '相似类题检索' }}
+            </el-tag>
+            <span v-if="assistantResult.notice" class="assist-notice">{{ assistantResult.notice }}</span>
+          </div>
+          <p class="assist-answer">{{ assistantResult.answer }}</p>
+
+          <div v-if="(assistantResult.sources || []).length" class="assist-sources">
+            <strong>参考来源（新标签页打开，不打断当前作答）</strong>
+            <a
+              v-for="(src, idx) in assistantResult.sources"
+              :key="src.id || src.url || idx"
+              :href="resolveSourceHref(src.url)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="assist-source-card"
+            >
+              <div class="assist-src-top">
+                <span class="assist-src-title">[{{ idx + 1 }}] {{ src.title }}</span>
+                <span class="assist-src-score">{{ Math.round((src.score || 0) * 100) }}%</span>
+              </div>
+              <p class="assist-src-snippet">{{ src.snippet }}</p>
+            </a>
+          </div>
+        </div>
+      </div>
+    </el-drawer>
+
     <!-- 活体法源词典侧边抽屉 -->
     <el-drawer v-model="dictDrawer" title="法学院标签规范与真实文书活体正例" size="420px">
       <div class="drawer-dict-list">
@@ -477,10 +590,10 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, BookOpen, Redo2, Sparkles, Undo2 } from 'lucide-vue-next'
+import { ArrowLeft, BookOpen, MessageCircleQuestion, Redo2, Sparkles, Undo2 } from 'lucide-vue-next'
 import client from '../../api/client'
 import GraphCanvas from '../../components/GraphCanvas.vue'
-import { formatTime, generateRequestKey } from '../../teaching/shared'
+import { formatTime, generateRequestKey, isTeacher } from '../../teaching/shared'
 
 const route = useRoute()
 const router = useRouter()
@@ -489,8 +602,20 @@ const loading = ref(false)
 const submitting = ref(false)
 const showPlainChinese = ref(true)
 const dictDrawer = ref(false)
+const assistantDrawer = ref(false)
+const assistantQuestion = ref('')
+const assistantBusy = ref(false)
+const assistantResult = ref(null)
+const assistantError = ref('')
+const assistantPresets = [
+  '如何区分法律条文(GM-L)与法律解释(GM-I)？',
+  '如何区分个别事实(SF)与裁判结论(SM)？',
+  '组合(J)与匹配(M)关系怎么嵌套？'
+]
 const submitModalVisible = ref(false)
 const reflectionNote = ref('')
+const practiceResultVisible = ref(false)
+const practiceResult = ref(null)
 
 const caseData = ref({})
 const propositions = ref([])
@@ -537,11 +662,13 @@ const tagGroups = [
   {
     groupTitle: '一、大前提 · 一般规范基石（GM）',
     options: [
-      { code: 'GM-L', name: '法律条文' },
-      { code: 'GM-I', name: '法律解释' },
-      { code: 'GM-C', name: '合同及解释' },
-      { code: 'GM-M', name: '道德与公序良俗' },
-      { code: 'GM-O', name: '其他规范判断' }
+      { code: 'GM', name: '一般规范', hint: '未细分具体法源层级的一般规范判断大前提' },
+      { code: 'GM-L', name: '法律条文', hint: '成文法条直接引用或复述' },
+      { code: 'GM-I', name: '法律解释', hint: '司法解释或法官对条文的推演阐释' },
+      { code: 'GM-C', name: '合同及解释', hint: '双方合同条款约定或解释' },
+      { code: 'GM-U', name: '习惯与惯例', hint: '交易习惯、行业惯例或民间习俗规范' },
+      { code: 'GM-M', name: '道德与公序良俗', hint: '诚实信用、公平原则等价值判断' },
+      { code: 'GM-O', name: '其他规范判断', hint: '公司章程、政府批复、政策规章' }
     ]
   },
   {
@@ -992,12 +1119,44 @@ function normalizeRelationRow(r, idx) {
 
 function switchMode(nextMode) {
   if (route.params.assignmentId) return
+  if (route.params.materialId) {
+    router.replace({ path: `/learn/material/${route.params.materialId}`, query: { ...route.query, mode: nextMode } })
+    return
+  }
   router.replace({ path: `/learn/workbench/${route.params.caseCode}`, query: { ...route.query, mode: nextMode } })
 }
 
 function goBack() {
   if (route.params.assignmentId) { router.push('/learning/tasks'); return }
-  router.push('/learning/cases')
+  router.push(isTeacher() ? '/teaching/materials' : '/learning/cases')
+}
+
+function resolveSourceHref(url) {
+  if (!url) return '#'
+  return router.resolve(url).href
+}
+
+function askQuickQuestion(text) {
+  assistantQuestion.value = text
+  askAssistant()
+}
+
+async function askAssistant() {
+  const q = assistantQuestion.value.trim()
+  if (!q || assistantBusy.value) return
+  assistantBusy.value = true
+  assistantError.value = ''
+  try {
+    const payload = { question: q }
+    if (route.params.assignmentId) payload.assignmentId = Number(route.params.assignmentId)
+    if (route.params.materialId) payload.materialId = Number(route.params.materialId)
+    if (route.params.caseCode) payload.caseCode = String(route.params.caseCode)
+    assistantResult.value = await client.post('/teaching/assistant', payload, { timeout: 12000 })
+  } catch (e) {
+    assistantError.value = e.response?.data?.message || '类题助手暂时没有响应，请稍后再试。'
+  } finally {
+    assistantBusy.value = false
+  }
 }
 
 const hydrating = ref(false)
@@ -1102,6 +1261,42 @@ async function loadCase() {
       activePropId.value = propositions.value[0]?.propId || ''
       return
     }
+    if (route.params.materialId) {
+      const matId = String(route.params.materialId)
+      const [mat, exemplarsRes] = await Promise.all([
+        client.get(`/teaching/materials/${matId}`),
+        client.get('/training/exemplars').catch(() => [])
+      ])
+      if (seq !== loadSeq) return
+      const exemplars = Array.isArray(exemplarsRes) ? exemplarsRes : (exemplarsRes?.data || [])
+      const stdProps = (mat.standard?.propositions || []).map((p) => ({ ...p }))
+      const stdRels = (mat.standard?.relations || []).map((r, i) => normalizeRelationRow(r, i))
+      caseData.value = {
+        id: mat.id,
+        title: mat.title,
+        caseCode: mat.seedCode || `CASE-${mat.id}`,
+        caseNo: mat.caseNo || '',
+        difficulty: (mat.tags || [])[0] || '示范案例',
+        cleanText: mat.body || '',
+        disputeFocus: (mat.tags || []).length ? `核心议题：${mat.tags.join(' · ')}` : (mat.caseNo || ''),
+        tagDictionary: exemplars
+      }
+      if (currentMode.value === 'XRAY') {
+        propositions.value = stdProps
+        relations.value = stdRels
+      } else if (currentMode.value === 'ELEMENT_QUIZ') {
+        propositions.value = stdProps.map((p) => ({ ...p, tag: '' }))
+        relations.value = []
+      } else if (currentMode.value === 'RELATION_PUZZLE') {
+        propositions.value = stdProps
+        relations.value = []
+      } else {
+        propositions.value = []
+        relations.value = []
+      }
+      activePropId.value = propositions.value[0]?.propId || ''
+      return
+    }
     const code = route.params.caseCode
     const res = await client.get(`/training/cases/${code}`, { params: { mode: currentMode.value } })
     if (seq !== loadSeq) return
@@ -1143,6 +1338,10 @@ function openSubmitModal() {
     submitModalVisible.value = true
     return
   }
+  if (currentMode.value === 'RELATION_PUZZLE' && !answeredRelationCount.value) {
+    ElMessage.warning('请先至少搭建 1 条论证关系再提交')
+    return
+  }
   if (currentMode.value === 'ELEMENT_QUIZ' && !labeledCount.value) {
     ElMessage.warning('请先至少为 1 个命题要素选择性质标签再提交')
     return
@@ -1173,6 +1372,18 @@ async function submitAttemptNow() {
       submitModalVisible.value = false
       ElMessage.success('已提交，可以查看批改结果')
       router.push(`/learning/submissions/${res.id}`)
+      return
+    }
+    if (route.params.materialId) {
+      const res = await client.post(`/teaching/materials/${route.params.materialId}/practice`, {
+        trainingMode: currentMode.value,
+        propositions: propositions.value,
+        relations: relations.value
+      })
+      submitModalVisible.value = false
+      practiceResult.value = res
+      practiceResultVisible.value = true
+      ElMessage.success('已完成标准解构比对诊断！')
       return
     }
     const payload = {
@@ -1234,7 +1445,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
   if (pendingDraft) flushPendingDraft()
 })
-watch(() => [route.params.caseCode, route.params.assignmentId, route.params.caseId, route.query.mode], loadCase, { immediate: true })
+watch(() => [route.params.caseCode, route.params.materialId, route.params.assignmentId, route.params.caseId, route.query.mode], loadCase, { immediate: true })
 </script>
 
 <style scoped>
@@ -2427,5 +2638,237 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
 .pop-seg-btn {
   width: 100%;
   justify-content: center;
+}
+.practice-res-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f5f9ff;
+  border: 1px solid #d2e3fc;
+  margin-bottom: 14px;
+}
+.practice-res-score {
+  flex: none;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: #e8f0fe;
+  border: 3px solid #1a73e8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #0b57d0;
+}
+.practice-res-score.high {
+  background: #e6f4ea;
+  border-color: #1e8e3e;
+  color: #137333;
+}
+.practice-res-score strong {
+  font-size: 26px;
+  line-height: 1;
+}
+.practice-res-score span {
+  font-size: 11px;
+  margin-top: 2px;
+}
+.practice-res-dims {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.practice-res-dims span {
+  font-size: 12.5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #dadce0;
+  color: #3c4043;
+}
+.practice-res-meta p {
+  margin: 0;
+  font-size: 12px;
+  color: #5f6368;
+}
+.practice-res-perfect {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #e6f4ea;
+  color: #137333;
+  font-weight: 500;
+}
+.practice-res-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.practice-issue-row {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e0e3e7;
+  background: #fffdf7;
+}
+.practice-issue-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+.practice-issue-prompt {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: #1f1f1f;
+}
+.practice-issue-reason {
+  margin: 0;
+  font-size: 12px;
+  color: #5f6368;
+}
+.assist-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.assist-desc {
+  margin: 0;
+  font-size: 13px;
+  color: #5f6368;
+  line-height: 1.55;
+}
+.assist-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.assist-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #dadce0;
+  background: #f8f9fa;
+  color: #3c4043;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.assist-chip:hover {
+  border-color: #1a73e8;
+  color: #0b57d0;
+  background: #f0f6ff;
+}
+.assist-chip.highlight {
+  background: #e8f0fe;
+  border-color: #a8c7fa;
+  color: #174ea6;
+  font-weight: 500;
+}
+.assist-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.assist-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.assist-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fce8e6;
+  color: #b3261e;
+  font-size: 13px;
+}
+.assist-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e8eaed;
+}
+.assist-res-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.assist-notice {
+  font-size: 12px;
+  color: #b06000;
+}
+.assist-answer {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f5f9ff;
+  border: 1px solid #d2e3fc;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #1f1f1f;
+  white-space: pre-wrap;
+}
+.assist-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.assist-sources strong {
+  font-size: 12.5px;
+  color: #5f6368;
+}
+.assist-source-card {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e0e3e7;
+  background: #fff;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.assist-source-card:hover {
+  border-color: #1a73e8;
+  box-shadow: 0 2px 8px rgba(26, 115, 232, 0.08);
+}
+.assist-src-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.assist-src-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0b57d0;
+}
+.assist-src-score {
+  flex: none;
+  font-size: 11.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #174ea6;
+  font-weight: 600;
+}
+.assist-src-snippet {
+  margin: 0;
+  font-size: 12px;
+  color: #5f6368;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 </style>

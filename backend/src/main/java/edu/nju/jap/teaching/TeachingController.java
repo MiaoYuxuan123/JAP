@@ -28,6 +28,7 @@ public class TeachingController {
     @GetMapping("/materials") public ApiResponse<?> materials(HttpServletRequest r){return ApiResponse.ok(materials.list(user(r)));}
     @GetMapping("/materials/{id}") public ApiResponse<?> material(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(materials.detail(user(r),id));}
     @PostMapping("/materials/{id}/study") public ApiResponse<?> study(HttpServletRequest r,@PathVariable long id){materials.study(user(r),id);return ApiResponse.ok("学习记录已保存",null);}
+    @PostMapping("/materials/{id}/practice") public ApiResponse<?> practice(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){return ApiResponse.ok(materials.practice(user(r),id,b));}
     @PostMapping("/materials") public ApiResponse<?> createMaterial(HttpServletRequest r,@RequestBody Map<String,Object>b){return ApiResponse.ok(materials.save(user(r),null,b));}
     @PutMapping("/materials/{id}") public ApiResponse<?> editMaterial(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){return ApiResponse.ok(materials.save(user(r),id,b));}
     @DeleteMapping("/materials/{id}") public ApiResponse<?> deleteMaterial(HttpServletRequest r,@PathVariable long id){materials.delete(user(r),id);return ApiResponse.ok("案例已删除",null);}

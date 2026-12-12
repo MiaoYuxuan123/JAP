@@ -24,10 +24,13 @@
   font-size: 13px;
   line-height: 1.55;
 }
-.teaching-grid .teaching-card .el-button, .teaching-cards .teaching-card .el-button {
-  margin: auto auto 0 !important;
-  display: flex !important;
-  justify-content: center !important;
+.teaching-grid .teaching-card .teaching-actions, .teaching-cards .teaching-card .teaching-actions {
+  margin-top: auto;
+  padding-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 .message-board .message-item { padding: 14px 0; border-bottom: 1px solid #eef0f3; }
 .message-board .message-item:last-child { border-bottom: 0; }

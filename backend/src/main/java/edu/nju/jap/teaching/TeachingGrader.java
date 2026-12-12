@@ -146,9 +146,21 @@ public final class TeachingGrader {
         }
         int segment=gold.isEmpty()?0:(int)Math.round(200.0*matched.size()/Math.max(1,gold.size()+stu.size()));
         int label=gold.isEmpty()?0:(int)Math.round(100.0*labels/gold.size());
-        int relation=goldRels.isEmpty()?0:(int)Math.round(100.0*correctRel/Math.max(goldRels.size(),sr.size()));
-        int total=switch(mode){case "SEGMENTATION"->segment;case "LABEL"->label;case "RELATION"->relation;default->(int)Math.round(segment*.3+label*.3+relation*.4);};
-        return Map.of("segmentScore",segment,"labelScore",label,"relationScore",relation,"totalScore",total,"issues",issues,"rule","切割30% / 标签30% / 关系图示40%；单项按该项评分");
+        boolean noGoldRelations=goldRels.isEmpty();
+        boolean fullGraphNoRel="FULL_GRAPH".equals(mode)&&noGoldRelations;
+        int relation=noGoldRelations?(fullGraphNoRel&&sr.isEmpty()?100:0):(int)Math.round(100.0*correctRel/Math.max(goldRels.size(),sr.size()));
+        int total=switch(mode){
+            case "SEGMENTATION"->segment;
+            case "LABEL"->label;
+            case "RELATION"->relation;
+            default->fullGraphNoRel&&sr.isEmpty()
+                ?(int)Math.round(segment*.5+label*.5)
+                :(int)Math.round(segment*.3+label*.3+relation*.4);
+        };
+        String rule=fullGraphNoRel&&sr.isEmpty()
+            ?"本案例无标准关系，按切割50% / 标签50%计分"
+            :"切割30% / 标签30% / 关系图示40%；单项按该项评分";
+        return Map.of("segmentScore",segment,"labelScore",label,"relationScore",relation,"totalScore",total,"issues",issues,"rule",rule);
     }
     static ResponseStatusException bad(String reason){return new ResponseStatusException(HttpStatus.BAD_REQUEST,reason);}
 }
