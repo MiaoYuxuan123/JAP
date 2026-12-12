@@ -37,10 +37,22 @@ function changeRel(id, key, value) {
 }
 function removeRel(id) { update(a => { const deleted = new Set([id]); let changed = true; while (changed) { changed = false; for (const r of a.relations) if (!deleted.has(r.relId) && r.members?.some(m => deleted.has(m))) { deleted.add(r.relId); changed = true } } a.relations = a.relations.filter(r => !deleted.has(r.relId)) }) }
 const graphWidth = computed(() => props.columns ? 430 : 720)
+const paperSegments = computed(() => {
+  const segments = []
+  let cursor = 0
+  for (const p of [...propositions.value].sort((a, b) => a.startPos - b.startPos)) {
+    if (p.startPos < cursor) continue
+    if (p.startPos > cursor) segments.push({ text: props.body.slice(cursor, p.startPos), prop: null })
+    segments.push({ text: props.body.slice(p.startPos, p.endPos), prop: p })
+    cursor = p.endPos
+  }
+  if (cursor < props.body.length) segments.push({ text: props.body.slice(cursor), prop: null })
+  return segments
+})
 const nodes = computed(() => {
   if (props.columns) return [
-    ...propositions.value.map((p, i) => ({ id: p.propId, label: `${p.propId} ${p.text || props.body.slice(p.startPos, p.endPos)}`, x: 215, y: 36 + i * 64, relation: false })),
-    ...relations.value.map((r, i) => ({ id: r.relId, label: `${r.relId} ${relationLabels[r.type] || '待选择'}`, x: 215, y: 36 + (propositions.value.length + i) * 64, relation: true }))
+    ...propositions.value.map((p, i) => ({ id: p.propId, label: p.propId, x: 75 + (i % 3) * 140, y: 30 + Math.floor(i / 3) * 56, relation: false })),
+    ...relations.value.map((r, i) => ({ id: r.relId, label: r.relId, x: 75 + ((propositions.value.length + i) % 3) * 140, y: 30 + Math.floor((propositions.value.length + i) / 3) * 56, relation: true }))
   ]
   return [
     ...propositions.value.map((p, i) => ({ id: p.propId, label: `${p.propId} ${p.text || props.body.slice(p.startPos, p.endPos)}`, x: 120 + (i % 3) * 240, y: 55 + Math.floor(i / 3) * 80, relation: false })),
@@ -55,18 +67,13 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
   <div v-if="columns" class="re-columns">
     <section class="teaching-card re-col">
       <h2>裁判文书原文</h2>
-      <div class="teaching-body re-paper">{{ body }}</div>
+      <div class="teaching-body re-paper"><template v-for="(seg, i) in paperSegments" :key="i"><mark v-if="seg.prop" class="re-mark" :class="`tone-${seg.prop.tag?.slice(0, 2) || 'empty'}`">{{ seg.text }}<sup class="re-mark-id">{{ seg.prop.propId }}</sup></mark><template v-else>{{ seg.text }}</template></template></div>
     </section>
     <section class="teaching-card re-col">
       <h2>文书要素</h2>
       <div class="re-col-scroll">
         <div v-for="p in propositions" :key="p.propId" class="re-prop">
-          <p class="re-prop-text"><strong>{{ p.propId }}</strong> {{ p.text || body.slice(p.startPos, p.endPos) }}</p>
-          <div class="re-prop-meta">
-            <span v-if="p.tag" class="re-tag" :class="`t-${p.tag.slice(0, 2)}`">{{ p.tag }} · {{ tagLabels[p.tag] || p.tag }}</span>
-            <span v-else class="re-tag t-empty">待定性</span>
-            <span class="re-offset">原文 {{ p.startPos }}—{{ p.endPos }}</span>
-          </div>
+          <p class="re-prop-text"><strong>{{ p.propId }}</strong><span v-if="p.tag" class="re-tag" :class="`t-${p.tag.slice(0, 2)}`">{{ p.tag }} · {{ tagLabels[p.tag] || p.tag }}</span><span v-else class="re-tag t-empty">待定性</span>{{ p.text || body.slice(p.startPos, p.endPos) }}</p>
         </div>
         <p v-if="!propositions.length" class="re-empty">暂无要素</p>
       </div>
@@ -75,14 +82,13 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
       <h2>论证关系与图示</h2>
       <div class="re-col-scroll">
         <div v-for="r in relations" :key="r.relId" class="re-rel">
-          <div class="re-rel-head"><strong>{{ r.relId }}</strong><span class="re-tag t-rel">{{ r.type }} · {{ relationLabels[r.type] || '待选择' }}</span></div>
-          <p class="re-rel-members">{{ r.members?.join(' → ') || '暂无成员' }}</p>
+          <p class="re-rel-line"><strong>{{ r.relId }}</strong><span class="re-tag t-rel">{{ r.type }} · {{ relationLabels[r.type] || '待选择' }}</span><span class="re-rel-members">{{ r.members?.join(' → ') || '暂无成员' }}</span></p>
         </div>
         <p v-if="!relations.length" class="re-empty">暂无关系</p>
         <svg v-if="nodes.length" class="teaching-graph re-graph" :style="{ aspectRatio: `${graphWidth} / ${height}` }" :viewBox="`0 0 ${graphWidth} ${height}`" role="img" aria-label="法律论证结构图">
           <defs><marker id="teaching-arrow-columns" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="#779ac6" /></marker></defs>
           <line v-for="e in edges" :key="e.id" :x1="e.target ? e.to.x : e.from.x" :y1="e.target ? e.to.y : e.from.y" :x2="e.target ? e.from.x : e.to.x" :y2="e.target ? e.from.y : e.to.y" marker-end="url(#teaching-arrow-columns)" />
-          <g v-for="n in nodes" :key="n.id"><rect :x="n.x - 90" :y="n.y - 16" width="180" height="34" :rx="n.relation ? 17 : 5" :fill="n.relation ? '#e6f4ea' : '#e8f0fe'" stroke="#9ab7d9" /><text :x="n.x" :y="n.y + 5" text-anchor="middle">{{ n.label.slice(0, 19) }}</text></g>
+          <g v-for="n in nodes" :key="n.id"><rect :x="n.x - 27" :y="n.y - 13" width="54" height="26" rx="13" :fill="n.relation ? '#e6f4ea' : '#e8f0fe'" stroke="#9ab7d9" /><text :x="n.x" :y="n.y + 4" text-anchor="middle" :fill="n.relation ? '#1e8e3e' : '#174ea6'">{{ n.id }}</text></g>
         </svg>
       </div>
     </section>
@@ -128,22 +134,31 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
 .re-col h2 { flex: none; margin: 0 0 10px; }
 .re-col-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
 .re-paper { flex: 1; min-height: 0; max-height: none; }
-.re-prop { padding: 10px 0; border-bottom: 1px solid #eef0f3; }
+.re-mark { background: #e8f0fe; color: inherit; padding: 1px 3px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.re-mark.tone-SF { background: #e6f4ea; }
+.re-mark.tone-GF { background: #c6ece6; }
+.re-mark.tone-SM { background: #fef7e0; }
+.re-mark.tone-empty { background: #f1f3f4; }
+.re-mark-id { margin-left: 2px; font-size: 10px; font-weight: 700; color: #1a73e8; }
+.re-mark.tone-SF .re-mark-id { color: #1e8e3e; }
+.re-mark.tone-GF .re-mark-id { color: #0b6b62; }
+.re-mark.tone-SM .re-mark-id { color: #b06000; }
+.re-mark.tone-empty .re-mark-id { color: #5f6368; }
+.re-prop { padding: 9px 0; border-bottom: 1px solid #eef0f3; }
 .re-prop:last-of-type { border-bottom: 0; }
-.re-prop-text { margin: 0 0 6px; line-height: 1.7; font-size: 14px; color: #202124; overflow-wrap: anywhere; }
-.re-prop-text strong { color: #174ea6; margin-right: 2px; }
-.re-prop-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.re-offset { color: #9aa0a6; font-size: 11.5px; }
+.re-prop-text { margin: 0; line-height: 1.7; font-size: 14px; color: #202124; overflow-wrap: anywhere; }
+.re-prop-text strong { color: #174ea6; margin-right: 6px; }
+.re-prop-text .re-tag { margin-right: 6px; vertical-align: 1px; }
 .re-tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #e8f0fe; color: #1a73e8; }
 .re-tag.t-SF { background: #e6f4ea; color: #1e8e3e; }
 .re-tag.t-GF { background: #c6ece6; color: #0b6b62; }
 .re-tag.t-SM { background: #fef7e0; color: #b06000; }
 .re-tag.t-empty { background: #f1f3f4; color: #5f6368; }
 .re-tag.t-rel { background: #e6f4ea; color: #1e8e3e; }
-.re-rel { padding: 10px 0; border-bottom: 1px solid #eef0f3; }
-.re-rel-head { display: flex; align-items: center; gap: 8px; }
-.re-rel-head strong { color: #174ea6; }
-.re-rel-members { margin: 6px 0 0; color: #3c4043; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.re-rel { padding: 9px 0; border-bottom: 1px solid #eef0f3; }
+.re-rel-line { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.6; color: #3c4043; }
+.re-rel-line strong { color: #174ea6; }
+.re-rel-members { color: #3c4043; overflow-wrap: anywhere; }
 .re-graph { width: 100%; height: auto; margin-top: 12px; }
 .re-empty { padding: 18px 0; text-align: center; color: #9aa0a6; font-size: 13px; }
 @media (max-width: 1000px) {
