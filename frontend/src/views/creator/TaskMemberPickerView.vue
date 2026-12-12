@@ -5,7 +5,6 @@
       <h2>选取参与者</h2>
     </div>
 
-    <p class="hint">可选择多个裁定者，系统会按文书分配裁定工作；创建者也可同时担任标注员或裁定者。</p>
 
     <div v-if="lockedAnnotators.length || lockedReviewers.length" class="existing-panel">
       <h3>已在任务中</h3>
@@ -253,11 +252,6 @@ onMounted(async () => {
   margin: 0;
   font-size: 21px;
   color: #101d43;
-}
-
-.hint {
-  color: #5b6b86;
-  margin: 0 0 18px;
 }
 
 .existing-panel,

@@ -17,7 +17,7 @@
     <el-form :model="form" label-position="top" class="task-form-extra">
       <el-form-item label="任务文书" required>
         <div class="task-doc-picker-summary">
-          <p v-if="!form.documents.length" class="muted">尚未选取文书，请前往选取或上传。</p>
+          <p v-if="!form.documents.length" class="muted">尚未选取文书</p>
           <ul v-else class="task-doc-selected-list">
             <li v-for="doc in form.documents" :key="documentKey(doc)">
               <span class="task-doc-source-tag">{{ sourceTypeLabel(doc.sourceType) }}</span>

@@ -315,20 +315,6 @@
           </template>
         </div>
 
-        <el-popover placement="top-end" :width="320" trigger="click">
-          <template #reference>
-            <button type="button" class="ge-help-pill">? 快捷操作提示</button>
-          </template>
-          <div class="ge-help-popover">
-            <strong>画布操作速查</strong>
-            <ul>
-              <li><b>拖动对齐</b>：拖动节点靠近同行/同列中心会自动吸附并拉直连线；按住 <code>Alt</code> 可临时自由微调。</li>
-              <li><b>批量排布</b>：切换「框选多选」或按住 <code>Ctrl</code> 点选多个节点，顶部即现「排成一行 / 一列 / 等距分布」。</li>
-              <li><b>修改连线</b>：点击任意连线即可在顶部一键<b>反转箭头方向</b>、正交规整或直接拉直；拖拽线段中点可微调折角。</li>
-              <li><b>快捷键</b>：选中节点或连线后按 <code>Delete</code> 即可删除。</li>
-            </ul>
-          </div>
-        </el-popover>
       </div>
     </div>
   </div>
@@ -342,8 +328,7 @@
     destroy-on-close
     @closed="resetPropPicker"
   >
-    <p class="prop-picker-hint">勾选需要置入画布的要素节点。同一要素支持多次置入，便于在多分支推理中分别连接。</p>
-    <div v-if="!propositions.length" class="prop-picker-empty">暂无标注要素，请先返回标注工作台划选要素。</div>
+    <div v-if="!propositions.length" class="prop-picker-empty">暂无标注要素</div>
     <template v-else>
       <div class="prop-picker-toolbar">
         <el-checkbox
@@ -1424,45 +1409,6 @@ onMounted(load)
   padding: 0 2px;
 }
 
-.ge-help-pill {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #dde6f3;
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #175cd3;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(16, 29, 67, 0.06);
-}
-
-.ge-help-pill:hover {
-  background: #eaf2ff;
-  border-color: #9ec0f8;
-}
-
-.ge-help-popover {
-  font-size: 12.5px;
-  color: #334155;
-  line-height: 1.65;
-}
-
-.ge-help-popover strong {
-  display: block;
-  font-size: 13.5px;
-  color: #101d43;
-  margin-bottom: 6px;
-}
-
-.ge-help-popover ul {
-  margin: 0;
-  padding-left: 16px;
-}
-
-.ge-help-popover li + li {
-  margin-top: 6px;
-}
-
 .ge-pop-enter-active,
 .ge-pop-leave-active {
   transition: opacity 0.16s ease, transform 0.16s ease;
@@ -1483,13 +1429,6 @@ onMounted(load)
 }
 
 /* ── 6. PROPOSITION PICKER DIALOG (BLUE & WHITE) ── */
-.prop-picker-hint {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: #5b6b86;
-  line-height: 1.6;
-}
-
 .prop-picker-empty {
   padding: 24px;
   text-align: center;

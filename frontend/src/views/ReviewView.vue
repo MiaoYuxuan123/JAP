@@ -330,13 +330,13 @@
           </button>
         </div>
         <footer v-if="showPendingActions" class="review-actions review-sidebar-actions">
-          <p v-if="!allAnnotatorsSubmitted" class="review-action-hint">尚有 {{ pendingAnnotatorHint }} 未提交，可暂存裁定草稿；全部提交后可确认最终裁定。</p>
+          <p v-if="!allAnnotatorsSubmitted" class="review-action-hint">尚有 {{ pendingAnnotatorHint }} 未提交</p>
           <el-button @click="cancelPending">取消</el-button>
           <el-button @click="partialModify">继续修改</el-button>
           <el-button type="primary" :disabled="!canConfirmFinal" @click="confirmFinal">确认</el-button>
         </footer>
         <footer v-else class="review-actions review-sidebar-actions">
-          <p v-if="hasPartialSubmission" class="review-action-hint">已提交 {{ submittedAnnotatorCount }}/{{ annotatorCount }}，全部提交后可「全部采纳」或确认最终裁定。</p>
+          <p v-if="hasPartialSubmission" class="review-action-hint">已提交 {{ submittedAnnotatorCount }}/{{ annotatorCount }}</p>
           <el-button :disabled="!canAdopt" @click="adoptAll">全部采纳</el-button>
           <el-button type="danger" :disabled="!canReject" @click="openRejectDialog">不予采纳</el-button>
           <el-button type="primary" :disabled="!canEdit" @click="partialModify">部分修改</el-button>
@@ -353,7 +353,6 @@
       destroy-on-close
       @closed="resetRejectDialog"
     >
-      <p class="reject-dialog-hint">请填写不予采纳理由，标注员将看到该理由并重新标注。</p>
       <el-input
         v-model="rejectReasonInput"
         type="textarea"

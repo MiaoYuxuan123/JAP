@@ -33,20 +33,19 @@
     <main class="segment-workbench">
       <aside class="segment-panel segment-list-panel">
         <div class="segment-heading"><h3>要素列表</h3><el-tag>{{ propositions.length }}</el-tag></div>
-        <p class="segment-hint">按原文顺序自动编号，切割阶段不选择标签。</p>
         <div class="segment-list">
           <div v-for="p in propositions" :key="p.propId" class="segment-list-row" @click="focusProposition(p)">
             <strong>{{ p.propId }}</strong>
             <el-tooltip :content="p.text" placement="top"><span>{{ p.text }}</span></el-tooltip>
             <el-button v-if="!readonly" link type="danger" @click.stop="removeProposition(p)">删除</el-button>
           </div>
-          <el-empty v-if="!propositions.length" description="请在右侧原文中划选要素" :image-size="70" />
+          <el-empty v-if="!propositions.length" description="暂无要素" :image-size="70" />
         </div>
       </aside>
 
       <section class="segment-panel segment-source-panel">
         <div class="segment-heading">
-          <div><h3>原文切分区</h3><span class="segment-hint">拖动选择文字即可生成要素，已切割内容会高亮显示。</span></div>
+          <div><h3>原文切分区</h3></div>
           <div><el-button :disabled="readonly" @click="undo">撤回</el-button><el-button :disabled="readonly" @click="redo">重做</el-button></div>
         </div>
         <el-alert v-if="submitted && !isArbitration" title="文本切割已提交，正在等待其他标注者和裁定者处理" type="success" :closable="false" />
@@ -241,7 +240,6 @@ onMounted(load)
 .segment-list-panel,.segment-source-panel{display:flex;flex-direction:column}
 .segment-heading{justify-content:space-between}
 .segment-heading h3{margin:0;color:#101d43}
-.segment-hint{font-size:13px;color:#5b6b86;margin:6px 0 0}
 .segment-list{overflow:auto;margin-top:12px}
 .segment-list-row{display:grid;grid-template-columns:46px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid #edf2fa;border-radius:8px;cursor:pointer;transition:background 0.14s ease}
 .segment-list-row:hover{background:#f2f7ff}

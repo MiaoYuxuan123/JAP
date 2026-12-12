@@ -15,11 +15,11 @@ async function register() {
 }
 </script>
 <template>
-  <main class="registration-page"><section class="registration-card"><RouterLink to="/login">返回登录</RouterLink><h1>注册学生账号</h1><p>加入班级，开始法律论证实训。</p><el-form label-position="top" @submit.prevent="register">
+  <main class="registration-page"><section class="registration-card"><RouterLink to="/login">返回登录</RouterLink><h1>注册学生账号</h1><el-form label-position="top" @submit.prevent="register">
     <el-form-item label="账号"><el-input v-model="form.username" autocomplete="username" maxlength="50" placeholder="字母、数字或下划线，3—50位" required /></el-form-item>
     <el-form-item label="姓名"><el-input v-model="form.realName" autocomplete="name" maxlength="64" required /></el-form-item>
     <el-form-item label="密码"><el-input v-model="form.password" type="password" show-password autocomplete="new-password" minlength="8" maxlength="128" required /></el-form-item>
     <el-form-item label="确认密码"><el-input v-model="form.confirmPassword" type="password" show-password autocomplete="new-password" maxlength="128" required /></el-form-item>
     <p v-if="error" class="teaching-error" role="alert">{{ error }}</p><el-button type="primary" native-type="submit" :loading="busy">注册</el-button>
-  </el-form><p class="muted">教师账号由管理员创建或授权。</p></section></main>
+  </el-form></section></main>
 </template>

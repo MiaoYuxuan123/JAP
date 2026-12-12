@@ -43,7 +43,7 @@
             《{{ latestAttempt.caseTitle }}》 · 第 V{{ latestAttempt.attemptNo }} 稿（{{ modeLabel(latestAttempt.trainingMode) }}）
           </p>
           <blockquote class="fb-quote">
-            {{ latestAttempt.teacherComment || latestAttempt.reflectionNote || '系统已完成标准论证图四色比对诊断，点击查看你在法源定性与要件涵摄上的详细分析。' }}
+            {{ latestAttempt.teacherComment || latestAttempt.reflectionNote || '系统已完成标准论证图四色比对诊断。' }}
           </blockquote>
           <div class="fb-footer">
             <span class="fb-time">{{ latestAttempt.submittedAt }}</span>
@@ -53,7 +53,7 @@
           </div>
         </template>
         <div v-else class="fb-empty">
-          <p>尚未提交实训作品。任选下方课程任务完成后，系统将秒级对照法学院专家图谱生成四色诊断反馈！</p>
+          <p>尚未提交实训作品</p>
           <button type="button" class="mf-btn-outline" @click="openWorkbench('CASE-01', 'ELEMENT_QUIZ')">
             5 分钟体验要素定性快筛 →
           </button>
@@ -89,7 +89,6 @@
       <div class="mf-section-header">
         <div>
           <h2 class="mf-section-title">课程能力训练任务</h2>
-          <p class="mf-section-sub">从「要素定性快筛」到「逻辑拼图」再到「全真文书独立解构」，循序渐进掌握裁判说理结构。</p>
         </div>
         <div class="filter-pills">
           <button
@@ -148,7 +147,6 @@
       <div class="mf-section-header">
         <div>
           <h2 class="mf-section-title">最近解构与订正记录</h2>
-          <p class="mf-section-sub">每次提交均冻结快照，清晰见证你从初稿盲区到严谨论证的思维跃迁。</p>
         </div>
       </div>
       <div class="attempts-list mf-card">

@@ -316,7 +316,7 @@ function askAi(promptText) {
         <div class="g-card" style="max-width: 780px; margin: 0 auto; padding: 36px 44px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
             <span class="g-badge g-badge-blue">裁判文书原文</span>
-            <span style="font-size: 12px; color: var(--g-text-muted);">用鼠标划选任意文本，即可切分为独立要素</span>
+
           </div>
 
           <!-- Floating Selection Action Bar -->

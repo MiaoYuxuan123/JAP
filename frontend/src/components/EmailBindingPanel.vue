@@ -6,7 +6,6 @@
       待验证邮箱：{{ status.pendingEmail }}
       <span v-if="status.pendingExpiresAt">（有效至 {{ status.pendingExpiresAt.replace('T', ' ') }} UTC）</span>
     </p>
-    <p class="email-hint">验证邮件中的链接确认后，绑定邮箱才会生效。已验证邮箱可用于找回密码。</p>
     <el-alert v-if="!loading && !status.available" title="邮箱验证服务暂不可用，请联系管理员" type="warning" :closable="false" />
     <el-form label-position="top" @submit.prevent>
       <el-form-item label="绑定邮箱">

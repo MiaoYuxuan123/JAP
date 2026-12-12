@@ -40,7 +40,7 @@
     <!-- 中部：班级高频概念混淆榜 + 已发布实训任务 -->
     <div class="teach-mid-grid">
       <section class="mf-card">
-        <h3 class="sub-h3">⚠️ 班级高频概念混淆与典型误区（自动聚类）</h3>
+        <h3 class="sub-h3">班级高频概念混淆与典型误区</h3>
         <div v-if="stats.topErrors?.length" class="error-bars">
           <div v-for="(err, idx) in stats.topErrors" :key="idx" class="err-row">
             <span>{{ err.label }}</span>
@@ -48,9 +48,6 @@
           </div>
         </div>
         <p v-else class="muted-note">暂无错因统计记录</p>
-        <div class="pedagogy-tip">
-          <strong>课堂讲评建议：</strong>针对高频出现的「GM-L 法条 vs GM-I 法律解释」与「SF 事实 vs SM 规范评价」混淆，可点击下方任意学生答卷开启<strong>匿名课堂投屏对比</strong>。
-        </div>
       </section>
 
       <section class="mf-card">
@@ -278,15 +275,6 @@ onMounted(loadData)
   border: 1px solid #fed7aa;
   font-size: 13.5px;
   color: #7c2d12;
-}
-.pedagogy-tip {
-  margin-top: 14px;
-  padding: 11px 13px;
-  border-radius: 10px;
-  background: #f3f8ff;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: #36507d;
 }
 .pub-task-list {
   display: flex;

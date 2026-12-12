@@ -27,7 +27,6 @@
       </div>
       <div v-if="!items.length" class="task-empty" style="padding: 24px 8px">暂无任务</div>
     </div>
-    <p v-if="items.length" class="task-catalog-sidebar-hint">（鼠标滚轮上下滚动查看更多）</p>
   </aside>
 </template>
 

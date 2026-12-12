@@ -251,7 +251,7 @@ onMounted(() => {
         </div>
       </div>
       <p v-else-if="classesLoaded" class="g-class-empty">
-        {{ teacher ? '暂无班级。' : '还没有加入班级，输入教师提供的班级码即可加入。' }}
+        {{ teacher ? '暂无班级。' : '还没有加入班级' }}
       </p>
       <form v-if="canJoinClass" class="g-class-join" @submit.prevent="joinClass">
         <el-input v-model="classCode" placeholder="输入教师提供的班级码" maxlength="32" clearable />

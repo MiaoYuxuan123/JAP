@@ -36,7 +36,7 @@ onMounted(load)
       <section class="teaching-card recent-board">
         <div class="teaching-heading"><h2>{{ teacher ? '近期提交' : '近期学习记录' }}</h2><RouterLink :to="teacher ? '/teaching/tasks' : '/learning/tasks'">全部任务</RouterLink></div>
         <div class="panel-scroll">
-          <div v-if="!data.recent?.length" class="teaching-empty">{{ teacher ? '发布任务后，学生提交会显示在这里。' : '还没有提交记录，进入我的任务开始学习。' }}</div>
+          <div v-if="!data.recent?.length" class="teaching-empty">暂无提交记录</div>
           <div v-for="a in data.recent" :key="a.id" class="teaching-row">
             <div><RouterLink :to="`/learning/submissions/${a.id}`">{{ a.title }}</RouterLink><p class="muted">{{ a.realName || '我的作答' }} · V{{ a.version }} · {{ formatTime(a.submittedAt) }}</p></div>
             <strong>{{ a.totalScore }} 分</strong>

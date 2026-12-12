@@ -18,7 +18,6 @@
 
     <el-tabs v-model="activeTab">
       <el-tab-pane label="文书总库" name="global">
-        <p class="hint">从超级管理员维护的文书总库中选取；可直接使用原文，也可修改标注范围后作为新文书加入任务。</p>
         <el-table :data="pagedGlobalDocuments" style="width: 100%" @row-click="previewGlobal">
           <el-table-column prop="documentId" label="ID" width="90" />
           <el-table-column prop="title" label="标题" min-width="220" />
@@ -45,7 +44,6 @@
       </el-tab-pane>
 
       <el-tab-pane label="自主上传" name="upload">
-        <p class="hint">上传的文书仅用于当前任务，不会进入文书总库，其他创建者不可见。支持一次选择多个文件或 ZIP。</p>
         <el-upload
           ref="uploadRef"
           drag
@@ -511,11 +509,6 @@ onMounted(async () => {
   margin-left: auto;
   font-size: 12px;
   color: #7c8da8;
-}
-
-.hint {
-  color: #5b6b86;
-  margin: 0 0 14px;
 }
 
 .pager {

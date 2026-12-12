@@ -141,15 +141,12 @@
         </div>
 
         <footer v-if="showPendingActions" class="review-actions review-sidebar-actions">
-          <p class="review-action-hint">当前统一切割结果尚未最终确认，确认后所有标注者都将使用该文本切割。</p>
           <el-button @click="cancelPending">取消</el-button>
           <el-button @click="partialModify">继续修改</el-button>
           <el-button type="primary" :disabled="!canConfirmFinal" @click="confirmFinal">确认</el-button>
         </footer>
         <footer v-else class="review-actions review-sidebar-actions">
-          <p v-if="hasPartialSubmission" class="review-action-hint">
-            已提交 {{ submittedAnnotatorCount }}/{{ annotatorCount }}，可部分修改或不予采纳；全部提交后才可全部采纳或确认最终结果。
-          </p>
+          <p v-if="hasPartialSubmission" class="review-action-hint">已提交 {{ submittedAnnotatorCount }}/{{ annotatorCount }}</p>
           <el-button :disabled="!canAdopt" @click="adopt">全部采纳</el-button>
           <el-button type="danger" :disabled="!canReject" @click="openRejectDialog">不予采纳</el-button>
           <el-button type="primary" :disabled="!canModify" @click="partialModify">部分修改</el-button>
@@ -166,7 +163,6 @@
       destroy-on-close
       @closed="resetRejectDialog"
     >
-      <p class="reject-dialog-hint">请填写不予采纳理由，标注员将看到该理由并重新切割。</p>
       <el-input
         v-model="rejectReasonInput"
         type="textarea"

@@ -169,7 +169,6 @@
         <section v-if="showRelationBuilder" class="relation-builder">
           <div class="section-title relation-title">
             <h3>论证关系组装</h3>
-            <span class="muted" style="font-size: 12px">选择关系类型并串联要素或子关系</span>
           </div>
           <div class="relation-buttons">
             <el-button

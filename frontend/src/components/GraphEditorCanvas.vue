@@ -71,8 +71,6 @@
         />
       </svg>
       <div v-if="layouting" class="graph-editor-empty">加载中…</div>
-      <div v-if="isAddMode" class="graph-editor-cursor-hint">点击画布空白处放置 {{ addRelType }} 关系节点（放置后自动切回移动模式）</div>
-      <div v-if="tool === 'connect'" class="graph-editor-cursor-hint connect">从源节点蓝色连接点拖拽至目标节点</div>
     </div>
   </div>
 </template>
@@ -1238,24 +1236,6 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   place-items: center;
   color: #a8a29e;
   font-size: 13px;
-}
-
-.graph-editor-cursor-hint {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(37, 99, 235, 0.92);
-  color: #fff;
-  font-size: 12px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  pointer-events: none;
-  z-index: 10;
-}
-
-.graph-editor-cursor-hint.connect {
-  background: rgba(15, 23, 42, 0.82);
 }
 
 .graph-editor-snap-hint {

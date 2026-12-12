@@ -126,7 +126,6 @@
 
     <div v-else-if="!loadingPage" class="mf-empty-state">
       <strong>当前筛选下暂无任务</strong>
-      <span>点击右上角「＋ 发布思辨任务」即可选择文书与参与学生发起协同研讨。</span>
     </div>
 
     <div v-if="loadingPage || hasMore" class="task-page-status">
