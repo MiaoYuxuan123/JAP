@@ -8,12 +8,27 @@
     <section class="mf-card" style="margin-bottom: 24px">
       <h3 class="guide-subhead">一、五种法律论证关系与图示符号规范</h3>
       <div class="rel-guide-grid">
-        <div v-for="r in relationCards" :key="r.code" class="rel-guide-card">
-          <div class="rel-symbol-badge" :class="r.code.toLowerCase()">{{ r.symbol }}</div>
-          <div>
-            <strong>{{ r.name }}（{{ r.code }}）</strong>
-            <p>{{ r.desc }}</p>
-            <span class="cue">常见文书标志词：{{ r.cues }}</span>
+        <div
+          v-for="r in relationCards"
+          :key="r.code"
+          class="rel-guide-card"
+          :class="[r.code.toLowerCase(), { flipped: flipped[r.code] }]"
+          role="button"
+          tabindex="0"
+          :aria-label="`${r.name}：${r.desc}`"
+          @click="flipped = { ...flipped, [r.code]: !flipped[r.code] }"
+          @keydown.enter.prevent="flipped = { ...flipped, [r.code]: !flipped[r.code] }"
+        >
+          <div class="rel-card-inner">
+            <div class="rel-face rel-front">
+              <div class="rel-symbol-badge">{{ r.symbol }}</div>
+              <strong>{{ r.name }}（{{ r.code }}）</strong>
+            </div>
+            <div class="rel-face rel-back">
+              <strong>{{ r.name }}（{{ r.code }}）</strong>
+              <p>{{ r.desc }}</p>
+              <span class="cue">常见标志词：{{ r.cues }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -48,6 +63,7 @@ import client from '../../api/client'
 
 const loading = ref(false)
 const exemplars = ref([])
+const flipped = ref({})
 
 const relationCards = [
   { code: 'S', symbol: '● →', name: '支持关系', desc: '单一命题或组合/匹配结构为另一结论成立提供正面理由。', cues: '因此、所以、据此认定、综上' },
@@ -83,46 +99,100 @@ onMounted(async () => {
 }
 .rel-guide-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
 }
 .rel-guide-card {
+  position: relative;
+  height: 164px;
+  perspective: 900px;
+  cursor: pointer;
+  outline: none;
+}
+.rel-card-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.45s ease;
+}
+.rel-guide-card:hover .rel-card-inner,
+.rel-guide-card:focus-visible .rel-card-inner,
+.rel-guide-card.flipped .rel-card-inner {
+  transform: rotateY(180deg);
+}
+.rel-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 14px;
+  border: 1px solid #e3e8ef;
+  background: #fff;
+  transition: box-shadow 0.2s ease;
+}
+.rel-guide-card:hover .rel-face {
+  box-shadow: 0 6px 18px rgba(60, 64, 67, 0.12);
+}
+.rel-front {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 12px;
-  padding: 14px;
-  border-radius: 12px;
-  background: #f8fbff;
-  border: 1px solid #e1ecfb;
+}
+.rel-front strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: #202124;
+}
+.rel-back {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 16px;
+}
+.rel-back strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #202124;
+}
+.rel-back p {
+  margin: 0;
+  font-size: 12px;
+  color: #3c4043;
+  line-height: 1.55;
+}
+.rel-back .cue {
+  font-size: 11.5px;
+  color: #5f6368;
 }
 .rel-symbol-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 14px;
-  flex-shrink: 0;
-  background: #e7f0ff;
-  color: #175cd3;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  background: #e8f0fe;
+  color: #1a73e8;
 }
-.rel-symbol-badge.a { background: #fef2f2; color: #b91c1c; }
-.rel-symbol-badge.j, .rel-symbol-badge.m { background: #ecfdf5; color: #047857; }
-.rel-guide-card strong {
-  display: block;
-  font-size: 14.5px;
-  color: var(--mf-navy);
-  margin-bottom: 4px;
+.rel-guide-card.j .rel-symbol-badge { background: #e6f4ea; color: #1e8e3e; }
+.rel-guide-card.m .rel-symbol-badge { background: #c6ece6; color: #0b6b62; }
+.rel-guide-card.a .rel-symbol-badge { background: #fce8e6; color: #d93025; }
+.rel-guide-card.i .rel-symbol-badge { background: #f3e8fd; color: #681da8; }
+@media (max-width: 1180px) {
+  .rel-guide-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
-.rel-guide-card p {
-  margin: 0 0 6px;
-  font-size: 12.5px;
-  color: #475569;
-  line-height: 1.5;
-}
-.cue {
-  font-size: 11.5px;
-  color: #2563eb;
+@media (max-width: 760px) {
+  .rel-guide-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .dict-grid {
