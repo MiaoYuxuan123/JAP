@@ -117,9 +117,8 @@
               {{ f.label }}
             </button>
           </div>
-          <div class="xray-tip-row">
-            <span class="xray-tip">点击原文中的裁判结论句，可追踪其上游完整推理链。</span>
-            <button v-if="spotlightPropId" type="button" class="clear-spot-btn" @click="clearSpotlight">
+          <div v-if="spotlightPropId" class="xray-tip-row">
+            <button type="button" class="clear-spot-btn" @click="clearSpotlight">
               清除聚光 ({{ spotlightPropId }}) ×
             </button>
           </div>
@@ -202,7 +201,6 @@
                       @click="assignTagToActive(opt.code, true)"
                     >
                       <strong>{{ showPlainChinese ? opt.name : opt.code }}</strong>
-                      <small>{{ opt.hint }}</small>
                     </button>
                   </div>
                 </div>
@@ -539,24 +537,24 @@ const tagGroups = [
   {
     groupTitle: '一、大前提 · 一般规范基石（GM）',
     options: [
-      { code: 'GM-L', name: '法律条文', hint: '成文法条直接引用或复述' },
-      { code: 'GM-I', name: '法律解释', hint: '司法解释或法官对条文的推演阐释' },
-      { code: 'GM-C', name: '合同及解释', hint: '双方合同条款约定或解释' },
-      { code: 'GM-M', name: '道德与公序良俗', hint: '诚实信用、公平原则等价值判断' },
-      { code: 'GM-O', name: '其他规范判断', hint: '公司章程、政府批复、政策规章' }
+      { code: 'GM-L', name: '法律条文' },
+      { code: 'GM-I', name: '法律解释' },
+      { code: 'GM-C', name: '合同及解释' },
+      { code: 'GM-M', name: '道德与公序良俗' },
+      { code: 'GM-O', name: '其他规范判断' }
     ]
   },
   {
     groupTitle: '二、小前提 · 案件事实与经验（SF / GF）',
     options: [
-      { code: 'SF', name: '个别事实判断', hint: '本案查明的具体行为、证据或诉辩主张' },
-      { code: 'GF', name: '一般事实判断', hint: '社会常识、交易经验法则' }
+      { code: 'SF', name: '个别事实判断' },
+      { code: 'GF', name: '一般事实判断' }
     ]
   },
   {
     groupTitle: '三、裁判结论 · 本案规范评价（SM）',
     options: [
-      { code: 'SM', name: '个别规范判断', hint: '构成违约、系劳动关系、本院不予支持等定性结论' }
+      { code: 'SM', name: '个别规范判断' }
     ]
   }
 ]
@@ -1521,13 +1519,9 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
 .xray-tip-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   margin-top: 8px;
-}
-.xray-tip {
-  font-size: 12px;
-  color: #80868b;
 }
 .clear-spot-btn {
   flex: none;
@@ -2127,12 +2121,6 @@ watch(() => [route.params.caseCode, route.params.assignmentId, route.params.case
 }
 .tag-choice-btn.selected strong {
   color: #0b57d0;
-}
-.tag-choice-btn small {
-  display: block;
-  font-size: 10.5px;
-  color: #80868b;
-  line-height: 1.35;
 }
 .prop-chips-grid {
   margin-top: 12px;
