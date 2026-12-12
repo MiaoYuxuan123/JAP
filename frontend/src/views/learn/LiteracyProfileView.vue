@@ -1,8 +1,8 @@
 <template>
   <main class="mf-page" v-loading="loading">
     <div class="mf-section-header">
-      <h1 class="mf-page-title">个人法律论证素养画像与易混概念错题本</h1>
-      <button type="button" class="mf-btn-primary" @click="router.push('/learning/cases')">
+      <h1 class="mf-page-title">素养画像</h1>
+      <button type="button" class="mf-cta-btn" @click="router.push('/learning/cases')">
         前往案例库继续实训 →
       </button>
     </div>
@@ -21,10 +21,12 @@
             <polygon :points="studentPolygon" class="radar-data-poly" />
             <circle v-for="(pt, idx) in studentCoords" :key="idx" :cx="pt.x" :cy="pt.y" r="4.5" class="radar-dot" />
             <!-- 四维标签 -->
-            <text x="140" y="22" text-anchor="middle" class="radar-label">要素与法源辨析 {{ profile.elementCapability || 0 }}%</text>
-            <text x="238" y="129" text-anchor="start" class="radar-label">涵摄判断 {{ profile.relationCapability || 0 }}%</text>
-            <text x="140" y="238" text-anchor="middle" class="radar-label">图谱建构 {{ profile.structureCapability || 0 }}%</text>
-            <text x="42" y="129" text-anchor="end" class="radar-label">抗辩审视 {{ profile.evaluationCapability || 0 }}%</text>
+            <text x="140" y="20" text-anchor="middle" class="radar-label">要素与法源辨析 {{ profile.elementCapability || 0 }}%</text>
+            <text x="234" y="118" text-anchor="start" class="radar-label">涵摄判断</text>
+            <text x="234" y="132" text-anchor="start" class="radar-label">{{ profile.relationCapability || 0 }}%</text>
+            <text x="140" y="242" text-anchor="middle" class="radar-label">图谱建构 {{ profile.structureCapability || 0 }}%</text>
+            <text x="46" y="118" text-anchor="end" class="radar-label">抗辩审视</text>
+            <text x="46" y="132" text-anchor="end" class="radar-label">{{ profile.evaluationCapability || 0 }}%</text>
           </svg>
         </div>
         <div class="radar-summary">
@@ -52,13 +54,13 @@
             <p class="mk-quote">“{{ mk.text }}”</p>
             <p class="mk-explain">{{ mk.explanation }}</p>
             <div class="mk-actions">
-              <button v-if="mk.source === 'TEACHING' && mk.submissionId" type="button" class="mf-btn-outline" @click="router.push(`/learning/submissions/${mk.submissionId}`)">
+              <button v-if="mk.source === 'TEACHING' && mk.submissionId" type="button" class="mf-ghost-btn" @click="router.push(`/learning/submissions/${mk.submissionId}`)">
                 查看当次批改
               </button>
-              <button v-else-if="mk.attemptId" type="button" class="mf-btn-outline" @click="router.push(`/learn/report/${mk.attemptId}`)">
+              <button v-else-if="mk.attemptId" type="button" class="mf-ghost-btn" @click="router.push(`/learn/report/${mk.attemptId}`)">
                 定位当次诊断
               </button>
-              <button type="button" class="mf-btn-primary" @click="openMistakePractice(mk)">
+              <button type="button" class="mf-cta-btn" @click="openMistakePractice(mk)">
                 {{ mk.source === 'TEACHING' ? '前往案例订正' : '针对性重练' }}
               </button>
             </div>
