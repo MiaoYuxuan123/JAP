@@ -164,7 +164,7 @@ onMounted(load)
           <template #default="{ row }"><el-button text type="danger" @click="remove(row.id)">移出班级</el-button></template>
         </el-table-column>
       </el-table>
-      <el-pagination v-if="members.length > memberPageSize" v-model:current-page="memberPage" :page-size="memberPageSize" :total="members.length" layout="prev, pager, next, jumper" background class="teaching-pager" style="margin-top:14px" />
+      <el-pagination v-if="members.length" v-model:current-page="memberPage" :page-size="memberPageSize" :total="members.length" layout="prev, pager, next, jumper" background class="teaching-pager" style="margin-top:14px" />
     </section>
   </div>
 </template>
