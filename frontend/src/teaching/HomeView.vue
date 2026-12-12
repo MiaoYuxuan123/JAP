@@ -9,13 +9,14 @@ const { busy, error, run } = useRequest()
 const unreadCount = computed(() => messages.value.filter(m => !m.isRead && !m.read).length)
 async function load() { await run(async () => { const [d, m] = await Promise.all([client.get('/teaching/dashboard'), client.get('/messages')]); data.value = d; messages.value = m.list || [] }) }
 async function openMessage(m) { await client.put(`/messages/${m.id}/read`); const target = messageRoute(m); if (target) router.push(target); else await load() }
+async function markAllRead() { await run(async () => { await client.put('/messages/read-all'); messages.value.forEach(m => { m.isRead = true }) }) }
 function taskOf(m) {
   if (!m?.taskId || !String(m.type || '').startsWith('TEACHING_')) return null
   return (data.value.tasks || []).find(t => String(t.id) === String(m.taskId)) || null
 }
 function messageAction(m) {
   if (m.taskId) return m.isRead || m.read ? '打开任务' : '阅读并打开'
-  return m.isRead || m.read ? '已读' : '标为已读'
+  return m.isRead || m.read ? '' : '标为已读'
 }
 onMounted(load)
 </script>
@@ -23,7 +24,6 @@ onMounted(load)
   <div class="teaching-page home-page" v-loading="busy">
     <header class="teaching-heading">
       <div><h1>{{ auth.user?.realName }}，欢迎回来</h1></div>
-      <el-button @click="load">刷新数据</el-button>
     </header>
     <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
     <div class="teaching-stats">
@@ -46,11 +46,11 @@ onMounted(load)
       <section class="teaching-card message-board">
         <div class="teaching-heading">
           <h2>消息</h2>
-          <el-button v-if="messages.length" text @click="run(async () => { await client.put('/messages/read-all'); messages.forEach(m => m.isRead = true) })">全部已读</el-button>
+          <button v-if="unreadCount" type="button" class="msg-readall" @click="markAllRead">全部已读</button>
         </div>
         <div class="panel-scroll">
           <div v-if="!messages.length" class="teaching-empty">暂无消息</div>
-          <article v-for="m in messages" :key="m.id" class="message-item" :class="{ unread: !m.isRead && !m.read }">
+          <article v-for="m in messages" :key="m.id" class="message-item" :class="{ unread: !(m.isRead || m.read) }">
           <div class="message-item-top">
             <strong>{{ m.title }}</strong>
             <time>{{ formatTime(m.createdAt) }}</time>
@@ -67,7 +67,9 @@ onMounted(load)
           <div v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="message-task">
             <span>关联任务 #{{ m.taskId }}</span>
           </div>
-          <el-button text @click="openMessage(m)">{{ messageAction(m) }}</el-button>
+          <div v-if="messageAction(m)" class="message-foot">
+            <button type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
+          </div>
           </article>
         </div>
       </section>
@@ -171,20 +173,104 @@ onMounted(load)
   color: #681da8;
 }
 
-.home-page .message-board .message-item.unread {
-  margin: 0;
-  padding: 14px 12px;
-  background: #f8f4fe;
-}
-
-/* 统一的内嵌滚动区：滚动条始终在卡片内 */
+/* 消息与近期提交：统一卡片行，条目之间留白一致 */
 .home-page .panel-scroll {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: #dadce0 transparent;
+}
+
+.home-page .recent-board .teaching-row {
+  margin: 0;
+  padding: 13px 16px;
+  border: 1px solid #e8eaed;
+  border-radius: 14px;
+}
+
+.home-page .recent-board .teaching-row:last-child {
+  border-bottom: 1px solid #e8eaed;
+}
+
+.home-page .recent-board .teaching-row strong {
+  color: #0b57d0;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.home-page .message-board .message-item,
+.home-page .message-board .message-item.unread {
+  margin: 0;
+  padding: 14px 16px;
+  background: #ffffff;
+  border: 1px solid #e8eaed;
+  border-radius: 14px;
+}
+
+.home-page .message-board .message-item.unread {
+  background: #f8fbff;
+  border-color: #d2e3fc;
+}
+
+.home-page .message-board .message-item.unread .message-item-top strong::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #1a73e8;
+  vertical-align: 2px;
+}
+
+.home-page .message-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
+.home-page .msg-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.home-page .msg-jump:hover {
+  background: #d3e3fd;
+}
+
+.home-page .msg-readall {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.home-page .msg-readall:hover {
+  background: #d3e3fd;
 }
 
 .home-page .panel-scroll::-webkit-scrollbar {
