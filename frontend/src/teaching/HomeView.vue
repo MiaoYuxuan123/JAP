@@ -280,6 +280,16 @@ onMounted(load)
   height: calc(100vh - 140px);
   min-height: 0;
   overflow: hidden;
+  gap: 14px;
+}
+
+/* 首页标题紧贴指标卡，去掉标题下的空带 */
+.home-page > .teaching-heading {
+  margin-bottom: 0 !important;
+}
+
+.home-page > .teaching-heading h1 {
+  margin-bottom: 0;
 }
 
 .home-page > .teaching-heading,
