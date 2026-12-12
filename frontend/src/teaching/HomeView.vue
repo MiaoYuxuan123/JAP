@@ -483,8 +483,11 @@ onMounted(load)
 
 .home-page .teaching-two > .teaching-card > .teaching-heading {
   flex: none;
+  box-sizing: border-box;
+  height: 64px;
   margin: -24px -24px 12px;
-  padding: 14px 24px;
+  padding: 0 24px;
+  align-items: center;
 }
 
 .home-page .teaching-two > .teaching-card > .teaching-heading h2 {
@@ -674,8 +677,9 @@ onMounted(load)
   }
 
   .home-page .teaching-two > .teaching-card > .teaching-heading {
+    height: 60px;
     margin: -18px -18px 12px;
-    padding: 12px 18px;
+    padding: 0 18px;
   }
 
   .err-bar-grid {
