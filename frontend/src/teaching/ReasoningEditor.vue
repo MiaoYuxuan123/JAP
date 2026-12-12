@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { tagLabels, relationLabels } from './shared'
 import { ElMessage } from 'element-plus'
-const props = defineProps({ modelValue: { type: Object, required: true }, body: { type: String, default: '' }, mode: { type: String, default: 'FULL_GRAPH' }, readonly: Boolean })
+const props = defineProps({ modelValue: { type: Object, required: true }, body: { type: String, default: '' }, mode: { type: String, default: 'FULL_GRAPH' }, readonly: Boolean, columns: Boolean })
 const emit = defineEmits(['update:modelValue'])
 const root = ref(null), selection = ref(null), selectionError = ref(''), dragging = ref(null)
 const propositions = computed(() => props.modelValue.propositions || []), relations = computed(() => props.modelValue.relations || [])
@@ -36,16 +36,118 @@ function changeRel(id, key, value) {
   update(a => a.relations.find(r => r.relId === id)[key] = value)
 }
 function removeRel(id) { update(a => { const deleted = new Set([id]); let changed = true; while (changed) { changed = false; for (const r of a.relations) if (!deleted.has(r.relId) && r.members?.some(m => deleted.has(m))) { deleted.add(r.relId); changed = true } } a.relations = a.relations.filter(r => !deleted.has(r.relId)) }) }
-const nodes = computed(() => [
-  ...propositions.value.map((p, i) => ({ id: p.propId, label: `${p.propId} ${p.text || props.body.slice(p.startPos, p.endPos)}`, x: 120 + (i % 3) * 240, y: 55 + Math.floor(i / 3) * 80, relation: false })),
-  ...relations.value.map((r, i) => ({ id: r.relId, label: `${r.relId} ${relationLabels[r.type] || '待选择'}`, x: 120 + (i % 3) * 240, y: 55 + Math.ceil(propositions.value.length / 3) * 80 + Math.floor(i / 3) * 80, relation: true }))
-].map(n => ({ ...n, ...(props.modelValue.graphPositions?.[n.id] || {}) })))
+const graphWidth = computed(() => props.columns ? 430 : 720)
+const nodes = computed(() => {
+  if (props.columns) return [
+    ...propositions.value.map((p, i) => ({ id: p.propId, label: `${p.propId} ${p.text || props.body.slice(p.startPos, p.endPos)}`, x: 215, y: 36 + i * 64, relation: false })),
+    ...relations.value.map((r, i) => ({ id: r.relId, label: `${r.relId} ${relationLabels[r.type] || '待选择'}`, x: 215, y: 36 + (propositions.value.length + i) * 64, relation: true }))
+  ]
+  return [
+    ...propositions.value.map((p, i) => ({ id: p.propId, label: `${p.propId} ${p.text || props.body.slice(p.startPos, p.endPos)}`, x: 120 + (i % 3) * 240, y: 55 + Math.floor(i / 3) * 80, relation: false })),
+    ...relations.value.map((r, i) => ({ id: r.relId, label: `${r.relId} ${relationLabels[r.type] || '待选择'}`, x: 120 + (i % 3) * 240, y: 55 + Math.ceil(propositions.value.length / 3) * 80 + Math.floor(i / 3) * 80, relation: true }))
+  ].map(n => ({ ...n, ...(props.modelValue.graphPositions?.[n.id] || {}) }))
+})
 const height = computed(() => Math.max(250, ...nodes.value.map(n => n.y + 50)))
 const edges = computed(() => relations.value.flatMap(r => (r.members || []).map((member, i) => ({ from: nodes.value.find(n => n.id === member), to: nodes.value.find(n => n.id === r.relId), target: i === (r.members.length - 1) && ['S', 'A', 'M'].includes(r.type), id: `${r.relId}-${i}` }))).filter(e => e.from && e.to))
 function move(e) { if (!dragging.value || props.readonly) return; const box = e.currentTarget.getBoundingClientRect(); const x = Math.max(60, Math.min(660, (e.clientX - box.left) * 720 / box.width)), y = Math.max(30, Math.min(height.value - 30, (e.clientY - box.top) * height.value / box.height)); update(a => { a.graphPositions ||= {}; a.graphPositions[dragging.value] = { x, y } }) }
 </script>
-<template><div class="teaching-list"><section class="teaching-card"><h2>裁判文书原文</h2><p v-if="segment && !readonly" class="muted">选中原文片段后添加为要素；移动端也可长按选词。</p><div ref="root" class="teaching-body" tabindex="0" aria-label="裁判文书原文" @mouseup="capture" @touchend="capture" @keyup="capture">{{ body }}</div><div v-if="selection" class="teaching-question"><p>已选：{{ selection.text }}</p><el-button type="primary" @click="addSegment">添加要素</el-button></div><p v-if="selectionError" class="teaching-error">{{ selectionError }}</p></section>
-  <section class="teaching-card"><h2>{{ mode === 'LABEL' ? '标签选择' : '文书要素' }}</h2><p v-if="!propositions.length" class="muted">{{ readonly ? '暂无命题' : '请先从原文中选取语义片段。' }}</p><div v-for="p in propositions" :key="p.propId" class="teaching-question"><p><strong>{{ p.propId }}</strong> {{ p.text || body.slice(p.startPos, p.endPos) }}</p><div class="teaching-actions"><el-select v-if="mode !== 'SEGMENTATION'" :model-value="p.tag" :disabled="readonly || mode === 'RELATION'" placeholder="选择命题性质" :aria-label="`${p.propId} 的标签`" style="width:220px" @update:model-value="changeProp(p.propId, $event)"><el-option v-for="(label, value) in tagLabels" :key="value" :label="`${value} · ${label}`" :value="value" /></el-select><span class="muted">原文 {{ p.startPos }}—{{ p.endPos }}</span><el-button v-if="segment && !readonly" text type="danger" @click="removeProp(p.propId)">移除</el-button></div></div></section>
-  <section v-if="full || mode === 'RELATION'" class="teaching-card"><div class="teaching-heading"><h2>论证关系与图示</h2><el-button v-if="full && !readonly" @click="addRelation">添加关系</el-button></div><p class="muted">S 支持、A 反驳、J 组合、M 匹配、I 同一；有向关系按成员顺序由理由指向结论。关系可引用其他关系。S、A、M 必须恰好有两个成员；J、I 允许两个及以上成员。</p><div v-for="r in relations" :key="r.relId" class="teaching-question"><h3>{{ r.relId }}</h3><div class="teaching-actions"><el-select :model-value="r.type" :disabled="readonly" placeholder="选择关系" :aria-label="`${r.relId} 的关系类型`" style="width:160px" @update:model-value="changeRel(r.relId, 'type', $event)"><el-option v-for="(label, value) in relationLabels" :key="value" :label="`${value} · ${label}`" :value="value" :disabled="['S', 'A', 'M'].includes(value) && r.members?.length > 2" /></el-select><el-select v-if="full" :model-value="r.members" multiple :multiple-limit="['J', 'I'].includes(r.type) ? 0 : 2" :disabled="readonly" :aria-label="`${r.relId} 的成员和方向`" placeholder="按顺序选择节点" style="min-width:240px;flex:1" @update:model-value="changeRel(r.relId, 'members', $event)"><el-option v-for="n in nodes.filter(n => n.id !== r.relId)" :key="n.id" :label="n.label.slice(0, 35)" :value="n.id" /></el-select><span v-else>{{ r.members?.join(' → ') }}</span><el-button v-if="mode === 'RELATION' && !readonly" @click="changeRel(r.relId, 'members', [...r.members].reverse())">反转方向</el-button><el-button v-if="full && !readonly" text type="danger" @click="removeRel(r.relId)">移除</el-button></div><p class="muted">{{ r.type || '?' }}（{{ r.members?.join('，') }}）</p></div>
-    <svg v-if="nodes.length" class="teaching-graph" :style="{ height: `${Math.min(height, 500)}px` }" :viewBox="`0 0 720 ${height}`" role="img" aria-label="法律论证结构图，可拖动节点" @pointermove="move" @pointerup="dragging = null" @pointerleave="dragging = null"><defs><marker id="teaching-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="#779ac6" /></marker></defs><line v-for="e in edges" :key="e.id" :x1="e.target ? e.to.x : e.from.x" :y1="e.target ? e.to.y : e.from.y" :x2="e.target ? e.from.x : e.to.x" :y2="e.target ? e.from.y : e.to.y" marker-end="url(#teaching-arrow)" /><g v-for="n in nodes" :key="n.id" style="cursor:move" @pointerdown.prevent="dragging = n.id"><rect :x="n.x - 90" :y="n.y - 16" width="180" height="34" :rx="n.relation ? 17 : 5" :fill="n.relation ? '#e6f4ea' : '#e8f0fe'" stroke="#9ab7d9" /><text :x="n.x" :y="n.y + 5" text-anchor="middle">{{ n.label.slice(0, 19) }}</text></g></svg>
-  </section></div></template>
+<template>
+  <div v-if="columns" class="re-columns">
+    <section class="teaching-card re-col">
+      <h2>裁判文书原文</h2>
+      <div class="teaching-body re-paper">{{ body }}</div>
+    </section>
+    <section class="teaching-card re-col">
+      <h2>文书要素</h2>
+      <div class="re-col-scroll">
+        <div v-for="p in propositions" :key="p.propId" class="re-prop">
+          <p class="re-prop-text"><strong>{{ p.propId }}</strong> {{ p.text || body.slice(p.startPos, p.endPos) }}</p>
+          <div class="re-prop-meta">
+            <span v-if="p.tag" class="re-tag" :class="`t-${p.tag.slice(0, 2)}`">{{ p.tag }} · {{ tagLabels[p.tag] || p.tag }}</span>
+            <span v-else class="re-tag t-empty">待定性</span>
+            <span class="re-offset">原文 {{ p.startPos }}—{{ p.endPos }}</span>
+          </div>
+        </div>
+        <p v-if="!propositions.length" class="re-empty">暂无要素</p>
+      </div>
+    </section>
+    <section class="teaching-card re-col">
+      <h2>论证关系与图示</h2>
+      <div class="re-col-scroll">
+        <div v-for="r in relations" :key="r.relId" class="re-rel">
+          <div class="re-rel-head"><strong>{{ r.relId }}</strong><span class="re-tag t-rel">{{ r.type }} · {{ relationLabels[r.type] || '待选择' }}</span></div>
+          <p class="re-rel-members">{{ r.members?.join(' → ') || '暂无成员' }}</p>
+        </div>
+        <p v-if="!relations.length" class="re-empty">暂无关系</p>
+        <svg v-if="nodes.length" class="teaching-graph re-graph" :style="{ aspectRatio: `${graphWidth} / ${height}` }" :viewBox="`0 0 ${graphWidth} ${height}`" role="img" aria-label="法律论证结构图">
+          <defs><marker id="teaching-arrow-columns" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="#779ac6" /></marker></defs>
+          <line v-for="e in edges" :key="e.id" :x1="e.target ? e.to.x : e.from.x" :y1="e.target ? e.to.y : e.from.y" :x2="e.target ? e.from.x : e.to.x" :y2="e.target ? e.from.y : e.to.y" marker-end="url(#teaching-arrow-columns)" />
+          <g v-for="n in nodes" :key="n.id"><rect :x="n.x - 90" :y="n.y - 16" width="180" height="34" :rx="n.relation ? 17 : 5" :fill="n.relation ? '#e6f4ea' : '#e8f0fe'" stroke="#9ab7d9" /><text :x="n.x" :y="n.y + 5" text-anchor="middle">{{ n.label.slice(0, 19) }}</text></g>
+        </svg>
+      </div>
+    </section>
+  </div>
+  <div v-else class="teaching-list">
+    <section class="teaching-card">
+      <h2>裁判文书原文</h2>
+      <div ref="root" class="teaching-body" tabindex="0" aria-label="裁判文书原文" @mouseup="capture" @touchend="capture" @keyup="capture">{{ body }}</div>
+      <div v-if="selection" class="teaching-question"><p>已选：{{ selection.text }}</p><el-button type="primary" @click="addSegment">添加要素</el-button></div>
+      <p v-if="selectionError" class="teaching-error">{{ selectionError }}</p>
+    </section>
+    <section class="teaching-card">
+      <h2>{{ mode === 'LABEL' ? '标签选择' : '文书要素' }}</h2>
+      <div v-for="p in propositions" :key="p.propId" class="teaching-question">
+        <p><strong>{{ p.propId }}</strong> {{ p.text || body.slice(p.startPos, p.endPos) }}</p>
+        <div class="teaching-actions">
+          <el-select v-if="mode !== 'SEGMENTATION'" :model-value="p.tag" :disabled="readonly || mode === 'RELATION'" placeholder="选择命题性质" :aria-label="`${p.propId} 的标签`" style="width:220px" @update:model-value="changeProp(p.propId, $event)"><el-option v-for="(label, value) in tagLabels" :key="value" :label="`${value} · ${label}`" :value="value" /></el-select>
+          <span class="muted">原文 {{ p.startPos }}—{{ p.endPos }}</span>
+          <el-button v-if="segment && !readonly" text type="danger" @click="removeProp(p.propId)">移除</el-button>
+        </div>
+      </div>
+    </section>
+    <section v-if="full || mode === 'RELATION'" class="teaching-card">
+      <div class="teaching-heading"><h2>论证关系与图示</h2><el-button v-if="full && !readonly" @click="addRelation">添加关系</el-button></div>
+      <div v-for="r in relations" :key="r.relId" class="teaching-question">
+        <h3>{{ r.relId }}</h3>
+        <div class="teaching-actions">
+          <el-select :model-value="r.type" :disabled="readonly" placeholder="选择关系" :aria-label="`${r.relId} 的关系类型`" style="width:160px" @update:model-value="changeRel(r.relId, 'type', $event)"><el-option v-for="(label, value) in relationLabels" :key="value" :label="`${value} · ${label}`" :value="value" :disabled="['S', 'A', 'M'].includes(value) && r.members?.length > 2" /></el-select>
+          <el-select v-if="full" :model-value="r.members" multiple :multiple-limit="['J', 'I'].includes(r.type) ? 0 : 2" :disabled="readonly" :aria-label="`${r.relId} 的成员和方向`" placeholder="按顺序选择节点" style="min-width:240px;flex:1" @update:model-value="changeRel(r.relId, 'members', $event)"><el-option v-for="n in nodes.filter(n => n.id !== r.relId)" :key="n.id" :label="n.label.slice(0, 35)" :value="n.id" /></el-select>
+          <span v-else>{{ r.members?.join(' → ') }}</span>
+          <el-button v-if="mode === 'RELATION' && !readonly" @click="changeRel(r.relId, 'members', [...r.members].reverse())">反转方向</el-button>
+          <el-button v-if="full && !readonly" text type="danger" @click="removeRel(r.relId)">移除</el-button>
+        </div>
+        <p class="muted">{{ r.type || '?' }}（{{ r.members?.join('，') }}）</p>
+      </div>
+      <svg v-if="nodes.length" class="teaching-graph" :style="{ height: `${Math.min(height, 500)}px` }" :viewBox="`0 0 720 ${height}`" role="img" aria-label="法律论证结构图，可拖动节点" @pointermove="move" @pointerup="dragging = null" @pointerleave="dragging = null"><defs><marker id="teaching-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="#779ac6" /></marker></defs><line v-for="e in edges" :key="e.id" :x1="e.target ? e.to.x : e.from.x" :y1="e.target ? e.to.y : e.from.y" :x2="e.target ? e.from.x : e.to.x" :y2="e.target ? e.from.y : e.to.y" marker-end="url(#teaching-arrow)" /><g v-for="n in nodes" :key="n.id" style="cursor:move" @pointerdown.prevent="dragging = n.id"><rect :x="n.x - 90" :y="n.y - 16" width="180" height="34" :rx="n.relation ? 17 : 5" :fill="n.relation ? '#e6f4ea' : '#e8f0fe'" stroke="#9ab7d9" /><text :x="n.x" :y="n.y + 5" text-anchor="middle">{{ n.label.slice(0, 19) }}</text></g></svg>
+    </section>
+  </div>
+</template>
+<style scoped>
+.re-columns { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 0.92fr) minmax(0, 1.16fr); gap: 18px; align-items: stretch; }
+.re-col { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 248px); min-height: 420px; padding: 18px 20px; }
+.re-col h2 { flex: none; margin: 0 0 10px; }
+.re-col-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.re-paper { flex: 1; min-height: 0; max-height: none; }
+.re-prop { padding: 10px 0; border-bottom: 1px solid #eef0f3; }
+.re-prop:last-of-type { border-bottom: 0; }
+.re-prop-text { margin: 0 0 6px; line-height: 1.7; font-size: 14px; color: #202124; overflow-wrap: anywhere; }
+.re-prop-text strong { color: #174ea6; margin-right: 2px; }
+.re-prop-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.re-offset { color: #9aa0a6; font-size: 11.5px; }
+.re-tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #e8f0fe; color: #1a73e8; }
+.re-tag.t-SF { background: #e6f4ea; color: #1e8e3e; }
+.re-tag.t-GF { background: #c6ece6; color: #0b6b62; }
+.re-tag.t-SM { background: #fef7e0; color: #b06000; }
+.re-tag.t-empty { background: #f1f3f4; color: #5f6368; }
+.re-tag.t-rel { background: #e6f4ea; color: #1e8e3e; }
+.re-rel { padding: 10px 0; border-bottom: 1px solid #eef0f3; }
+.re-rel-head { display: flex; align-items: center; gap: 8px; }
+.re-rel-head strong { color: #174ea6; }
+.re-rel-members { margin: 6px 0 0; color: #3c4043; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.re-graph { width: 100%; height: auto; margin-top: 12px; }
+.re-empty { padding: 18px 0; text-align: center; color: #9aa0a6; font-size: 13px; }
+@media (max-width: 1000px) {
+  .re-columns { grid-template-columns: 1fr; }
+  .re-col { height: auto; max-height: 65vh; }
+}
+</style>

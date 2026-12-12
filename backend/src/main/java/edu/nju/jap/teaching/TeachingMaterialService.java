@@ -13,21 +13,22 @@ public class TeachingMaterialService {
     public List<Map<String,Object>> list(User u){
         String access=admin(u)?"1=1":teacher(u)?"(published=1 OR owner_id="+u.id+")":"published=1";
         var rows=s.list("SELECT id,owner_id,title,case_no,tags_json,published,archived,revision,seed_code FROM teaching_material WHERE "+access+" ORDER BY id");
-        for(var r:rows){r.put("tags",s.strings(r.remove("tagsJson")));r.put("published",yes(r.get("published")));r.put("archived",yes(r.get("archived")));r.put("canEdit",admin(u)||teacher(u)&&num(r.get("ownerId"))==u.id);}return rows;
+        for(var r:rows){r.put("tags",s.strings(r.remove("tagsJson")));r.put("published",yes(r.get("published")));r.put("archived",yes(r.get("archived")));r.put("canEdit",admin(u)||teacher(u)&&num(r.get("ownerId"))==u.id);r.put("studied",hasStudied(u,num(r.get("id"))));}return rows;
     }
     public Map<String,Object> detail(User u,long id){
         var r=s.one("SELECT * FROM teaching_material WHERE id=?",id);
         boolean owns=admin(u)||teacher(u)&&num(r.get("ownerId"))==u.id;
         if(!owns&&(!yes(r.get("published"))||yes(r.get("archived"))))throw error(403,"该素材尚未发布或已归档");
         r.put("tags",s.strings(r.remove("tagsJson")));r.put("standard",s.map(r.remove("standardJson")));
-        r.put("published",yes(r.get("published")));r.put("archived",yes(r.get("archived")));r.put("canEdit",owns);return r;
+        r.put("published",yes(r.get("published")));r.put("archived",yes(r.get("archived")));r.put("canEdit",owns);r.put("studied",hasStudied(u,num(r.get("id"))));return r;
     }
     @Transactional public void study(User u,long id){
         if(teacher(u))throw error(400,"请使用学生账号记录学习进度");detail(u,id);
         s.one("SELECT id FROM teaching_material WHERE id=? FOR UPDATE",id);
-        if(s.db.queryForObject("SELECT COUNT(*) FROM teaching_study WHERE user_id=? AND material_id=?",Integer.class,u.id,id)==0)
+        if(!hasStudied(u,id))
             s.db.update("INSERT INTO teaching_study(user_id,material_id) VALUES(?,?)",u.id,id);
     }
+    boolean hasStudied(User u,long id){return s.db.queryForObject("SELECT COUNT(*) FROM teaching_study WHERE user_id=? AND material_id=?",Integer.class,u.id,id)>0;}
     @Transactional public Map<String,Object> save(User u,Long id,Map<String,Object> b){
         requireTeacher(u);String title=required(b,"title",255),body=str(b,"body");if(body.isBlank()||body.length()>1_000_000)throw error(400,"正文须为1—1000000字");
         String caseNo=str(b,"caseNo");if(caseNo.length()>128)throw error(400,"案号过长");
