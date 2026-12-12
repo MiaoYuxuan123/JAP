@@ -165,7 +165,6 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
     <header class="teaching-heading">
       <div>
         <h1>案例库</h1>
-        <p class="muted">{{ teacher ? '管理教学标准案例与示范答案，公开后学生可直接透视精读或自选练习。' : '浏览法学院权威示范案例，支持说理透视精读与阶梯式自选实训。' }}</p>
       </div>
       <RouterLink v-if="teacher" to="/teaching/materials/new"><el-button type="primary">新建案例</el-button></RouterLink>
     </header>
@@ -178,8 +177,14 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
           <el-option v-for="t in tags" :key="t" :label="t" :value="t" />
         </el-select>
         <el-button type="primary" native-type="submit" @click="view = 'list'">搜索</el-button>
-        <el-button :type="view === 'list' ? 'primary' : ''" plain @click="view = 'list'">列表</el-button>
-        <el-button :type="view === 'graph' ? 'primary' : ''" plain @click="showGraph">相似文书图谱</el-button>
+        <div class="mf-lock-pills lib-view-switch" role="tablist" aria-label="切换案例列表与相似文书图谱">
+          <button type="button" class="mf-lock-pill" :class="{ active: view === 'list' }" @click="view = 'list'">
+            列表 <span class="mf-lock-count">{{ results.length }}</span>
+          </button>
+          <button type="button" class="mf-lock-pill" :class="{ active: view === 'graph' }" @click="showGraph">
+            相似文书图谱
+          </button>
+        </div>
       </form>
     </section>
 
@@ -343,6 +348,21 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
 </template>
 
 <style scoped>
+.teaching-page {
+  gap: 16px;
+}
+.teaching-page h1 {
+  margin-bottom: 0;
+}
+.lib-view-switch {
+  margin-left: auto;
+}
+.lib-actions {
+  justify-content: center;
+}
+.lib-actions :deep(.el-button) {
+  border-radius: 999px;
+}
 .lib-card {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
