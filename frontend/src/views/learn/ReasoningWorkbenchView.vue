@@ -1,19 +1,20 @@
 <template>
   <div class="wb-root" v-loading="loading">
-    <!-- 顶部：标题 + 模式切换 + 操作 -->
+    <!-- 顶部：与协同标注 AnnotateView / SegmentView 统一 M3 顶栏规范 -->
     <header class="wb-header">
       <div class="wb-header-row">
         <div class="wb-header-left">
           <button type="button" class="wb-back-btn" @click="goBack">
-            <ArrowLeft :size="16" /> {{ route.params.assignmentId ? '返回任务' : '返回案例库' }}
+            <ArrowLeft :size="15" /> {{ route.params.assignmentId ? '返回任务' : '返回案例库' }}
           </button>
+          <span class="mf-wb-badge">
+            {{ caseData.difficulty || (modes.find(m => m.key === currentMode)?.label) || '法学实训' }}
+          </span>
           <div class="wb-title-block">
-            <div class="wb-title-meta">
-              <span class="wb-case-code">{{ caseData.caseCode }}</span>
-              <span v-if="caseData.difficulty" class="wb-level-chip">{{ caseData.difficulty }}</span>
-              <span v-if="route.params.assignmentId && caseData.deadline" class="wb-deadline-chip">截止 {{ formatTime(caseData.deadline) }}</span>
-            </div>
-            <h1>{{ caseData.title }}</h1>
+            <h1 :title="caseData.title">{{ caseData.title }}</h1>
+            <span v-if="route.params.assignmentId && caseData.deadline" class="wb-deadline-chip">
+              截止 {{ formatTime(caseData.deadline) }}
+            </span>
           </div>
         </div>
 
@@ -57,10 +58,10 @@
           </button>
           <template v-if="currentMode !== 'XRAY'">
             <button type="button" class="wb-icon-btn" :disabled="isReadonly || !undoStack.length" title="撤回" aria-label="撤回" @click="undo">
-              <Undo2 :size="16" />
+              <Undo2 :size="15" />
             </button>
             <button type="button" class="wb-icon-btn" :disabled="isReadonly || !redoStack.length" title="重做" aria-label="重做" @click="redo">
-              <Redo2 :size="16" />
+              <Redo2 :size="15" />
             </button>
             <button
               v-if="isReadonly && caseData.latestSubmissionId"
@@ -1449,88 +1450,72 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 </script>
 
 <style scoped>
-/* ===== 工作台整体：锁定一屏，双栏内部滚动 ===== */
+/* ===== 工作台整体：对齐协同标注 M3 全屏顶栏 + 双栏工作区 ===== */
 .wb-root {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px 24px 20px;
+  gap: 0;
+  padding: 0;
   background: #f8f9fa;
-  color: #1f1f1f;
+  color: #202124;
   overflow: hidden;
 }
 
-/* ===== 顶部白色单卡：返回 / 标题 / 模式 / 操作 ===== */
+/* ===== 顶部通栏白色工作条（对齐 AnnotateView / SegmentView） ===== */
 .wb-header {
   flex: none;
   background: #fff;
-  border: 1px solid #e0e3e7;
-  border-radius: 16px;
-  padding: 14px 20px 12px;
+  border-bottom: 1px solid #dadce0;
 }
 .wb-header-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.wb-header-left {
-  flex: 1;
+  min-height: 60px;
+  padding: 10px 20px;
   display: flex;
   align-items: center;
   gap: 14px;
-  min-width: 0;
+  flex-wrap: wrap;
+}
+.wb-header-left {
+  flex: 1 1 300px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
 }
 .wb-back-btn {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 34px;
-  padding: 0 13px;
+  height: 36px;
+  padding: 0 16px;
   border: 1px solid #dadce0;
   border-radius: 999px;
   background: #fff;
-  color: #0b57d0;
-  font-size: 13px;
+  color: #1a73e8;
+  font-size: 13.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 .wb-back-btn:hover {
-  background: #f1f3f4;
+  background: #f8f9fa;
+  color: #174ea6;
 }
 .wb-title-block {
   flex: 1;
-  min-width: 0;
-}
-.wb-title-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 1px;
-}
-.wb-case-code {
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: #5f6368;
-  font-family: ui-monospace, "Roboto Mono", monospace;
-}
-.wb-level-chip {
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #e8f0fe;
-  color: #0b57d0;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 18px;
+  gap: 10px;
+  min-width: 0;
 }
 .wb-title-block h1 {
   margin: 0;
-  font-family: "Mingfa Serif", "Noto Serif SC", "Songti SC", "SimSun", serif;
-  font-size: 19px;
-  font-weight: 650;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
   color: #202124;
   white-space: nowrap;
   overflow: hidden;
@@ -1550,10 +1535,10 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 .wb-mode-btn {
   border: 0;
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 6px 14px;
   background: transparent;
   color: #5f6368;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -1566,50 +1551,56 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   background: #fff;
   color: #0b57d0;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.18);
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.25);
 }
 
 .wb-actions {
   margin-left: auto;
-  flex: none;
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
 }
 .wb-semantic-switch {
-  margin-right: 4px;
+  margin-right: 2px;
+  flex-shrink: 0;
 }
 .wb-tool-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 14px;
+  height: 36px;
+  padding: 0 15px;
   border: 1px solid #dadce0;
   border-radius: 999px;
   background: #fff;
-  color: #3c4043;
+  color: #1a73e8;
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 .wb-tool-btn:hover {
-  background: #f1f3f4;
+  background: #f8f9fa;
+  color: #174ea6;
 }
 .wb-icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   border: 1px solid #dadce0;
   background: #fff;
   display: grid;
   place-items: center;
-  color: #3c4043;
+  color: #1a73e8;
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 .wb-icon-btn:hover:not(:disabled) {
-  background: #f1f3f4;
+  background: #f8f9fa;
 }
 .wb-icon-btn:disabled {
   opacity: 0.35;
@@ -1619,14 +1610,16 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 18px;
+  height: 36px;
+  padding: 0 20px;
   border: 0;
   border-radius: 999px;
   background: #1a73e8;
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background 0.15s ease;
 }
@@ -1644,12 +1637,13 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr);
-  gap: 16px;
+  gap: 14px;
+  padding: 14px 16px 16px;
 }
 
 .wb-panel {
   background: #fff;
-  border: 1px solid #e0e3e7;
+  border: 1px solid #dadce0;
   border-radius: 16px;
 }
 
@@ -2460,6 +2454,25 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   background: transparent;
 }
 
+@media (max-width: 1280px) {
+  .wb-header-row {
+    gap: 10px 14px;
+    padding: 10px 16px;
+  }
+  .wb-header-left {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .wb-actions {
+    flex: 1 1 auto;
+    width: 100%;
+    margin-left: 0;
+    padding-top: 8px;
+    border-top: 1px solid #f1f3f4;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 1080px) {
   .wb-root {
     height: auto;
@@ -2485,6 +2498,44 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   }
 }
 
+@media (max-width: 640px) {
+  .wb-header-row {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .wb-header-left {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .wb-title-block {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .wb-title-block h1 {
+    white-space: normal;
+    line-height: 1.35;
+  }
+  .wb-mode-switcher {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .wb-actions {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .wb-tool-btn,
+  .wb-submit-btn,
+  .wb-back-btn {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+  .wb-submit-btn {
+    margin-left: auto;
+  }
+}
+
 .wb-deadline-chip {
   font-size: 11.5px;
   font-weight: 500;
@@ -2492,6 +2543,8 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   border-radius: 999px;
   background: #e8f0fe;
   color: #174ea6;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .wb-save-pill {
   height: 30px;
@@ -2501,6 +2554,8 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   background: #f8f9fa;
   color: #5f6368;
   font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: default;
 }
 .wb-save-pill.saved {
@@ -2515,13 +2570,14 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   cursor: pointer;
 }
 .wb-readonly-bar {
-  margin-top: 10px;
+  margin-top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 14px;
-  border-radius: 10px;
+  padding: 8px 20px;
+  border-top: 1px solid #fde293;
+  border-radius: 0;
   background: #fef7e0;
   border: 1px solid #fde293;
   color: #8f4e00;

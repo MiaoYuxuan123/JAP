@@ -1,0 +1,736 @@
+import { tagLabels, relationLabels } from './shared'
+
+export const ALL_TAG_OPTIONS = [
+  { code: 'GM-L', label: '法律条文', short: '制定法明确条文', group: 'GM' },
+  { code: 'GM-I', label: '法律解释', short: '司法解释与指导规则', group: 'GM' },
+  { code: 'GM-C', label: '合同约定', short: '当事人协议条款', group: 'GM' },
+  { code: 'GM-U', label: '习惯惯例', short: '交易习惯与行业惯例', group: 'GM' },
+  { code: 'GM-P', label: '法律原则', short: '诚实信用、公序良俗等原则', group: 'GM' },
+  { code: 'GM-T', label: '法学理论', short: '法理通说与学理规则', group: 'GM' },
+  { code: 'GM', label: '一般规范', short: '通用大前提规范', group: 'GM' },
+  { code: 'SF', label: '个别事实', short: '本案查明的具体事件与证据', group: 'SF' },
+  { code: 'GF', label: '一般事实', short: '生活常理与普遍经验法则', group: 'GF' },
+  { code: 'SM', label: '个别规范', short: '法院对本案权利义务的定性/结论', group: 'SM' }
+]
+
+export const ALL_RELATION_OPTIONS = [
+  { code: 'S', label: '支持', desc: '前提推导出或印证结论（有向）', directed: true },
+  { code: 'A', label: '反对', desc: '抗辩、反驳或削弱对方主张（有向）', directed: true },
+  { code: 'C', label: '组合', desc: '多个前提共同结合构成完整理由', directed: false },
+  { code: 'M', label: '匹配', desc: '事实要件与规范要件一一涵摄对应', directed: false },
+  { code: 'I', label: '同一', desc: '不同表述指向同一事实或规范含义', directed: false }
+]
+
+export const REVIEW_TOPICS = [
+  {
+    key: 'label',
+    title: '要素定性',
+    subtitle: '区分案件事实（SF/GF）、一般规范（GM）与裁判结论（SM）',
+    practiceLabel: '单题重选标签',
+    interactive: true
+  },
+  {
+    key: 'source',
+    title: '法源辨析',
+    subtitle: '精准辨别法律条文、司法解释、合同约定、习惯与法律原则',
+    practiceLabel: '法源辨析单题',
+    interactive: true
+  },
+  {
+    key: 'relation',
+    title: '逻辑关系',
+    subtitle: '判断前提与结论之间的支持、反对、组合、匹配与同一关系',
+    practiceLabel: '关系与方向判断',
+    interactive: true
+  },
+  {
+    key: 'segment',
+    title: '命题切分',
+    subtitle: '校准独立命题起止边界，避免漏划主语或误划背景叙述',
+    practiceLabel: '字级差异复盘',
+    interactive: true
+  }
+]
+
+const PAIR_HINTS = {
+  'SF->SM': '客观发生的行为或证据内容属于「个别事实 (SF)」，而法院结合法律作出的权利义务定性或裁判结论属于「个别规范 (SM)」。',
+  'SM->SF': '该句仅在陈述当事人的客观行为或查明事实，尚未作出法律效力评价，应归为「个别事实 (SF)」。',
+  'GM-L->GM-I': '成文法典及单行法原文归入「法律条文 (GM-L)」，最高法司法解释、会议纪要或解释性规则归入「法律解释 (GM-I)」。',
+  'GM-I->GM-L': '该句直接援引制定法明确条文，属于「法律条文 (GM-L)」，而非司法解释 (GM-I)。',
+  'GM-C->SM': '合同条款本身对双方具有一般性约束，是大前提「合同约定 (GM-C)」；具体到违约责任归属的判定才是「个别规范 (SM)」。',
+  'SM->GM-C': '此处是在援引双方合同中的约定条款作为裁判依据，属于「合同约定 (GM-C)」，而非最终结论 (SM)。',
+  'SF->GF': '具体个案中发生的特定事件为「个别事实 (SF)」，不特定于个案的社会常理或普遍经验法则才属于「一般事实 (GF)」。',
+  'GF->SF': '该句描述的是本案特定当事人的具体经过，属于「个别事实 (SF)」，而非普遍生活经验 (GF)。',
+  'GM-L->GM-C': '该依据来源于当事人签订的协议约定，属于「合同约定 (GM-C)」，而非国家制定法条文 (GM-L)。',
+  'GM-C->GM-L': '该依据来源于国家制定法条文，属于「法律条文 (GM-L)」，而非双方合同约定 (GM-C)。'
+}
+
+export function formatTagName(code) {
+  const c = String(code || '').trim()
+  if (!c || c === '未作答') return '未选择标签'
+  return tagLabels[c] ? `${tagLabels[c]}（${c}）` : c
+}
+
+export function formatTagShort(code) {
+  const c = String(code || '').trim()
+  if (!c || c === '未作答') return '未作答'
+  return tagLabels[c] ? tagLabels[c] : c
+}
+
+export function formatRelExpr(raw) {
+  const s = String(raw || '').trim()
+  if (!s || s === '遗漏' || s === '未作答') return s || '未作答'
+  const m = s.match(/^([A-Z]+)\s*\[(.+)\]$/)
+  if (!m) return s
+  const type = m[1]
+  const name = relationLabels[type] || type
+  return `${name}（${type}）[ ${m[2]} ]`
+}
+
+export function toneClass(tag) {
+  const t = String(tag || '')
+  if (!t) return 'tone-empty'
+  if (t.startsWith('GM')) return 'tone-gm'
+  if (t === 'SF') return 'tone-sf'
+  if (t === 'GF') return 'tone-gf'
+  return 'tone-sm'
+}
+
+export function spanIoU(a, b) {
+  if (!a || !b) return 0
+  const inter = Math.max(0, Math.min(a.endPos, b.endPos) - Math.max(a.startPos, b.startPos))
+  if (inter <= 0) return 0
+  const union = (a.endPos - a.startPos) + (b.endPos - b.startPos) - inter
+  return union > 0 ? inter / union : 0
+}
+
+export function buildCharDiff(body, stu, std) {
+  const minS = Math.max(0, Math.min(stu.startPos, std.startPos))
+  const maxE = Math.min(body.length, Math.max(stu.endPos, std.endPos))
+  const runs = []
+  let extraChars = 0
+  let missedChars = 0
+  for (let i = minS; i < maxE; i++) {
+    const inStu = i >= stu.startPos && i < stu.endPos
+    const inStd = i >= std.startPos && i < std.endPos
+    const kind = inStu && inStd ? 'same' : inStu ? 'extra' : 'missed'
+    if (kind === 'extra') extraChars++
+    if (kind === 'missed') missedChars++
+    const ch = body[i]
+    if (runs.length && runs[runs.length - 1].kind === kind) {
+      runs[runs.length - 1].text += ch
+    } else {
+      runs.push({ kind, text: ch })
+    }
+  }
+  const parts = []
+  if (missedChars > 0) parts.push(`漏划 ${missedChars} 字`)
+  if (extraChars > 0) parts.push(`多划 ${extraChars} 字`)
+  let positionHint = ''
+  if (stu.startPos > std.startPos && stu.endPos < std.endPos) {
+    positionHint = '首尾均不完整'
+  } else if (stu.startPos > std.startPos) {
+    positionHint = '句首主体或限定语未划全'
+  } else if (stu.endPos < std.endPos) {
+    positionHint = '句尾表述未划全'
+  } else if (stu.startPos < std.startPos) {
+    positionHint = '句首多带入了上下文文字'
+  } else if (stu.endPos > std.endPos) {
+    positionHint = '句尾多带入了后续内容'
+  }
+  return {
+    runs,
+    extraChars,
+    missedChars,
+    minS,
+    maxE,
+    deltaSummary: parts.join('，') || '起止位置偏移',
+    conciseSummary: [parts.join('，'), positionHint].filter(Boolean).join('，')
+  }
+}
+
+export function buildExcerpt(body, start, end, radius = 110) {
+  if (!body || start < 0 || end <= start || end > body.length) return null
+  const sliceStart = Math.max(0, start - radius)
+  const sliceEnd = Math.min(body.length, end + radius)
+  const paragraphNo = body.slice(0, start).split(/\n+/).length
+  const percent = Math.max(1, Math.min(100, Math.round(((start + 1) / Math.max(1, body.length)) * 100)))
+  return {
+    paragraphNo,
+    percent,
+    leadingEllipsis: sliceStart > 0,
+    trailingEllipsis: sliceEnd < body.length,
+    beforeText: body.slice(sliceStart, start),
+    targetText: body.slice(start, end),
+    afterText: body.slice(end, sliceEnd)
+  }
+}
+
+export function buildTagExplanation(stuCode, stdCode, text = '', stdProp = null) {
+  if (stdProp?.rationale) return String(stdProp.rationale)
+  if (stdProp?.explanation) return String(stdProp.explanation)
+
+  const t = String(text || '')
+  const cues = []
+
+  if (stdCode === 'SM') {
+    const m = t.match(/(据此|本院认为|本院认定|依法认定|应当|有权|无权|不予支持|予以支持|构成|成立|无效|承担.*责任|存在.*关系)/)
+    if (m) cues.push(`句中出现「${m[1]}」，体现了法院结合规范对本案作出的具体法律定性或裁判结论，属于「个别规范判断 (SM)」。`)
+  } else if (stdCode === 'SF') {
+    const m = t.match(/(签订|约定|支付|提交|发生|收到|提供|工作|系.*公司|于\d{4}年)/)
+    if (m) cues.push(`句中「${m[1]}」描述的是本案查明的客观经过或证据事实，不直接作法律效力评价，属于「个别事实判断 (SF)」。`)
+  } else if (stdCode === 'GM-L') {
+    const m = t.match(/(第[一二三四五六七八九十百千\d]+条|民法典|劳动法|合同法|公司法|法规|法律规定)/)
+    if (m) cues.push(`句中明确援引了制定法条文「${m[1]}」，属于大前提中的「法律条文 (GM-L)」。`)
+  } else if (stdCode === 'GM-I') {
+    const m = t.match(/(司法解释|最高人民法院|规定|解释|批复|意见|指导案例)/)
+    if (m) cues.push(`句中引用的「${m[1]}」属于司法解释或规范性适用规则，应归入「法律解释 (GM-I)」。`)
+  } else if (stdCode === 'GM-C') {
+    const m = t.match(/(协议约定|合同约定|条款约定|双方约定|章程规定|约定)/)
+    if (m) cues.push(`句中「${m[1]}」体现的是当事人合意确立的普遍约束条款，属于「合同约定 (GM-C)」。`)
+  } else if (stdCode === 'GM-U') {
+    cues.push('该句援引交易习惯或行业通行惯例作为裁判基准，应归入「习惯与行业惯例 (GM-U)」。')
+  } else if (stdCode === 'GM-P') {
+    cues.push('该句体现诚实信用、公平、公序良俗等抽象法理原则，应归入「法律原则 (GM-P)」。')
+  } else if (stdCode === 'GF') {
+    cues.push('该句陈述的是不特定于本案的普遍生活经验或社会常理，属于「一般事实判断 (GF)」。')
+  }
+
+  const pairHint = PAIR_HINTS[`${stuCode}->${stdCode}`]
+  if (cues.length && pairHint) {
+    return `${cues[0]}${pairHint}`
+  }
+  if (cues.length) return cues[0]
+  if (pairHint) return pairHint
+  return `该命题在裁判说理中承担「${formatTagName(stdCode)}」的论证功能，请结合其是“一般依据 / 客观事实 / 法律定性结论”进行区分。`
+}
+
+export function classifyTagTopic(stuCode, stdCode) {
+  const s1 = String(stuCode || '').trim()
+  const s2 = String(stdCode || '').trim()
+  if (s2.startsWith('GM-') && (s1.startsWith('GM') || !s1 || s1 === '未作答')) {
+    return 'source'
+  }
+  if (s1.startsWith('GM') && s2.startsWith('GM')) {
+    return 'source'
+  }
+  return 'label'
+}
+
+function buildTagOptionList(topic, expectedCode) {
+  if (topic === 'source') {
+    const list = ALL_TAG_OPTIONS.filter((o) => o.group === 'GM')
+    if (expectedCode && !list.some((o) => o.code === expectedCode)) {
+      const extra = ALL_TAG_OPTIONS.find((o) => o.code === expectedCode)
+      if (extra) list.push(extra)
+    }
+    return list
+  }
+  const coreCodes = ['GM-L', 'GM-I', 'GM-C', 'SF', 'GF', 'SM']
+  const list = ALL_TAG_OPTIONS.filter((o) => coreCodes.includes(o.code))
+  if (expectedCode && !list.some((o) => o.code === expectedCode)) {
+    const extra = ALL_TAG_OPTIONS.find((o) => o.code === expectedCode)
+    if (extra) list.push(extra)
+  }
+  return list
+}
+
+function resolveMemberPropsFromPools(relObj, relPool, propPool) {
+  if (!relObj) return []
+  const out = []
+  const visited = new Set()
+  const collect = (id) => {
+    if (visited.has(id)) return
+    visited.add(id)
+    const p = propPool.find((x) => x.propId === id)
+    if (p) {
+      out.push(p)
+      return
+    }
+    const childRel = relPool.find((x) => x.relId === id)
+    if (childRel) (childRel.members || []).forEach(collect)
+  }
+  ;(relObj.members || []).forEach(collect)
+  return out
+}
+
+function buildPropIdMap(standardProps, studentProps, fixed) {
+  const stuToStd = new Map()
+  if (fixed) {
+    for (const p of studentProps) stuToStd.set(p.propId, p.propId)
+    return stuToStd
+  }
+  const candidates = []
+  for (const std of standardProps) {
+    for (const stu of studentProps) {
+      const iou = spanIoU(stu, std)
+      if (iou >= 0.8) candidates.push({ stdId: std.propId, stuId: stu.propId, iou })
+    }
+  }
+  candidates.sort((a, b) => b.iou - a.iou)
+  const usedStd = new Set()
+  for (const c of candidates) {
+    if (usedStd.has(c.stdId) || stuToStd.has(c.stuId)) continue
+    usedStd.add(c.stdId)
+    stuToStd.set(c.stuId, c.stdId)
+  }
+  return stuToStd
+}
+
+function findMatchingStudentRel(stdRel, studentRels, stuToStd, fixed) {
+  if (!stdRel) return null
+  if (fixed) {
+    const byId = studentRels.find((r) => r.relId === stdRel.relId)
+    if (byId) return byId
+  }
+  const stdSet = new Set(stdRel.members || [])
+  if (!stdSet.size) return null
+  return studentRels.find((r) => {
+    const mapped = (r.members || []).map((id) => stuToStd.get(id) || id)
+    if (mapped.length !== stdSet.size) return false
+    return mapped.every((id) => stdSet.has(id))
+  }) || null
+}
+
+/**
+ * 统一诊断归并引擎：批改报告与错题复习共用此规则，保证错题口径与数量 100% 一致。
+ */
+export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, answer = {}, mode = 'FULL_GRAPH' } = {}) {
+  const raw = Array.isArray(issues) ? issues : []
+  if (!raw.length) return []
+
+  const standardProps = standard?.propositions || []
+  const standardRels = (standard?.relations || []).filter((r) => Boolean(r.type))
+  const studentProps = answer?.propositions || []
+  const studentRels = (answer?.relations || []).filter((r) => Boolean(r.type))
+  const fixed = mode === 'LABEL' || mode === 'RELATION'
+
+  const stdById = new Map(standardProps.map((p) => [p.propId, p]))
+  const stuById = new Map(studentProps.map((p) => [p.propId, p]))
+  const stuToStd = buildPropIdMap(standardProps, studentProps, fixed)
+
+  const extraSegIssues = []
+  const missedSegIssues = []
+  const otherIssues = []
+
+  raw.forEach((item, idx) => {
+    const key = String(item.key || `issue-${idx}`)
+    if (key.startsWith('SEG-EXTRA-')) extraSegIssues.push({ item, key, idx })
+    else if (key.startsWith('SEG-')) missedSegIssues.push({ item, key, idx })
+    else otherIssues.push({ item, key, idx })
+  })
+
+  const pairedExtra = new Set()
+  const pairedMissed = new Set()
+  const pairedStuByStdId = new Map()
+  const result = []
+
+  // 1. 将重叠的「多余切割 + 遗漏命题」智能配对为 1 条「边界划偏」
+  const candidatePairs = []
+  for (const ex of extraSegIssues) {
+    const stuProp = stuById.get(ex.key.replace(/^SEG-EXTRA-/, ''))
+    if (!stuProp) continue
+    for (const ms of missedSegIssues) {
+      const stdProp = stdById.get(ms.key.replace(/^SEG-/, ''))
+      if (!stdProp) continue
+      const iou = spanIoU(stuProp, stdProp)
+      if (iou > 0) candidatePairs.push({ ex, ms, stuProp, stdProp, iou })
+    }
+  }
+  candidatePairs.sort((a, b) => b.iou - a.iou)
+
+  for (const pair of candidatePairs) {
+    if (pairedExtra.has(pair.ex.key) || pairedMissed.has(pair.ms.key)) continue
+    pairedExtra.add(pair.ex.key)
+    pairedMissed.add(pair.ms.key)
+    pairedStuByStdId.set(pair.stdProp.propId, pair.stuProp)
+    const diff = buildCharDiff(body, pair.stuProp, pair.stdProp)
+    const overlapPct = Math.round(pair.iou * 100)
+    const diagKey = `BOUNDARY-${pair.stdProp.propId}`
+    result.push({
+      uid: diagKey,
+      diagnosticKey: diagKey,
+      rawKeys: [pair.ms.key, pair.ex.key],
+      topic: 'segment',
+      category: 'boundary',
+      categoryLabel: '边界划偏',
+      tagType: 'warn',
+      shortBadge: diff.deltaSummary,
+      preview: pair.stdProp.text,
+      headline: `${pair.stdProp.propId} · 命题切分不完整`,
+      conciseReason: diff.conciseSummary,
+      scoringBasis: `你的切分与参考标准字符重合度为 ${overlapPct}%（自动评分匹配阈值为 80%）。`,
+      advice: `请对照上方红绿修订：${diff.conciseSummary}。调整起止范围覆盖完整句子即可得分。`,
+      diff,
+      overlapPct,
+      stdProp: pair.stdProp,
+      stuProp: pair.stuProp,
+      excerpt: buildExcerpt(body, diff.minS, diff.maxE),
+      targetPropId: pair.stdProp.propId,
+      sourceKind: 'standard',
+      drill: {
+        type: 'segment',
+        subkind: 'boundary',
+        diff,
+        stdProp: pair.stdProp,
+        stuProp: pair.stuProp,
+        conciseReason: diff.conciseSummary
+      }
+    })
+  }
+
+  // 2. 未配对的遗漏标准命题
+  for (const ms of missedSegIssues) {
+    if (pairedMissed.has(ms.key)) continue
+    const propId = ms.key.replace(/^SEG-/, '')
+    const stdProp = stdById.get(propId)
+    const text = stdProp?.text || String(ms.item.expectedAnswer || ms.item.prompt || '')
+    result.push({
+      uid: ms.key,
+      diagnosticKey: ms.key,
+      rawKeys: [ms.key],
+      topic: 'segment',
+      category: 'missed',
+      categoryLabel: '遗漏命题',
+      tagType: 'danger',
+      shortBadge: `遗漏 ${propId}${stdProp?.tag ? ` · ${formatTagShort(stdProp.tag)}` : ''}`,
+      preview: text,
+      headline: `${propId} · 遗漏标准命题`,
+      conciseReason: `参考标准将该句作为独立命题${stdProp?.tag ? `（${formatTagName(stdProp.tag)}）` : ''}，本次作答未覆盖。`,
+      scoringBasis: '该标准命题在你的切分结果中未找到重合片段。',
+      advice: '请结合上下文确认该句在裁判说理中的独立作用，订正时补充划出。',
+      stdProp,
+      excerpt: stdProp ? buildExcerpt(body, stdProp.startPos, stdProp.endPos) : null,
+      targetPropId: propId,
+      sourceKind: 'standard',
+      drill: {
+        type: 'segment',
+        subkind: 'missed',
+        stdProp,
+        preview: text
+      }
+    })
+  }
+
+  // 3. 未配对的多余切割
+  for (const ex of extraSegIssues) {
+    if (pairedExtra.has(ex.key)) continue
+    const propId = ex.key.replace(/^SEG-EXTRA-/, '')
+    const stuProp = stuById.get(propId)
+    const text = stuProp?.text || String(ex.item.studentAnswer || ex.item.prompt || '')
+    result.push({
+      uid: ex.key,
+      diagnosticKey: ex.key,
+      rawKeys: [ex.key],
+      topic: 'segment',
+      category: 'extra',
+      categoryLabel: '多余切割',
+      tagType: 'warn',
+      shortBadge: `多余片段 ${propId}`,
+      preview: text,
+      headline: `${propId} · 多余切割片段`,
+      conciseReason: '该段文字在标准答案中属于背景叙述或非核心说理，不作为独立命题。',
+      scoringBasis: '该切分片段未与任何标准命题重合。',
+      advice: '订正时直接移除该多余切分即可，避免把纯过程性叙述切为独立命题。',
+      stuProp,
+      excerpt: stuProp ? buildExcerpt(body, stuProp.startPos, stuProp.endPos) : null,
+      targetPropId: propId,
+      sourceKind: 'answer',
+      drill: {
+        type: 'segment',
+        subkind: 'extra',
+        stuProp,
+        preview: text
+      }
+    })
+  }
+
+  // 4. 标签偏差与逻辑关系偏差
+  for (const entry of otherIssues) {
+    const { item, key } = entry
+    if (key.startsWith('LABEL-')) {
+      const propId = key.replace(/^LABEL-/, '')
+      const stdProp = stdById.get(propId)
+      const pairedStu = pairedStuByStdId.get(propId)
+      let stuCode = String(item.studentAnswer || '未作答').trim()
+      const stdCode = String(item.expectedAnswer || stdProp?.tag || '').trim()
+
+      // 若因边界轻微偏差触发级联 LABEL 报错，还原学生实际所选标签；标签选对则不再重复刷屏
+      if (pairedStu && (stuCode === '未作答' || !stuCode)) {
+        if (pairedStu.tag && pairedStu.tag === stdCode) continue
+        if (pairedStu.tag) stuCode = pairedStu.tag
+      }
+      // 若该标准命题完全遗漏且学生未作答任何标签，则已在「遗漏命题」中提示，不再重复拆成第二道空标签错题
+      if (!pairedStu && missedSegIssues.some((ms) => ms.key === `SEG-${propId}`) && (stuCode === '未作答' || !stuCode)) {
+        continue
+      }
+
+      const text = stdProp?.text || String(item.prompt || '')
+      const topic = classifyTagTopic(stuCode, stdCode)
+      const advice = buildTagExplanation(stuCode, stdCode, text, stdProp)
+      result.push({
+        uid: key,
+        diagnosticKey: key,
+        rawKeys: [key],
+        topic,
+        category: 'label',
+        categoryLabel: topic === 'source' ? '法源辨析' : '标签偏差',
+        tagType: 'warn',
+        shortBadge: `${formatTagShort(stuCode)} → ${formatTagShort(stdCode)}`,
+        preview: text,
+        headline: `${propId} · ${topic === 'source' ? '法源类型辨析错误' : '命题定性错误'}`,
+        studentCode: stuCode,
+        expectedCode: stdCode,
+        studentDisplay: formatTagName(stuCode),
+        expectedDisplay: formatTagName(stdCode),
+        advice,
+        stdProp,
+        excerpt: stdProp ? buildExcerpt(body, stdProp.startPos, stdProp.endPos) : null,
+        targetPropId: propId,
+        sourceKind: 'standard',
+        drill: {
+          type: 'tag',
+          propId,
+          promptText: text,
+          expectedCode: stdCode,
+          previousWrongCode: stuCode,
+          options: buildTagOptionList(topic, stdCode),
+          explanation: advice,
+          excerpt: stdProp ? buildExcerpt(body, stdProp.startPos, stdProp.endPos) : null
+        }
+      })
+    } else if (key.startsWith('REL-')) {
+      const isExtra = key.startsWith('REL-EXTRA-')
+      const relId = key.replace(/^REL-(?:EXTRA-)?/, '')
+      const stdRel = isExtra ? null : (standardRels.find((r) => r.relId === relId) || null)
+      const stuRel = isExtra
+        ? (studentRels.find((r) => r.relId === relId) || null)
+        : findMatchingStudentRel(stdRel, studentRels, stuToStd, fixed)
+
+      const primaryRel = isExtra ? stuRel : stdRel
+      const members = resolveMemberPropsFromPools(
+        primaryRel,
+        isExtra ? studentRels : standardRels,
+        isExtra ? studentProps : standardProps
+      )
+      const firstProp = members[0] || null
+      const stuText = formatRelExpr(item.studentAnswer)
+      const stdText = formatRelExpr(item.expectedAnswer)
+
+      let relationSubkind = isExtra ? 'extra' : 'missed'
+      if (!isExtra && stuRel && stdRel) {
+        const mappedStuMembers = (stuRel.members || []).map((id) => stuToStd.get(id) || id)
+        const sameType = stuRel.type === stdRel.type
+        const sameOrder = mappedStuMembers.length === (stdRel.members || []).length
+          && mappedStuMembers.every((id, i) => id === stdRel.members[i])
+        if (sameType && !sameOrder) relationSubkind = 'wrong-direction'
+        else relationSubkind = 'wrong-type'
+      }
+
+      const relName = stdRel?.type ? `${relationLabels[stdRel.type] || stdRel.type}（${stdRel.type}）` : ''
+      const stuRelName = stuRel?.type ? `${relationLabels[stuRel.type] || stuRel.type}（${stuRel.type}）` : ''
+      let headline = `${relId} · 逻辑关系偏差`
+      let advice = ''
+      if (relationSubkind === 'missed') {
+        headline = `${relId} · 遗漏${stdRel?.type ? (relationLabels[stdRel.type] || '') : ''}推理关系`
+        advice = `参考图谱中这些命题之间存在「${relName}」关系，请对照下方微图谱中的连线方向，在订正时补齐该条关系。`
+      } else if (relationSubkind === 'wrong-direction') {
+        headline = `${relId} · 推理箭头方向颠倒`
+        advice = `关系类型判断正确（均为${relName}），但前提与结论的指向写反了。请确认哪条命题是依据、哪条是推导出的结论。`
+      } else if (relationSubkind === 'wrong-type') {
+        headline = `${relId} · 逻辑关系类型错误`
+        advice = `你将该组命题标记为「${stuRelName || stuText}」，但参考标准应为「${relName || stdText}」。请结合命题间的论证作用重新辨析。`
+      } else {
+        headline = `${relId} · 多余逻辑连线`
+        advice = `你建立的「${stuRelName || stuText}」在参考图谱中不存在。请检查两端命题是否真正构成直接推理，订正时可删除该连线。`
+      }
+
+      const summaryText = members.length
+        ? members.map((m) => `${m.propId}「${m.text.slice(0, 14)}${m.text.length > 14 ? '…' : ''}」`).join(' → ')
+        : String(item.prompt || relId)
+
+      const miniGraph = {
+        subkind: relationSubkind,
+        members: members.map((m) => ({
+          propId: m.propId,
+          tag: m.tag || '',
+          tagLabel: formatTagShort(m.tag),
+          text: m.text || ''
+        })),
+        expectedRel: stdRel ? {
+          relId: stdRel.relId,
+          type: stdRel.type,
+          typeName: relationLabels[stdRel.type] || stdRel.type,
+          members: stdRel.members || []
+        } : null,
+        studentRel: stuRel ? {
+          relId: stuRel.relId,
+          type: stuRel.type,
+          typeName: relationLabels[stuRel.type] || stuRel.type,
+          members: (stuRel.members || []).map((id) => (isExtra ? id : (stuToStd.get(id) || id)))
+        } : null
+      }
+
+      const canDrillRelation = !isExtra && stdRel && members.length >= 2 && members.every((m) => (stdRel.members || []).includes(m.propId))
+
+      result.push({
+        uid: key,
+        diagnosticKey: key,
+        rawKeys: [key],
+        topic: 'relation',
+        category: 'relation',
+        categoryLabel: isExtra ? '多余关系' : '关系偏差',
+        tagType: isExtra ? 'warn' : 'danger',
+        shortBadge: isExtra ? `多余 ${relId}` : `${relId} · ${relationSubkind === 'missed' ? '遗漏' : relationSubkind === 'wrong-direction' ? '方向反' : '类型错'}`,
+        preview: summaryText,
+        headline,
+        studentDisplay: stuText,
+        expectedDisplay: stdText,
+        advice,
+        isRel: true,
+        isExtra,
+        relId,
+        rawKey: key,
+        relationSubkind,
+        miniGraph,
+        memberProps: members,
+        excerpt: firstProp ? buildExcerpt(body, firstProp.startPos, firstProp.endPos) : null,
+        targetPropId: firstProp?.propId || '',
+        sourceKind: isExtra ? 'answer' : 'standard',
+        drill: canDrillRelation ? {
+          type: 'relation',
+          relId,
+          members: miniGraph.members,
+          expectedType: stdRel.type,
+          expectedMembers: [...stdRel.members],
+          directed: ['S', 'A'].includes(stdRel.type) && stdRel.members.length === 2,
+          previousWrongDisplay: stuText,
+          explanation: advice,
+          miniGraph
+        } : {
+          type: 'relation-review',
+          relId,
+          miniGraph,
+          explanation: advice
+        }
+      })
+    } else {
+      result.push({
+        uid: key,
+        diagnosticKey: key,
+        rawKeys: [key],
+        topic: 'label',
+        category: 'other',
+        categoryLabel: item.type || '批改项',
+        tagType: 'warn',
+        shortBadge: `${item.studentAnswer} → ${item.expectedAnswer}`,
+        preview: String(item.prompt || ''),
+        headline: `${item.type || '批改项'}差异`,
+        studentDisplay: String(item.studentAnswer || ''),
+        expectedDisplay: String(item.expectedAnswer || ''),
+        advice: String(item.reason || ''),
+        excerpt: null,
+        targetPropId: '',
+        sourceKind: 'standard',
+        drill: null
+      })
+    }
+  }
+
+  return result.map((r, i) => ({ ...r, index: i + 1 }))
+}
+
+/**
+ * 基于 /teaching/mistakes/review-center 响应构建统一复习题库：
+ * 保证每个案例的待复习数与批改报告完全一致，并区分「作业已订正」与「复习已通过」。
+ */
+export function buildReviewDeck(cases = [], reviews = {}) {
+  const allPendingItems = []
+  const caseGroups = []
+
+  for (const c of cases) {
+    const mergedPending = buildSmartDiagnostics({
+      issues: c.latestIssues || [],
+      body: c.body || '',
+      standard: c.standard || {},
+      answer: c.latestAnswer || {},
+      mode: c.mode || 'FULL_GRAPH'
+    })
+
+    const canRevise = Boolean(c.allowRetry && !c.overdue && !c.archived)
+    const enrichedItems = mergedPending.map((diag) => {
+      const reviewKey = `${c.assignmentId}:${c.assignmentCaseId || 0}:${diag.diagnosticKey}`
+      const rv = reviews[reviewKey] || null
+      return {
+        ...diag,
+        reviewKey,
+        assignmentId: c.assignmentId,
+        assignmentCaseId: c.assignmentCaseId || 0,
+        assignmentTitle: c.assignmentTitle || '',
+        caseTitle: c.caseTitle || '',
+        mode: c.mode || 'FULL_GRAPH',
+        latestSubmissionId: c.latestSubmissionId || null,
+        canRevise,
+        fixedInFormal: false,
+        reviewRecord: rv,
+        reviewPassed: Boolean(rv?.lastPassed),
+        attemptCount: Number(rv?.attemptCount || 0)
+      }
+    })
+
+    allPendingItems.push(...enrichedItems)
+
+    const fixedRawCount = (c.historicalMistakes || []).filter((h) => h.mastered).length
+    caseGroups.push({
+      scopeKey: c.scopeKey || `${c.assignmentId}:${c.assignmentCaseId || 0}`,
+      assignmentId: c.assignmentId,
+      assignmentCaseId: c.assignmentCaseId || 0,
+      assignmentTitle: c.assignmentTitle || '',
+      caseTitle: c.caseTitle || '未命名案例',
+      mode: c.mode || 'FULL_GRAPH',
+      latestSubmissionId: c.latestSubmissionId || null,
+      latestVersion: c.latestVersion || null,
+      latestScore: c.latestScore,
+      canRevise,
+      archived: Boolean(c.archived),
+      overdue: Boolean(c.overdue),
+      pendingCount: enrichedItems.length,
+      reviewPassedCount: enrichedItems.filter((i) => i.reviewPassed).length,
+      fixedInFormalCount: fixedRawCount,
+      items: enrichedItems
+    })
+  }
+
+  const topics = REVIEW_TOPICS.map((meta) => {
+    const items = allPendingItems.filter((i) => i.topic === meta.key)
+    const caseSet = new Set(items.map((i) => `${i.assignmentId}:${i.assignmentCaseId}`))
+    const passedCount = items.filter((i) => i.reviewPassed).length
+    const unpassedCount = items.length - passedCount
+    return {
+      ...meta,
+      totalCount: items.length,
+      unpassedCount,
+      passedCount,
+      caseCount: caseSet.size,
+      items
+    }
+  })
+
+  const totalPending = allPendingItems.length
+  const totalReviewPassed = allPendingItems.filter((i) => i.reviewPassed).length
+  const totalAttempted = allPendingItems.filter((i) => i.attemptCount > 0).length
+  const totalFixedCases = caseGroups.filter((g) => g.pendingCount === 0 && g.fixedInFormalCount > 0).length
+
+  return {
+    items: allPendingItems,
+    topics,
+    caseGroups,
+    summary: {
+      totalPending,
+      needReviewCount: totalPending - totalReviewPassed,
+      totalReviewPassed,
+      totalAttempted,
+      totalFixedCases
+    }
+  }
+}

@@ -55,3 +55,16 @@ CREATE TABLE IF NOT EXISTS teaching_study (
  completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  PRIMARY KEY(user_id,material_id)
 );
+CREATE TABLE IF NOT EXISTS teaching_mistake_review (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ user_id BIGINT NOT NULL,
+ assignment_id BIGINT NOT NULL,
+ assignment_case_id BIGINT NOT NULL DEFAULT 0,
+ diagnostic_key VARCHAR(128) NOT NULL,
+ topic VARCHAR(32) NOT NULL,
+ attempt_count INT NOT NULL DEFAULT 0,
+ pass_count INT NOT NULL DEFAULT 0,
+ last_passed INT NOT NULL DEFAULT 0,
+ last_reviewed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(user_id,assignment_id,assignment_case_id,diagnostic_key)
+);

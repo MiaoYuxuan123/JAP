@@ -48,6 +48,8 @@ public class TeachingController {
     @GetMapping("/submissions/{id}") public ApiResponse<?> submission(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(tasks.submission(user(r),id));}
     @PostMapping("/submissions/{id}/comment") public ApiResponse<?> comment(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){tasks.comment(user(r),id,required(b,"comment",5000));return ApiResponse.ok("评语已保存",null);}
     @GetMapping("/mistakes") public ApiResponse<?> mistakes(HttpServletRequest r){return ApiResponse.ok(tasks.mistakes(user(r)));}
+    @GetMapping("/mistakes/review-center") public ApiResponse<?> mistakeReviewCenter(HttpServletRequest r){return ApiResponse.ok(tasks.reviewCenter(user(r)));}
+    @PostMapping("/mistakes/review") public ApiResponse<?> recordMistakeReview(HttpServletRequest r,@RequestBody Map<String,Object> b){return ApiResponse.ok(tasks.recordMistakeReview(user(r),b));}
     @PutMapping("/mistakes/{id}") public ApiResponse<?> master(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){tasks.master(user(r),id,yes(b.get("mastered")));return ApiResponse.ok("错题状态已保存",null);}
     @GetMapping("/search") public ApiResponse<?> search(HttpServletRequest r,@RequestParam(defaultValue="")String query,@RequestParam(defaultValue="")String tag){return ApiResponse.ok(search.search(user(r),query,tag));}
     @GetMapping("/graph") public ApiResponse<?> graph(HttpServletRequest r){return ApiResponse.ok(search.graph(user(r)));}

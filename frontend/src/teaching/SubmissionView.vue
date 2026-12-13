@@ -9,6 +9,7 @@ import {
   ChevronRight,
   FileText,
   GitBranch,
+  ListChecks,
   MapPin,
   MessageSquareText,
   RotateCcw,
@@ -16,7 +17,15 @@ import {
 } from 'lucide-vue-next'
 import client from '../api/client'
 import GraphCanvas from '../components/GraphCanvas.vue'
-import { isTeacher, useRequest, formatTime, modeLabels, tagLabels } from './shared'
+import MiniRelationGraph from './MiniRelationGraph.vue'
+import { isTeacher, useRequest, formatTime, modeLabels } from './shared'
+import {
+  buildSmartDiagnostics,
+  formatTagName,
+  formatTagShort,
+  toneClass,
+  spanIoU
+} from './diagnosticEngine'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,10 +34,10 @@ const { busy, error, run } = useRequest()
 
 const data = ref(null)
 const comment = ref('')
-const activeTab = ref('issues')
+const activeTab = ref('issues') // 'issues' | 'standard' | 'graph'
 const graphLayout = ref('split')
-const issueFilter = ref('ALL')
-const selectedIssueKey = ref('')
+const categoryFilter = ref('ALL')
+const selectedUid = ref('')
 const focusStudentRelId = ref('')
 const focusGoldRelId = ref('')
 
@@ -46,33 +55,6 @@ const trainModeMap = {
   FULL_GRAPH: 'FULL_GRAPH'
 }
 
-async function load() {
-  focusStudentRelId.value = ''
-  focusGoldRelId.value = ''
-  highlightedPropId.value = ''
-  issueFilter.value = 'ALL'
-  await run(async () => {
-    data.value = await client.get(`/teaching/submissions/${route.params.id}`)
-    comment.value = data.value.teacherComment || ''
-    const firstIssue = (data.value.report?.issues || [])[0]
-    selectedIssueKey.value = firstIssue ? issueUid(firstIssue, 0) : ''
-    activeTab.value = 'issues'
-  })
-}
-
-async function saveComment() {
-  await run(async () => {
-    await client.post(`/teaching/submissions/${data.value.id}/comment`, { comment: comment.value })
-    data.value.teacherComment = comment.value
-    commentDrawer.value = false
-    ElMessage.success('评语已保存并通知学生')
-  })
-}
-
-function issueUid(issue, idx) {
-  return String(issue?.key || `issue-${idx}`)
-}
-
 const studentProps = computed(() => data.value?.answer?.propositions || [])
 const studentRels = computed(() => (data.value?.answer?.relations || []).filter((r) => Boolean(r.type)))
 const standardProps = computed(() => data.value?.standard?.propositions || [])
@@ -86,64 +68,185 @@ const showGraphTab = computed(() => {
 const activeDimPills = computed(() => {
   if (!data.value) return []
   const mode = data.value.mode || 'FULL_GRAPH'
-  if (mode === 'SEGMENTATION') return [{ label: '切割分', score: data.value.segmentScore }]
-  if (mode === 'LABEL') return [{ label: '标签分', score: data.value.labelScore }]
-  if (mode === 'RELATION') return [{ label: '关系分', score: data.value.relationScore }]
-  return [
+  if (mode === 'SEGMENTATION') return [{ label: '切割', score: data.value.segmentScore }]
+  if (mode === 'LABEL') return [{ label: '标签', score: data.value.labelScore }]
+  if (mode === 'RELATION') return [{ label: '关系', score: data.value.relationScore }]
+  const dims = [
     { label: '切割', score: data.value.segmentScore },
-    { label: '标签', score: data.value.labelScore },
-    { label: '关系', score: data.value.relationScore }
+    { label: '标签', score: data.value.labelScore }
   ]
-})
-
-const issues = computed(() =>
-  (data.value?.report?.issues || []).map((item, idx) => ({
-    ...item,
-    _uid: issueUid(item, idx),
-    _index: idx + 1
-  }))
-)
-
-const issueTypes = computed(() => {
-  const counts = new Map()
-  for (const item of issues.value) {
-    const t = item.type || '其他'
-    counts.set(t, (counts.get(t) || 0) + 1)
+  if (standardRels.value.length > 0 || studentRels.value.length > 0) {
+    dims.push({ label: '关系', score: data.value.relationScore })
   }
-  return [...counts.entries()].map(([type, count]) => ({ type, count }))
+  return dims
 })
 
-const filteredIssues = computed(() =>
-  issueFilter.value === 'ALL' ? issues.value : issues.value.filter((i) => i.type === issueFilter.value)
+const sortedVersions = computed(() =>
+  [...(data.value?.versionHistory || [])]
+    .sort((a, b) => Number(a.version || 0) - Number(b.version || 0))
+    .map((v, idx, arr) => {
+      const prev = idx > 0 ? arr[idx - 1] : null
+      const delta = prev ? Number(v.totalScore || 0) - Number(prev.totalScore || 0) : null
+      return { ...v, delta, prevVersion: prev?.version ?? null }
+    })
 )
 
-const relationIssues = computed(() =>
-  issues.value.filter((i) => String(i.key || '').startsWith('REL-'))
+const currentVersionDelta = computed(() => {
+  const cur = data.value
+  if (!cur) return null
+  const hit = sortedVersions.value.find((v) => String(v.id) === String(cur.id))
+  if (!hit || hit.delta === null) return null
+  return { prevVersion: hit.prevVersion, delta: hit.delta }
+})
+
+function switchVersion(subId) {
+  if (!subId || String(subId) === String(data.value?.id)) return
+  router.push(`/learning/submissions/${subId}`)
+}
+
+// 统一诊断归并引擎（与「错题复习」共用，保证错题口径与数量 100% 一致）
+const smartIssues = computed(() => {
+  if (!data.value) return []
+  return buildSmartDiagnostics({
+    issues: data.value.report?.issues || [],
+    body: data.value.body || '',
+    standard: data.value.standard || {},
+    answer: data.value.answer || {},
+    mode: data.value.mode || 'FULL_GRAPH'
+  })
+})
+
+const categoryTabs = computed(() => {
+  const counts = new Map()
+  for (const item of smartIssues.value) {
+    counts.set(item.category, (counts.get(item.category) || 0) + 1)
+  }
+  const labels = {
+    boundary: '边界划偏',
+    missed: '遗漏命题',
+    extra: '多余切割',
+    label: '标签偏差',
+    relation: '关系偏差',
+    other: '其他'
+  }
+  return [...counts.entries()].map(([key, count]) => ({
+    key,
+    label: labels[key] || key,
+    count
+  }))
+})
+
+const filteredSmartIssues = computed(() =>
+  categoryFilter.value === 'ALL'
+    ? smartIssues.value
+    : smartIssues.value.filter((i) => i.category === categoryFilter.value)
 )
 
-const selectedIssueIndex = computed(() => {
-  const idx = filteredIssues.value.findIndex((i) => i._uid === selectedIssueKey.value)
+const selectedIndex = computed(() => {
+  const idx = filteredSmartIssues.value.findIndex((i) => i.uid === selectedUid.value)
   return idx >= 0 ? idx : 0
 })
 
-const selectedIssue = computed(() => filteredIssues.value[selectedIssueIndex.value] || null)
+const selectedItem = computed(() => filteredSmartIssues.value[selectedIndex.value] || null)
 
-watch(filteredIssues, (list) => {
+watch(filteredSmartIssues, (list) => {
   if (!list.length) {
-    selectedIssueKey.value = ''
+    selectedUid.value = ''
     return
   }
-  if (!list.some((i) => i._uid === selectedIssueKey.value)) {
-    selectedIssueKey.value = list[0]._uid
+  if (!list.some((i) => i.uid === selectedUid.value)) {
+    selectedUid.value = list[0].uid
   }
 })
 
 function stepIssue(delta) {
-  const list = filteredIssues.value
+  const list = filteredSmartIssues.value
   if (!list.length) return
-  const next = (selectedIssueIndex.value + delta + list.length) % list.length
-  selectedIssueKey.value = list[next]._uid
+  const next = (selectedIndex.value + delta + list.length) % list.length
+  selectedUid.value = list[next].uid
 }
+
+// Tab 2：标准标注全览对照（两阶段全局最优匹配：优先 IoU>=0.8，再匹配剩余边界偏差，与后端评分器一致）
+const standardComparisonRows = computed(() => {
+  const mode = data.value?.mode || 'FULL_GRAPH'
+  const fixed = mode === 'LABEL' || mode === 'RELATION'
+  const matchedByStdIdx = new Map()
+  const usedStuIds = new Set()
+
+  if (fixed) {
+    standardProps.value.forEach((std, stdIdx) => {
+      const stu = studentProps.value.find((p) => p.propId === std.propId) || null
+      if (stu) {
+        matchedByStdIdx.set(stdIdx, { stu, iou: 1 })
+        usedStuIds.add(stu.propId)
+      }
+    })
+  } else {
+    const candidates = []
+    standardProps.value.forEach((std, stdIdx) => {
+      studentProps.value.forEach((stu, stuIdx) => {
+        const iou = spanIoU(stu, std)
+        if (iou > 0) candidates.push({ stdIdx, stuIdx, stu, iou })
+      })
+    })
+    const sortByIou = (a, b) => (b.iou - a.iou) || (a.stdIdx - b.stdIdx) || (a.stuIdx - b.stuIdx)
+
+    // 第一阶段：优先完成达到评分阈值（IoU >= 0.8）的全局最优匹配
+    const strongPairs = candidates.filter((c) => c.iou >= 0.8).sort(sortByIou)
+    for (const pair of strongPairs) {
+      if (matchedByStdIdx.has(pair.stdIdx) || usedStuIds.has(pair.stu.propId)) continue
+      matchedByStdIdx.set(pair.stdIdx, { stu: pair.stu, iou: pair.iou })
+      usedStuIds.add(pair.stu.propId)
+    }
+
+    // 第二阶段：仅在剩余未匹配命题中寻找边界偏差对照
+    const weakPairs = candidates.filter((c) => c.iou < 0.8).sort(sortByIou)
+    for (const pair of weakPairs) {
+      if (matchedByStdIdx.has(pair.stdIdx) || usedStuIds.has(pair.stu.propId)) continue
+      matchedByStdIdx.set(pair.stdIdx, { stu: pair.stu, iou: pair.iou })
+      usedStuIds.add(pair.stu.propId)
+    }
+  }
+
+  const rows = standardProps.value.map((std, stdIdx) => {
+    const hit = matchedByStdIdx.get(stdIdx)
+    const matchedStu = hit?.stu || null
+    const bestIou = hit?.iou || 0
+
+    let status = 'missed'
+    let statusText = '未划出（遗漏）'
+    if (matchedStu && bestIou >= 0.8) {
+      if (mode === 'SEGMENTATION' || mode === 'RELATION') {
+        status = 'ok'
+        statusText = '切割正确 ✓'
+      } else if (matchedStu.tag === std.tag) {
+        status = 'ok'
+        statusText = '切分与定性均正确 ✓'
+      } else {
+        status = 'label-wrong'
+        statusText = `标签选为：${formatTagName(matchedStu.tag)}`
+      }
+    } else if (matchedStu && bestIou > 0) {
+      status = 'boundary'
+      statusText = `边界划偏（重合 ${Math.round(bestIou * 100)}%）`
+    }
+
+    return {
+      std,
+      stu: matchedStu,
+      iouPct: Math.round(bestIou * 100),
+      status,
+      statusText
+    }
+  })
+
+  const extraStu = fixed ? [] : studentProps.value.filter((p) => !usedStuIds.has(p.propId))
+  return { rows, extraStu }
+})
+
+const relationIssues = computed(() =>
+  smartIssues.value.filter((i) => i.isRel)
+)
 
 const canRevise = computed(() =>
   Boolean(data.value && !teacher && data.value.allowRetry && !data.value.overdue && !data.value.archived)
@@ -166,123 +269,18 @@ function goBack() {
     router.back()
     return
   }
-  router.push(teacher ? `/teaching/tasks/${data.value.assignmentId}` : '/learning/tasks?status=completed')
+  router.push(teacher ? `/teaching/tasks/${data.value.assignmentId}` : `/learning/tasks/${data.value.assignmentId}`)
 }
 
-function formatTagName(code) {
-  if (!code) return '未定性'
-  return tagLabels[code] ? `${code} · ${tagLabels[code]}` : code
-}
-
-function toneClass(tag) {
-  if (!tag) return 'tone-empty'
-  if (tag.startsWith('GM')) return 'tone-gm'
-  if (tag === 'SF') return 'tone-sf'
-  if (tag === 'GF') return 'tone-gf'
-  return 'tone-sm'
-}
-
-// 解析当前选中错题涉及的命题节点、关系 ID 与原文偏移位置（适配 8-10 页长文书局部上下文截取）
-const selectedContext = computed(() => {
-  const issue = selectedIssue.value
-  const body = data.value?.body || ''
-  if (!issue || !body) return null
-
-  const key = String(issue.key || '')
-  const isExtra = key.includes('-EXTRA-')
-  const isRel = key.startsWith('REL-')
-  let targetProp = null
-  let sourceKind = isExtra ? 'answer' : 'standard'
-  let memberProps = []
-  let targetRelId = ''
-
-  if (isRel) {
-    const relId = key.replace(/^REL-(?:EXTRA-)?/, '')
-    targetRelId = relId
-    const relPool = isExtra ? studentRels.value : standardRels.value
-    const propPool = isExtra ? studentProps.value : standardProps.value
-    const relObj = relPool.find((r) => r.relId === relId)
-    if (relObj) {
-      const visited = new Set()
-      const collectMembers = (id) => {
-        if (visited.has(id)) return
-        visited.add(id)
-        const p = propPool.find((x) => x.propId === id)
-        if (p) {
-          memberProps.push(p)
-          return
-        }
-        const subRel = relPool.find((x) => x.relId === id)
-        if (subRel) (subRel.members || []).forEach(collectMembers)
-      }
-      ;(relObj.members || []).forEach(collectMembers)
-      targetProp = memberProps[0] || null
-    }
-  } else {
-    const propId = key.replace(/^(?:LABEL|SEG)-(?:EXTRA-)?/, '')
-    const pool = isExtra ? studentProps.value : standardProps.value
-    targetProp = pool.find((p) => p.propId === propId) || null
-  }
-
-  let start = typeof targetProp?.startPos === 'number' ? targetProp.startPos : -1
-  let end = typeof targetProp?.endPos === 'number' ? targetProp.endPos : -1
-
-  if ((start < 0 || end <= start || end > body.length) && issue.prompt) {
-    const idx = body.indexOf(String(issue.prompt))
-    if (idx >= 0) {
-      start = idx
-      end = idx + String(issue.prompt).length
-    }
-  }
-
-  if (start < 0 || end <= start || end > body.length) {
-    return {
-      hasExcerpt: false,
-      isRel,
-      targetRelId,
-      isExtra,
-      sourceKind,
-      targetPropId: targetProp?.propId || '',
-      memberProps
-    }
-  }
-
-  const radius = 120
-  const sliceStart = Math.max(0, start - radius)
-  const sliceEnd = Math.min(body.length, end + radius)
-  const paragraphNo = body.slice(0, start).split(/\n+/).length
-  const percent = Math.max(1, Math.min(100, Math.round(((start + 1) / Math.max(1, body.length)) * 100)))
-
-  return {
-    hasExcerpt: true,
-    isRel,
-    targetRelId,
-    isExtra,
-    sourceKind,
-    targetPropId: targetProp?.propId || '',
-    memberProps,
-    paragraphNo,
-    percent,
-    leadingEllipsis: sliceStart > 0,
-    trailingEllipsis: sliceEnd < body.length,
-    beforeText: body.slice(sliceStart, start),
-    targetText: body.slice(start, end),
-    afterText: body.slice(end, sliceEnd)
-  }
-})
-
-function jumpToGraphForIssue(issue) {
-  const key = String(issue?.key || '')
-  const relMatch = key.match(/^REL-(?:EXTRA-)?(.+)$/)
-  if (relMatch) {
-    const id = relMatch[1]
-    if (key.startsWith('REL-EXTRA-')) {
-      focusStudentRelId.value = id
+function jumpToGraphForIssue(item) {
+  if (item?.relId) {
+    if (item.isExtra) {
+      focusStudentRelId.value = item.relId
       focusGoldRelId.value = ''
     } else {
-      focusGoldRelId.value = id
+      focusGoldRelId.value = item.relId
       focusStudentRelId.value =
-        data.value?.mode === 'RELATION' && studentRels.value.some((r) => r.relId === id) ? id : ''
+        data.value?.mode === 'RELATION' && studentRels.value.some((r) => r.relId === item.relId) ? item.relId : ''
     }
   }
   activeTab.value = 'graph'
@@ -321,66 +319,119 @@ const paperSegments = computed(() => {
   return out
 })
 
+async function load() {
+  focusStudentRelId.value = ''
+  focusGoldRelId.value = ''
+  highlightedPropId.value = ''
+  categoryFilter.value = 'ALL'
+  await run(async () => {
+    data.value = await client.get(`/teaching/submissions/${route.params.id}`)
+    comment.value = data.value.teacherComment || ''
+    activeTab.value = 'issues'
+  })
+  if (smartIssues.value.length) {
+    selectedUid.value = smartIssues.value[0].uid
+  }
+}
+
+async function saveComment() {
+  await run(async () => {
+    await client.post(`/teaching/submissions/${data.value.id}/comment`, { comment: comment.value })
+    data.value.teacherComment = comment.value
+    commentDrawer.value = false
+    ElMessage.success('评语已保存并通知学生')
+  })
+}
+
 onMounted(load)
 watch(() => route.params.id, load)
 </script>
 
 <template>
-  <div class="teaching-page sub-shell" v-loading="busy">
+  <div class="mf-task-hub sub-shell" v-loading="busy">
     <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
 
     <template v-if="data">
-      <!-- 1. 顶部紧凑成绩与操作横栏 -->
-      <header class="teaching-card sub-header-card">
-        <div class="sub-header-left">
-          <button type="button" class="sub-back-btn" @click="goBack">
-            <ArrowLeft :size="15" /> {{ teacher ? '返回答卷' : '返回任务' }}
-          </button>
-          <div class="sub-title-area">
-            <div class="sub-title-meta">
-              <el-tag size="small" effect="dark">V{{ data.version }}</el-tag>
-              <el-tag v-if="data.mode" size="small" type="info">{{ modeLabels[data.mode] || data.mode }}</el-tag>
-              <span class="sub-time">{{ formatTime(data.submittedAt) }}</span>
-              <template v-if="(data.versionHistory || []).length > 1">
-                <span class="meta-dot">·</span>
-                <div class="ver-inline-list">
-                  <button
-                    v-for="v in data.versionHistory"
-                    :key="v.id"
-                    type="button"
-                    class="ver-mini-btn"
-                    :class="{ active: String(v.id) === String(data.id) }"
-                    @click="router.push(`/learning/submissions/${v.id}`)"
-                  >
-                    V{{ v.version }}({{ v.totalScore }})
-                  </button>
-                </div>
-              </template>
-            </div>
-            <h1>{{ data.title || '批改报告' }}</h1>
+      <!-- 1. 顶部双行结构化成绩与版本进步栏 -->
+      <header class="mf-task-banner sub-header-card">
+        <div class="sub-header-row-top">
+          <div class="sub-top-left">
+            <button type="button" class="mf-ghost-btn sub-back-pill" @click="goBack">
+              <ArrowLeft :size="15" /> {{ teacher ? '返回答卷统计' : '返回任务详情' }}
+            </button>
+            <h1 class="sub-case-title">{{ data.title || '批改报告' }}</h1>
+          </div>
+
+          <div class="sub-top-actions">
+            <button v-if="teacher" type="button" class="mf-ghost-btn sub-action-pill" @click="commentDrawer = true">
+              <MessageSquareText :size="15" /> {{ data.teacherComment ? '编辑评语' : '写评语' }}
+            </button>
+            <button v-if="canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise">
+              <RotateCcw :size="15" /> 立即订正
+            </button>
           </div>
         </div>
 
-        <div class="sub-header-right">
+        <div class="sub-header-row-meta">
+          <div class="sub-meta-left">
+            <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeLabels[data.mode] || data.mode }}</span>
+            <span class="mf-wb-badge">V{{ data.version }}</span>
+            <span class="sub-time">{{ formatTime(data.submittedAt) }}</span>
+
+            <template v-if="sortedVersions.length > 1">
+              <span class="meta-dot">·</span>
+              <div v-if="sortedVersions.length <= 3" class="ver-inline-list" role="group" aria-label="切换历史版本">
+                <button
+                  v-for="v in sortedVersions"
+                  :key="v.id"
+                  type="button"
+                  class="ver-mini-btn"
+                  :class="{ active: String(v.id) === String(data.id) }"
+                  @click="switchVersion(v.id)"
+                >
+                  V{{ v.version }} · {{ v.totalScore }}分
+                </button>
+              </div>
+              <el-select
+                v-else
+                :model-value="data.id"
+                size="small"
+                class="ver-select"
+                aria-label="切换历史版本"
+                @change="switchVersion"
+              >
+                <el-option
+                  v-for="v in sortedVersions"
+                  :key="v.id"
+                  :value="v.id"
+                  :label="`V${v.version} · ${v.totalScore}分${v.delta > 0 ? ` (↑${v.delta})` : v.delta < 0 ? ` (↓${Math.abs(v.delta)})` : ''}`"
+                />
+              </el-select>
+            </template>
+          </div>
+
           <div class="score-summary-box">
             <span class="score-pill" :class="{ high: data.totalScore >= 85, warn: data.totalScore < 60 }">
               <strong>{{ data.totalScore }}</strong><small>分</small>
+            </span>
+            <span
+              v-if="currentVersionDelta"
+              class="delta-pill"
+              :class="{ up: currentVersionDelta.delta > 0, down: currentVersionDelta.delta < 0 }"
+            >
+              较 V{{ currentVersionDelta.prevVersion }}
+              <template v-if="currentVersionDelta.delta > 0">↑ {{ currentVersionDelta.delta }} 分</template>
+              <template v-else-if="currentVersionDelta.delta < 0">↓ {{ Math.abs(currentVersionDelta.delta) }} 分</template>
+              <template v-else>持平</template>
             </span>
             <div class="dim-inline-list">
               <span v-for="d in activeDimPills" :key="d.label" class="dim-mini">{{ d.label }} <b>{{ d.score }}</b></span>
             </div>
           </div>
-
-          <el-button v-if="teacher" type="primary" plain @click="commentDrawer = true">
-            <MessageSquareText :size="15" style="margin-right: 5px" /> {{ data.teacherComment ? '编辑评语' : '写评语' }}
-          </el-button>
-          <el-button v-if="canRevise" type="primary" @click="goRevise">
-            <RotateCcw :size="15" style="margin-right: 5px" /> 立即订正
-          </el-button>
         </div>
       </header>
 
-      <!-- 有教师评语时才展示的紧凑提示横幅（学生端无评语不占位） -->
+      <!-- 教师评语横幅（有评语才展示） -->
       <div v-if="data.teacherComment" class="teacher-banner">
         <div class="tb-main">
           <span class="tb-label"><MessageSquareText :size="14" /> 教师评语</span>
@@ -396,199 +447,420 @@ watch(() => route.params.id, load)
         </button>
       </div>
 
-      <!-- 2. 统一视角切换栏（错题诊断 / 论证图谱对比 + 完整文书抽屉入口） -->
-      <div class="sub-nav-bar">
-        <div class="sub-tabs" role="tablist">
+      <!-- 2. 三大清晰阅卷视角切换栏 -->
+      <div class="mf-quick-bar sub-nav-bar">
+        <div class="mf-lock-pills" role="tablist">
           <button
             type="button"
-            class="sub-tab-btn"
-            :class="{ active: activeTab === 'issues' }"
+            class="mf-lock-pill"
+            :class="{ active: activeTab === 'issues', 'is-urgent': smartIssues.length > 0 }"
             @click="activeTab = 'issues'"
           >
-            <Sparkles :size="15" /> 错题诊断 <em>{{ issues.length }}</em>
+            <Sparkles :size="14" /> 错题诊断
+            <span class="mf-lock-count">{{ smartIssues.length }}</span>
+          </button>
+          <button
+            type="button"
+            class="mf-lock-pill"
+            :class="{ active: activeTab === 'standard' }"
+            @click="activeTab = 'standard'"
+          >
+            <ListChecks :size="14" /> 标注对照
+            <span class="mf-lock-count">{{ standardProps.length }}</span>
           </button>
           <button
             v-if="showGraphTab"
             type="button"
-            class="sub-tab-btn"
+            class="mf-lock-pill"
             :class="{ active: activeTab === 'graph' }"
             @click="activeTab = 'graph'"
           >
-            <GitBranch :size="15" /> 论证图谱对比
+            <GitBranch :size="14" /> 图谱对比
           </button>
         </div>
 
         <div class="sub-nav-right">
-          <el-button v-if="!teacher" text size="small" @click="router.push(`/learning/tasks?tab=mistakes&assignmentId=${data.assignmentId}`)">
-            查看任务错题本
-          </el-button>
-          <el-button size="small" plain @click="locateInFullPaper('', 'standard')">
-            <FileText :size="14" style="margin-right: 5px" /> 查看完整文书
-          </el-button>
+          <button
+            v-if="!teacher"
+            type="button"
+            class="mf-ghost-btn sub-nav-btn"
+            @click="router.push(`/learning/tasks?tab=mistakes&assignmentId=${data.assignmentId}`)"
+          >
+            错题复习
+          </button>
+          <button
+            type="button"
+            class="mf-ghost-btn sub-nav-btn"
+            @click="locateInFullPaper('', 'standard')"
+          >
+            <FileText :size="14" /> 查看原文
+          </button>
         </div>
       </div>
 
-      <!-- 3A. Tab 1：错题诊断（左清单 + 右上下文显微镜，一屏内部滚动） -->
+      <!-- ==================== Tab 1：错漏智能诊断（智能归并边界偏差 + 字级 Diff + 法学人话语义） ==================== -->
       <section v-if="activeTab === 'issues'" class="sub-workspace">
-        <div v-if="!issues.length" class="teaching-card perfect-state">
-          <CheckCircle2 :size="44" color="#1e8e3e" />
-          <h2>本次作答全部正确！</h2>
+        <div v-if="!smartIssues.length" class="hub-card perfect-state">
+          <CheckCircle2 :size="46" color="#1e8e3e" />
+          <h2>本次作答全部准确！</h2>
           <p class="muted">{{ data.report?.rule }}</p>
-          <div class="teaching-actions" style="margin-top: 8px">
-            <el-button v-if="showGraphTab" type="primary" plain @click="activeTab = 'graph'">查看标准论证图谱</el-button>
-            <el-button plain @click="locateInFullPaper('', 'standard')">通读标注卷宗</el-button>
+          <div class="perfect-actions">
+            <button type="button" class="mf-ghost-btn" @click="activeTab = 'standard'">查看标准标注对照</button>
+            <button v-if="showGraphTab" type="button" class="mf-cta-btn" @click="activeTab = 'graph'">查看标准论证图谱 →</button>
           </div>
         </div>
 
         <div v-else class="diag-split">
-          <!-- 左栏：紧凑错题清单 -->
-          <aside class="teaching-card diag-list-pane">
+          <!-- 左栏：精简清晰、一眼扫懂的错漏清单 -->
+          <aside class="hub-card diag-list-pane">
             <div class="diag-list-head">
-              <strong>待改进项（{{ filteredIssues.length }}）</strong>
-              <div v-if="issueTypes.length > 1" class="diag-filter-pills">
-                <button type="button" class="mini-pill" :class="{ active: issueFilter === 'ALL' }" @click="issueFilter = 'ALL'">
+              <strong>待改进项（{{ filteredSmartIssues.length }}）</strong>
+              <div v-if="categoryTabs.length > 1" class="diag-filter-pills">
+                <button type="button" class="mini-pill" :class="{ active: categoryFilter === 'ALL' }" @click="categoryFilter = 'ALL'">
                   全部
                 </button>
                 <button
-                  v-for="it in issueTypes"
-                  :key="it.type"
+                  v-for="ct in categoryTabs"
+                  :key="ct.key"
                   type="button"
                   class="mini-pill"
-                  :class="{ active: issueFilter === it.type }"
-                  @click="issueFilter = it.type"
+                  :class="{ active: categoryFilter === ct.key }"
+                  @click="categoryFilter = ct.key"
                 >
-                  {{ it.type }} {{ it.count }}
+                  {{ ct.label }} {{ ct.count }}
                 </button>
               </div>
             </div>
 
             <div class="diag-list-scroll">
               <button
-                v-for="item in filteredIssues"
-                :key="item._uid"
+                v-for="item in filteredSmartIssues"
+                :key="item.uid"
                 type="button"
                 class="diag-list-item"
-                :class="{ active: selectedIssue && selectedIssue._uid === item._uid }"
-                @click="selectedIssueKey = item._uid"
+                :class="{ active: selectedItem && selectedItem.uid === item.uid }"
+                @click="selectedUid = item.uid"
               >
                 <div class="dli-top">
-                  <span class="dli-num">#{{ item._index }}</span>
-                  <el-tag size="small" type="warning">{{ item.type }}</el-tag>
-                  <span class="dli-diff">
-                    <i class="diff-bad">{{ item.studentAnswer }}</i> → <i class="diff-good">{{ item.expectedAnswer }}</i>
-                  </span>
+                  <span class="cat-badge" :class="`cat-${item.tagType}`">{{ item.categoryLabel }}</span>
+                  <span class="dli-summary">{{ item.shortBadge }}</span>
                 </div>
-                <p class="dli-prompt">{{ item.prompt }}</p>
+                <p class="dli-preview">{{ item.preview }}</p>
               </button>
             </div>
           </aside>
 
-          <!-- 右栏：当前错题的上下文显微镜 -->
-          <article v-if="selectedIssue" class="teaching-card diag-detail-pane">
+          <!-- 右栏：所见即所得阅卷显微镜 -->
+          <article v-if="selectedItem" class="hub-card diag-detail-pane">
             <div class="detail-scroll">
               <div class="detail-head">
                 <div class="detail-head-left">
-                  <span class="detail-index">第 {{ selectedIssue._index }} 项</span>
-                  <el-tag type="warning">{{ selectedIssue.type }}</el-tag>
+                  <span class="cat-badge" :class="`cat-${selectedItem.tagType}`">{{ selectedItem.categoryLabel }}</span>
+                  <h2 class="detail-headline">{{ selectedItem.headline }}</h2>
                 </div>
                 <div class="detail-nav">
-                  <el-button size="small" plain :disabled="filteredIssues.length <= 1" @click="stepIssue(-1)">
+                  <button type="button" class="mf-ghost-btn step-btn" :disabled="filteredSmartIssues.length <= 1" @click="stepIssue(-1)">
                     <ChevronLeft :size="14" /> 上一项
-                  </el-button>
-                  <span class="detail-counter">{{ selectedIssueIndex + 1 }} / {{ filteredIssues.length }}</span>
-                  <el-button size="small" plain :disabled="filteredIssues.length <= 1" @click="stepIssue(1)">
+                  </button>
+                  <span class="detail-counter">{{ selectedIndex + 1 }} / {{ filteredSmartIssues.length }}</span>
+                  <button type="button" class="mf-ghost-btn step-btn" :disabled="filteredSmartIssues.length <= 1" @click="stepIssue(1)">
                     下一项 <ChevronRight :size="14" />
-                  </el-button>
+                  </button>
                 </div>
               </div>
 
-              <!-- 作答 vs 标准答案直觉对比卡 -->
-              <div class="compare-grid">
-                <div class="compare-box wrong">
-                  <span>{{ teacher ? '学生作答' : '我的作答' }}</span>
-                  <strong>{{ selectedIssue.studentAnswer }}</strong>
+              <!-- 情形 A：切割边界划偏 → 只保留清晰的一句文字差异 + 一句结论；原范围与评分阈值按需展开 -->
+              <template v-if="selectedItem.category === 'boundary'">
+                <div class="diff-card">
+                  <div class="diff-card-head">
+                    <strong>文字差异</strong>
+                    <div class="diff-legend">
+                      <span class="lg-missed">绿底 = 漏划</span>
+                      <span class="lg-extra">红线 = 多划</span>
+                    </div>
+                  </div>
+                  <p class="diff-sentence">
+                    <template v-for="(run, rIdx) in selectedItem.diff.runs" :key="rIdx">
+                      <span v-if="run.kind === 'same'" class="diff-run-same">{{ run.text }}</span>
+                      <del v-else-if="run.kind === 'extra'" class="diff-run-extra">{{ run.text }}</del>
+                      <ins v-else class="diff-run-missed">{{ run.text }}</ins>
+                    </template>
+                  </p>
+                  <p class="diff-summary-line">{{ selectedItem.conciseReason }}</p>
                 </div>
-                <div class="compare-box gold">
-                  <span>参考标准</span>
-                  <strong>{{ selectedIssue.expectedAnswer }}</strong>
-                </div>
-              </div>
 
-              <!-- 诊断建议 -->
-              <div class="advice-box">
-                <span class="advice-title"><Sparkles :size="14" /> 诊断说明</span>
-                <p>{{ selectedIssue.reason }}</p>
-              </div>
-
-              <!-- 关系题：展示关联命题原文摘要 + 跳图谱按钮 -->
-              <div v-if="selectedContext?.isRel" class="rel-members-box">
-                <div class="excerpt-head">
-                  <strong>关联命题原文</strong>
-                  <el-button v-if="showGraphTab" size="small" type="primary" link @click="jumpToGraphForIssue(selectedIssue)">
-                    <GitBranch :size="14" style="margin-right: 4px" /> 在图谱中高亮查看 →
-                  </el-button>
+                <div class="diag-action-strip">
+                  <button
+                    type="button"
+                    class="mf-ghost-btn diag-inline-btn"
+                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
+                  >
+                    <MapPin :size="14" /> 定位原文
+                  </button>
+                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
+                    <RotateCcw :size="14" /> 前往订正
+                  </button>
                 </div>
-                <div v-if="selectedContext.memberProps.length" class="member-cards">
-                  <div v-for="mp in selectedContext.memberProps" :key="mp.propId" class="member-card-row">
-                    <span class="member-id">{{ mp.propId }}</span>
-                    <span class="member-tag" :class="toneClass(mp.tag)">{{ formatTagName(mp.tag) }}</span>
-                    <span class="member-text">{{ mp.text }}</span>
+
+                <details class="extra-details">
+                  <summary>查看评分依据与原文语境</summary>
+                  <div class="extra-details-body">
+                    <p class="basis-line">{{ selectedItem.scoringBasis }}</p>
+                    <div class="compare-grid">
+                      <div class="compare-box wrong">
+                        <span>{{ teacher ? '学生切分' : '我划出的范围' }}（{{ selectedItem.stuProp.text.length }} 字）</span>
+                        <p class="compare-quote">{{ selectedItem.stuProp.text }}</p>
+                      </div>
+                      <div class="compare-box gold">
+                        <span>参考标准（{{ selectedItem.stdProp.text.length }} 字）<b v-if="selectedItem.stdProp.tag"> · {{ formatTagName(selectedItem.stdProp.tag) }}</b></span>
+                        <p class="compare-quote">{{ selectedItem.stdProp.text }}</p>
+                      </div>
+                    </div>
+                    <div v-if="selectedItem.excerpt" class="excerpt-box compact">
+                      <div class="excerpt-head">
+                        <span class="excerpt-loc">第 {{ selectedItem.excerpt.paragraphNo }} 段 · 约全文 {{ selectedItem.excerpt.percent }}% 处</span>
+                      </div>
+                      <p class="excerpt-paper">
+                        <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ selectedItem.excerpt.beforeText }}<mark class="excerpt-mark">{{ selectedItem.excerpt.targetText }}</mark>{{ selectedItem.excerpt.afterText }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
+                      </p>
+                    </div>
+                  </div>
+                </details>
+              </template>
+
+              <!-- 情形 B：遗漏标准命题 -->
+              <template v-else-if="selectedItem.category === 'missed'">
+                <div class="compare-box gold single-box">
+                  <span>遗漏的标准命题 {{ selectedItem.stdProp?.propId || '' }}<b v-if="selectedItem.stdProp?.tag"> · {{ formatTagName(selectedItem.stdProp.tag) }}</b></span>
+                  <p class="compare-quote">{{ selectedItem.preview }}</p>
+                </div>
+                <div class="advice-box">
+                  <span class="advice-title">说明</span>
+                  <p>{{ selectedItem.conciseReason }} {{ selectedItem.advice }}</p>
+                </div>
+                <div class="diag-action-strip">
+                  <button
+                    type="button"
+                    class="mf-ghost-btn diag-inline-btn"
+                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
+                  >
+                    <MapPin :size="14" /> 定位原文
+                  </button>
+                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
+                    <RotateCcw :size="14" /> 前往订正
+                  </button>
+                </div>
+                <details v-if="selectedItem.excerpt" class="extra-details">
+                  <summary>查看原文语境（第 {{ selectedItem.excerpt.paragraphNo }} 段）</summary>
+                  <div class="extra-details-body">
+                    <p class="excerpt-paper">
+                      <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ selectedItem.excerpt.beforeText }}<mark class="excerpt-mark">{{ selectedItem.excerpt.targetText }}</mark>{{ selectedItem.excerpt.afterText }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
+                    </p>
+                  </div>
+                </details>
+              </template>
+
+              <!-- 情形 C：多余切割 -->
+              <template v-else-if="selectedItem.category === 'extra'">
+                <div class="compare-box wrong single-box">
+                  <span>{{ teacher ? '学生多余切分' : '多余划出的片段' }}</span>
+                  <p class="compare-quote">{{ selectedItem.preview }}</p>
+                </div>
+                <div class="advice-box">
+                  <span class="advice-title">判断依据</span>
+                  <p>{{ selectedItem.conciseReason }} {{ selectedItem.advice }}</p>
+                </div>
+                <div class="diag-action-strip">
+                  <button
+                    type="button"
+                    class="mf-ghost-btn diag-inline-btn"
+                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
+                  >
+                    <MapPin :size="14" /> 定位原文
+                  </button>
+                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
+                    <RotateCcw :size="14" /> 前往订正
+                  </button>
+                </div>
+              </template>
+
+              <!-- 情形 D：标签 / 法源定性错误 → 原句 + 简洁 A→B 对比 + 结合线索的判断依据 -->
+              <template v-else-if="selectedItem.category === 'label'">
+                <blockquote class="prop-quote-card">
+                  “{{ selectedItem.preview }}”
+                </blockquote>
+
+                <div class="label-arrow-bar">
+                  <div class="lab-chip wrong">
+                    <small>{{ teacher ? '学生选择' : '我的选择' }}</small>
+                    <strong>{{ selectedItem.studentDisplay }}</strong>
+                  </div>
+                  <span class="lab-arrow" aria-hidden="true">→</span>
+                  <div class="lab-chip gold">
+                    <small>参考标准</small>
+                    <strong>{{ selectedItem.expectedDisplay }}</strong>
                   </div>
                 </div>
-                <p v-else class="muted" style="margin: 0">涉及节点：{{ selectedIssue.prompt }}</p>
-              </div>
 
-              <!-- 局部原文语境切片（避免摊开 8-10 页全文！） -->
-              <div class="excerpt-box">
-                <div class="excerpt-head">
-                  <strong>
-                    <MapPin :size="14" style="vertical-align: -2px; margin-right: 4px" />
-                    原文局部语境
-                    <span v-if="selectedContext?.hasExcerpt" class="excerpt-loc">
-                      第 {{ selectedContext.paragraphNo }} 段 · 约全文 {{ selectedContext.percent }}% 处
-                    </span>
-                  </strong>
-                  <el-button
-                    size="small"
-                    type="primary"
-                    link
-                    @click="locateInFullPaper(selectedContext?.targetPropId, selectedContext?.sourceKind || 'standard')"
-                  >
-                    在完整文书中定位 ↗
-                  </el-button>
+                <div class="advice-box">
+                  <span class="advice-title">判断依据</span>
+                  <p>{{ selectedItem.advice }}</p>
                 </div>
-                <p v-if="selectedContext?.hasExcerpt" class="excerpt-paper">
-                  <span v-if="selectedContext.leadingEllipsis" class="ellipsis">……</span>{{ selectedContext.beforeText }}<mark class="excerpt-mark">{{ selectedContext.targetText }}</mark>{{ selectedContext.afterText }}<span v-if="selectedContext.trailingEllipsis" class="ellipsis">……</span>
-                </p>
-                <p v-else class="excerpt-paper">
-                  <mark class="excerpt-mark">{{ selectedIssue.prompt }}</mark>
-                </p>
-              </div>
+
+                <div class="diag-action-strip">
+                  <button
+                    type="button"
+                    class="mf-ghost-btn diag-inline-btn"
+                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
+                  >
+                    <MapPin :size="14" /> 定位原文
+                  </button>
+                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
+                    <RotateCcw :size="14" /> 前往订正
+                  </button>
+                </div>
+
+                <details v-if="selectedItem.excerpt" class="extra-details">
+                  <summary>查看原文语境（第 {{ selectedItem.excerpt.paragraphNo }} 段 · 约全文 {{ selectedItem.excerpt.percent }}% 处）</summary>
+                  <div class="extra-details-body">
+                    <p class="excerpt-paper">
+                      <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ selectedItem.excerpt.beforeText }}<mark class="excerpt-mark">{{ selectedItem.excerpt.targetText }}</mark>{{ selectedItem.excerpt.afterText }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
+                    </p>
+                  </div>
+                </details>
+              </template>
+
+              <!-- 情形 E：逻辑关系错误 → 直接渲染局部论证微图谱 -->
+              <template v-else-if="selectedItem.isRel">
+                <MiniRelationGraph
+                  v-if="selectedItem.miniGraph"
+                  :mini-graph="selectedItem.miniGraph"
+                  :teacher="teacher"
+                />
+
+                <div class="advice-box">
+                  <span class="advice-title">判断依据</span>
+                  <p>{{ selectedItem.advice }}</p>
+                </div>
+
+                <div class="diag-action-strip">
+                  <button
+                    v-if="showGraphTab"
+                    type="button"
+                    class="mf-ghost-btn diag-inline-btn"
+                    @click="jumpToGraphForIssue(selectedItem)"
+                  >
+                    <GitBranch :size="14" /> 在完整图谱中查看
+                  </button>
+                  <button
+                    v-if="selectedItem.targetPropId"
+                    type="button"
+                    class="mf-ghost-btn diag-inline-btn"
+                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
+                  >
+                    <MapPin :size="14" /> 定位原文
+                  </button>
+                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
+                    <RotateCcw :size="14" /> 前往订正
+                  </button>
+                </div>
+              </template>
+
+              <!-- 兜底其他类型 -->
+              <template v-else>
+                <div class="compare-grid">
+                  <div class="compare-box wrong">
+                    <span>{{ teacher ? '学生判断' : '我的判断' }}</span>
+                    <strong>{{ selectedItem.studentDisplay }}</strong>
+                  </div>
+                  <div class="compare-box gold">
+                    <span>参考标准答案</span>
+                    <strong>{{ selectedItem.expectedDisplay }}</strong>
+                  </div>
+                </div>
+                <div v-if="selectedItem.advice" class="advice-box">
+                  <span class="advice-title">说明</span>
+                  <p>{{ selectedItem.advice }}</p>
+                </div>
+              </template>
             </div>
           </article>
         </div>
       </section>
 
-      <!-- 3B. Tab 2：论证图谱对比（满屏留白，适合长文书复杂图谱缩放） -->
-      <section v-else class="teaching-card graph-workspace">
+      <!-- ==================== Tab 2：标准标注全览对照（完整看清每一条标准答案 vs 自己标了什么） ==================== -->
+      <section v-else-if="activeTab === 'standard'" class="hub-card standard-compare-wrap">
+        <div class="std-compare-head">
+          <div>
+            <h2>标准命题标注全览（共 {{ standardComparisonRows.rows.length }} 条）</h2>
+            <p class="muted">左侧为参考标准命题及法学定性，右侧为你对应的作答匹配情况，点击可定位原文。</p>
+          </div>
+          <button type="button" class="mf-ghost-btn sub-nav-btn" @click="locateInFullPaper('', 'standard')">
+            <FileText :size="14" /> 在原文中高亮通读
+          </button>
+        </div>
+
+        <div class="std-compare-list">
+          <article
+            v-for="row in standardComparisonRows.rows"
+            :key="row.std.propId"
+            class="std-compare-row"
+            :class="`st-${row.status}`"
+          >
+            <div class="scr-left">
+              <div class="scr-meta">
+                <span class="member-id">{{ row.std.propId }}</span>
+                <span class="member-tag" :class="toneClass(row.std.tag)">{{ formatTagName(row.std.tag) }}</span>
+              </div>
+              <p class="scr-text">{{ row.std.text }}</p>
+            </div>
+
+            <div class="scr-right">
+              <span class="scr-status" :class="`st-${row.status}`">{{ row.statusText }}</span>
+              <p v-if="row.status === 'boundary' && row.stu" class="scr-stu-text">
+                我划出：{{ row.stu.text }}
+              </p>
+              <button
+                type="button"
+                class="link-action"
+                @click="locateInFullPaper(row.std.propId, 'standard')"
+              >
+                定位原文 ↗
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <div v-if="standardComparisonRows.extraStu.length" class="extra-stu-block">
+          <h3>你额外切分但不在标准中的片段（{{ standardComparisonRows.extraStu.length }} 条）</h3>
+          <div v-for="p in standardComparisonRows.extraStu" :key="p.propId" class="extra-stu-row">
+            <span class="member-id">{{ p.propId }}</span>
+            <span>{{ p.text }}</span>
+            <button type="button" class="link-action" @click="locateInFullPaper(p.propId, 'answer')">定位 ↗</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== Tab 3：论证图谱对比 ==================== -->
+      <section v-else class="hub-card graph-workspace">
         <div class="graph-toolbar">
           <div class="graph-toolbar-left">
-            <el-radio-group v-model="graphLayout" size="small">
-              <el-radio-button value="split">双图并排</el-radio-button>
-              <el-radio-button value="answer">仅看作答</el-radio-button>
-              <el-radio-button value="standard">仅看标准</el-radio-button>
-            </el-radio-group>
+            <div class="mf-lock-pills">
+              <button type="button" class="mf-lock-pill" :class="{ active: graphLayout === 'split' }" @click="graphLayout = 'split'">双图并排</button>
+              <button type="button" class="mf-lock-pill" :class="{ active: graphLayout === 'answer' }" @click="graphLayout = 'answer'">仅看作答</button>
+              <button type="button" class="mf-lock-pill" :class="{ active: graphLayout === 'standard' }" @click="graphLayout = 'standard'">仅看标准</button>
+            </div>
             <div v-if="relationIssues.length" class="rel-quick-jump">
-              <span>关系差异定位：</span>
+              <span>差异定位：</span>
               <button
                 v-for="ri in relationIssues"
-                :key="ri._uid"
+                :key="ri.uid"
                 type="button"
                 class="mini-pill"
-                :class="{ active: focusGoldRelId === String(ri.key).replace(/^REL-(?:EXTRA-)?/, '') || focusStudentRelId === String(ri.key).replace(/^REL-(?:EXTRA-)?/, '') }"
+                :class="{ active: focusGoldRelId === ri.relId || focusStudentRelId === ri.relId }"
                 @click="jumpToGraphForIssue(ri)"
               >
-                {{ String(ri.key).replace(/^REL-(?:EXTRA-)?/, '') }}
+                {{ ri.relId }}
               </button>
             </div>
           </div>
@@ -625,13 +897,17 @@ watch(() => route.params.id, load)
         </div>
       </section>
 
-      <!-- 按需滑出抽屉 1：完整裁判文书标注卷宗（平时 0 占位，点击定位自动滚动高亮） -->
+      <!-- 按需抽屉 1：完整裁判文书标注卷宗 -->
       <el-drawer v-model="paperDrawer" title="完整裁判文书标注卷宗" size="min(740px, 92vw)">
         <div class="drawer-paper-top">
-          <el-radio-group v-model="paperSource" size="small">
-            <el-radio-button value="standard">标准标注 ({{ standardProps.length }})</el-radio-button>
-            <el-radio-button value="answer">{{ teacher ? '学生标注' : '我的标注' }} ({{ studentProps.length }})</el-radio-button>
-          </el-radio-group>
+          <div class="mf-lock-pills">
+            <button type="button" class="mf-lock-pill" :class="{ active: paperSource === 'standard' }" @click="paperSource = 'standard'">
+              标准标注 <span class="mf-lock-count">{{ standardProps.length }}</span>
+            </button>
+            <button type="button" class="mf-lock-pill" :class="{ active: paperSource === 'answer' }" @click="paperSource = 'answer'">
+              {{ teacher ? '学生标注' : '我的标注' }} <span class="mf-lock-count">{{ studentProps.length }}</span>
+            </button>
+          </div>
           <span class="muted">共 {{ (data.body || '').length }} 字</span>
         </div>
         <article ref="paperBodyRef" class="drawer-paper-body">
@@ -640,30 +916,31 @@ watch(() => route.params.id, load)
             <mark
               v-else
               :data-prop-id="seg.prop.propId"
-              class="sub-mark"
-              :class="[toneClass(seg.prop.tag), { active: highlightedPropId === seg.prop.propId }]"
-              @click="highlightedPropId = seg.prop.propId"
+              class="paper-mark"
+              :class="[toneClass(seg.prop.tag), { 'is-focused': highlightedPropId === seg.prop.propId }]"
             >
-              <sup class="sub-mark-badge">{{ seg.prop.propId }} · {{ formatTagName(seg.prop.tag) }}</sup>{{ seg.text }}
+              <sup class="paper-mark-tag">{{ seg.prop.propId }} · {{ formatTagShort(seg.prop.tag) }}</sup>{{ seg.text }}
             </mark>
           </template>
         </article>
       </el-drawer>
 
-      <!-- 按需滑出抽屉 2：教师评语抽屉（边看错题/图谱边写评语） -->
-      <el-drawer v-if="teacher" v-model="commentDrawer" title="教师评语与修订指引" size="440px">
-        <p class="muted" style="margin-top: 0">评语保存后将自动发送站内通知给学生。</p>
-        <el-input
-          v-model="comment"
-          type="textarea"
-          :rows="8"
-          maxlength="5000"
-          show-word-limit
-          placeholder="结合本案具体错题、事实与规范边界给出针对性建议…"
-        />
-        <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px">
-          <el-button @click="commentDrawer = false">取消</el-button>
-          <el-button type="primary" :loading="busy" :disabled="!comment.trim()" @click="saveComment">保存并通知学生</el-button>
+      <!-- 按需抽屉 2：教师评语抽屉 -->
+      <el-drawer v-if="teacher" v-model="commentDrawer" title="教师批注与评语" size="min(460px, 92vw)">
+        <div class="comment-drawer-body">
+          <p class="muted" style="margin-top: 0">保存后将实时发送站内消息通知学生，并置顶展示在其批改报告页。</p>
+          <el-input
+            v-model="comment"
+            type="textarea"
+            :rows="7"
+            maxlength="5000"
+            show-word-limit
+            placeholder="请输入有针对性的法学说理评价、订正提示或鼓励评语…"
+          />
+          <div class="comment-drawer-footer">
+            <el-button @click="commentDrawer = false">取消</el-button>
+            <el-button type="primary" :loading="busy" :disabled="!comment.trim()" @click="saveComment">保存并通知学生</el-button>
+          </div>
         </div>
       </el-drawer>
     </template>
@@ -671,368 +948,366 @@ watch(() => route.params.id, load)
 </template>
 
 <style scoped>
-/* 一屏聚焦布局：避免 8-10 页长文书把页面拉成无底洞 */
 .sub-shell {
-  height: calc(100vh - 112px);
-  min-height: 580px;
-  gap: 12px;
-  overflow: hidden;
+  gap: 14px;
 }
+
+.hub-card {
+  background: #ffffff;
+  border: 1px solid #dadce0;
+  border-radius: 16px;
+}
+
+/* 顶部双行结构化横幅 */
 .sub-header-card {
-  flex: none;
-  padding: 14px 20px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 16px 22px;
+  gap: 12px;
+}
+
+.sub-header-row-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
 }
-.sub-header-left {
+
+.sub-top-left {
   display: flex;
   align-items: center;
   gap: 14px;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 320px;
 }
-.sub-back-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 999px;
-  border: 1px solid #dadce0;
-  background: #fff;
-  color: #0b57d0;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
+
+.sub-back-pill,
+.sub-action-pill {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  flex-shrink: 0;
 }
-.sub-back-btn:hover {
-  background: #f1f3f4;
-}
-.sub-title-area {
-  min-width: 0;
-  flex: 1;
-}
-.sub-title-area h1 {
-  margin: 4px 0 0;
-  font-size: 18px;
+
+.sub-case-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #202124;
   line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
 }
-.sub-title-meta {
+
+.sub-top-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
 }
+
+.sub-header-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #eef0f3;
+}
+
+.sub-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .sub-time {
-  font-size: 12px;
+  font-size: 12.5px;
   color: #5f6368;
 }
+
 .meta-dot {
   color: #9aa0a6;
 }
+
 .ver-inline-list {
   display: inline-flex;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
 }
+
+.ver-select {
+  width: 165px;
+}
+
 .ver-mini-btn {
-  padding: 1px 8px;
+  padding: 2px 10px;
   border-radius: 999px;
   border: 1px solid #dadce0;
   background: #fff;
   color: #3c4043;
-  font-size: 11.5px;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
+
 .ver-mini-btn.active {
   background: #1a73e8;
   border-color: #1a73e8;
   color: #fff;
+  font-weight: 600;
 }
 
-.sub-header-right {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
 .score-summary-box {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 12px 4px 6px;
+  flex-wrap: wrap;
+  padding: 4px 14px 4px 6px;
   border-radius: 999px;
-  background: #f8f9fa;
-  border: 1px solid #e8eaed;
+  background: #ffffff;
+  border: 1px solid #dadce0;
 }
+
+.delta-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f1f3f4;
+  color: #5f6368;
+  white-space: nowrap;
+}
+
+.delta-pill.up {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.delta-pill.down {
+  background: #fef7e0;
+  color: #b06000;
+}
+
 .score-pill {
   display: inline-flex;
   align-items: baseline;
-  padding: 4px 12px;
+  padding: 5px 12px;
   border-radius: 999px;
   background: #e8f0fe;
   color: #0b57d0;
 }
-.score-pill.high {
-  background: #e6f4ea;
-  color: #137333;
-}
-.score-pill.warn {
-  background: #fef7e0;
-  color: #b06000;
-}
-.score-pill strong {
-  font-size: 20px;
-  line-height: 1;
-}
-.score-pill small {
-  font-size: 11px;
-  margin-left: 2px;
-}
+
+.score-pill.high { background: #e6f4ea; color: #137333; }
+.score-pill.warn { background: #fce8e6; color: #b3261e; }
+.score-pill strong { font-size: 20px; line-height: 1; }
+.score-pill small { font-size: 11px; margin-left: 2px; }
+
 .dim-inline-list {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   font-size: 12.5px;
   color: #5f6368;
 }
-.dim-mini b {
-  color: #1f1f1f;
-}
 
+.dim-mini b { color: #202124; }
+
+/* 教师评语条 */
 .teacher-banner {
-  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: #f0f6ff;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #eef4fe;
   border: 1px solid #c2d7fa;
 }
+
 .tb-main {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  min-width: 0;
   flex: 1;
+  min-width: 0;
 }
+
 .tb-label {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   color: #174ea6;
 }
+
 .tb-text {
   margin: 0;
   font-size: 13.5px;
-  color: #1f1f1f;
-  line-height: 1.55;
+  color: #202124;
+  line-height: 1.6;
   white-space: pre-wrap;
 }
+
 .tb-text.clamped {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
 .tb-toggle {
   flex: none;
   border: 0;
   background: none;
-  color: #0b57d0;
+  color: #1a73e8;
   font-size: 12.5px;
-  cursor: pointer;
-}
-
-.sub-nav-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.sub-tabs {
-  display: inline-flex;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 999px;
-  background: #eef2f6;
-}
-.sub-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 0;
-  background: transparent;
-  color: #5f6368;
-  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
 }
-.sub-tab-btn em {
-  font-style: normal;
-  font-size: 11.5px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(95, 99, 104, 0.14);
-}
-.sub-tab-btn.active {
-  background: #fff;
-  color: #0b57d0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-.sub-tab-btn.active em {
-  background: #e8f0fe;
-  color: #0b57d0;
-}
+
 .sub-nav-right {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-/* Tab 1: 错题主从分栏 */
-.sub-workspace {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.perfect-state {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-}
-.perfect-state h2 {
-  margin: 6px 0 0;
+.sub-nav-btn {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
 }
 
-.diag-split {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(280px, 38%) minmax(0, 62%);
-  gap: 14px;
-}
-.diag-list-pane,
-.diag-detail-pane {
-  min-height: 0;
+/* Tab 1：左右诊断台 */
+.perfect-state {
+  padding: 56px 24px;
   display: flex;
   flex-direction: column;
-  padding: 16px;
-  overflow: hidden;
-}
-.diag-list-head {
-  flex: none;
-  display: flex;
   align-items: center;
-  justify-content: space-between;
+  text-align: center;
+  gap: 10px;
+}
+
+.perfect-state h2 { margin: 4px 0 0; font-size: 20px; }
+.perfect-actions { display: flex; gap: 10px; margin-top: 8px; }
+
+.diag-split {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.diag-list-pane {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100vh - 260px);
+}
+
+.diag-list-head {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  flex-wrap: wrap;
-  padding-bottom: 12px;
+  padding-bottom: 10px;
   border-bottom: 1px solid #eef0f3;
 }
+
+.diag-list-head strong {
+  font-size: 14.5px;
+  color: #202124;
+}
+
 .diag-filter-pills {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
 }
+
 .mini-pill {
-  padding: 3px 9px;
-  border-radius: 999px;
   border: 1px solid #dadce0;
   background: #fff;
   color: #5f6368;
+  border-radius: 999px;
+  padding: 3px 10px;
   font-size: 12px;
   cursor: pointer;
 }
+
 .mini-pill.active {
-  background: #1a73e8;
+  background: #e8f0fe;
   border-color: #1a73e8;
-  color: #fff;
+  color: #0b57d0;
+  font-weight: 600;
 }
-.diag-list-scroll,
-.detail-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 4px;
-}
+
 .diag-list-scroll {
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 10px;
+  padding-right: 2px;
 }
+
 .diag-list-item {
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
-  border-radius: 12px;
   border: 1px solid #e8eaed;
+  border-radius: 12px;
+  padding: 11px 12px;
   background: #fff;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
+
 .diag-list-item:hover {
-  border-color: #a8c7fa;
-  background: #fafcff;
+  background: #f8fafd;
+  border-color: #c2d7fa;
 }
+
 .diag-list-item.active {
+  background: #eef4fe;
   border-color: #1a73e8;
-  background: #f0f6ff;
-  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.1);
 }
+
 .dli-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 5px;
 }
-.dli-num {
-  font-size: 12px;
+
+.cat-badge {
+  flex-shrink: 0;
+  font-size: 11.5px;
   font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.cat-warn { background: #fef7e0; color: #b06000; }
+.cat-danger { background: #fce8e6; color: #b3261e; }
+
+.dli-summary {
+  font-size: 11.5px;
   color: #5f6368;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.dli-diff {
-  margin-left: auto;
-  font-size: 12px;
-  color: #5f6368;
-}
-.diff-bad {
-  font-style: normal;
-  color: #b3261e;
-  font-weight: 600;
-}
-.diff-good {
-  font-style: normal;
-  color: #137333;
-  font-weight: 600;
-}
-.dli-prompt {
+
+.dli-preview {
   margin: 0;
   font-size: 13px;
-  color: #1f1f1f;
+  color: #202124;
   line-height: 1.45;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1040,97 +1315,209 @@ watch(() => route.params.id, load)
   overflow: hidden;
 }
 
-/* 右侧显微镜面板 */
+/* 右侧阅卷显微镜 */
+.diag-detail-pane {
+  padding: 20px 24px;
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
+}
+
 .detail-scroll {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
+
 .detail-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eef0f3;
 }
+
 .detail-head-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
-.detail-index {
+
+.detail-headline {
+  margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: #1f1f1f;
+  color: #202124;
 }
+
 .detail-nav {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+
+.step-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.step-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .detail-counter {
   font-size: 12.5px;
   color: #5f6368;
+  min-width: 44px;
+  text-align: center;
 }
 
+/* 字级红绿 Diff 卡片 */
+.diff-card {
+  border: 1px solid #dce6f5;
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: #f8fbff;
+}
+
+.diff-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #202124;
+}
+
+.diff-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.lg-same { color: #3c4043; background: #e8eaed; padding: 2px 7px; border-radius: 6px; }
+.lg-extra { color: #b3261e; background: #fce8e6; padding: 2px 7px; border-radius: 6px; text-decoration: line-through; }
+.lg-missed { color: #137333; background: #e6f4ea; padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+
+.diff-sentence {
+  margin: 0;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  font-size: 15.5px;
+  line-height: 2;
+  color: #202124;
+  white-space: pre-wrap;
+}
+
+.diff-run-same {
+  background: #edf1f7;
+  padding: 2px 1px;
+  border-radius: 3px;
+}
+
+.diff-run-extra {
+  background: #fce8e6;
+  color: #b3261e;
+  text-decoration: line-through;
+  text-decoration-thickness: 1.8px;
+  padding: 2px 2px;
+  border-radius: 3px;
+}
+
+.diff-run-missed {
+  background: #d7f3df;
+  color: #0d652d;
+  text-decoration: none;
+  border-bottom: 2px solid #1e8e3e;
+  padding: 2px 2px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+/* 对照卡片 */
 .compare-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+
 .compare-box {
-  padding: 12px 14px;
   border-radius: 12px;
+  padding: 13px 16px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
+
+.compare-box.wrong {
+  background: #fff5f5;
+  border: 1px solid #f6c9c5;
+}
+
+.compare-box.gold {
+  background: #f2fbf5;
+  border: 1px solid #b7e4c7;
+}
+
 .compare-box span {
   font-size: 12px;
-  opacity: 0.85;
+  color: #5f6368;
 }
+
 .compare-box strong {
-  font-size: 15px;
-  word-break: break-word;
+  font-size: 15.5px;
+  color: #202124;
 }
-.compare-box.wrong {
-  background: #fce8e6;
-  color: #b3261e;
-}
-.compare-box.gold {
-  background: #e6f4ea;
-  color: #137333;
+
+.compare-box.wrong strong { color: #b3261e; }
+.compare-box.gold strong { color: #137333; }
+
+.compare-quote {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #202124;
+  white-space: pre-wrap;
 }
 
 .advice-box {
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 12px;
-  background: #f8f9fa;
-  border-left: 3px solid #1a73e8;
+  background: #fef9e7;
+  border: 1px solid #fde293;
 }
+
 .advice-title {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   font-size: 12.5px;
-  font-weight: 600;
-  color: #0b57d0;
+  font-weight: 700;
+  color: #b06000;
   margin-bottom: 4px;
 }
+
 .advice-box p {
   margin: 0;
   font-size: 13.5px;
   color: #3c4043;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
-.excerpt-box,
-.rel-members-box {
+.rel-members-box,
+.excerpt-box {
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid #e8eaed;
-  background: #fff;
+  background: #fafbfd;
 }
+
 .excerpt-head {
   display: flex;
   align-items: center;
@@ -1139,35 +1526,31 @@ watch(() => route.params.id, load)
   flex-wrap: wrap;
   margin-bottom: 10px;
   font-size: 13.5px;
-  color: #1f1f1f;
+  color: #202124;
 }
+
 .excerpt-loc {
-  margin-left: 8px;
-  font-size: 12px;
   font-weight: 500;
+  font-size: 12px;
   color: #5f6368;
+  margin-left: 6px;
 }
-.excerpt-paper {
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: #fafbfc;
-  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
-  font-size: 15px;
-  line-height: 2;
-  color: #3c4043;
-  white-space: pre-wrap;
-}
-.excerpt-mark {
-  background: #fef0c7;
-  color: #1f1f1f;
-  padding: 2px 5px;
-  border-radius: 6px;
+
+.link-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: #1a73e8;
+  font-size: 12.5px;
   font-weight: 600;
-  box-shadow: inset 0 -2px 0 #f59e0b;
+  cursor: pointer;
+  padding: 2px 4px;
 }
-.ellipsis {
-  color: #9aa0a6;
+
+.link-action:hover {
+  text-decoration: underline;
 }
 
 .member-cards {
@@ -1175,100 +1558,255 @@ watch(() => route.params.id, load)
   flex-direction: column;
   gap: 8px;
 }
+
 .member-card-row {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  flex-wrap: wrap;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #f8f9fa;
+  background: #fff;
+  border: 1px solid #e8eaed;
   font-size: 13px;
 }
+
 .member-id {
   font-weight: 700;
-  color: #0b57d0;
-}
-.member-tag {
-  flex: none;
-  font-size: 11.5px;
+  color: #174ea6;
+  background: #e8f0fe;
   padding: 1px 7px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-.member-text {
-  color: #1f1f1f;
-  line-height: 1.5;
+  border-radius: 6px;
+  font-size: 12px;
 }
 
-/* Tab 2: 满屏论证图谱工作区 */
-.graph-workspace {
+.member-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.member-tag.tone-gm { background: #e8f0fe; color: #174ea6; }
+.member-tag.tone-sf { background: #e6f4ea; color: #137333; }
+.member-tag.tone-gf { background: #e4f7fb; color: #007b83; }
+.member-tag.tone-sm { background: #fef7e0; color: #b06000; }
+.member-tag.tone-empty { background: #f1f3f4; color: #5f6368; }
+
+.member-text {
+  color: #202124;
+  line-height: 1.55;
   flex: 1;
-  min-height: 0;
+}
+
+.excerpt-paper {
+  margin: 0;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  font-size: 14.5px;
+  line-height: 2;
+  color: #3c4043;
+  white-space: pre-wrap;
+}
+
+.excerpt-mark {
+  background: #fff1b8;
+  color: #202124;
+  padding: 2px 3px;
+  border-radius: 4px;
+}
+
+.ellipsis {
+  color: #9aa0a6;
+}
+
+/* Tab 2：标准标注全览对照 */
+.standard-compare-wrap {
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
-  padding: 14px 16px;
-  gap: 12px;
+  gap: 16px;
 }
-.graph-toolbar {
-  flex: none;
+
+.std-compare-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
 }
+
+.std-compare-head h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  color: #202124;
+}
+
+.std-compare-head p {
+  margin: 0;
+}
+
+.std-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.std-compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(240px, 0.85fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #e8eaed;
+  border-left: 4px solid #1e8e3e;
+  background: #fff;
+}
+
+.std-compare-row.st-boundary,
+.std-compare-row.st-label-wrong {
+  border-left-color: #f9ab00;
+  background: #fffdf7;
+}
+
+.std-compare-row.st-missed {
+  border-left-color: #d93025;
+  background: #fffafa;
+}
+
+.scr-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.scr-text {
+  margin: 0;
+  font-size: 14px;
+  color: #202124;
+  line-height: 1.65;
+}
+
+.scr-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  text-align: right;
+}
+
+.scr-status {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.scr-status.st-ok { background: #e6f4ea; color: #137333; }
+.scr-status.st-boundary,
+.scr-status.st-label-wrong { background: #fef7e0; color: #b06000; }
+.scr-status.st-missed { background: #fce8e6; color: #b3261e; }
+
+.scr-stu-text {
+  margin: 0;
+  font-size: 12px;
+  color: #5f6368;
+  max-width: 100%;
+}
+
+.extra-stu-block {
+  border-top: 1px solid #eef0f3;
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.extra-stu-block h3 {
+  margin: 0;
+  font-size: 14.5px;
+  color: #b06000;
+}
+
+.extra-stu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff5f5;
+  border: 1px solid #f6c9c5;
+  font-size: 13px;
+}
+
+/* Tab 3：论证图谱对比 */
+.graph-workspace {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.graph-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .graph-toolbar-left {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 }
+
 .rel-quick-jump {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
   font-size: 12.5px;
   color: #5f6368;
 }
+
 .dual-graph-grid {
-  flex: 1;
-  min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
+
 .dual-graph-grid.single {
   grid-template-columns: 1fr;
 }
+
 .graph-col {
-  min-height: 0;
+  border: 1px solid #e8eaed;
+  border-radius: 14px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  border: 1px solid #e0e3e7;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #fff;
 }
+
 .graph-col-head {
-  flex: none;
+  padding: 10px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 14px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
+  border-bottom: 1px solid #e8eaed;
 }
-.graph-col-head.student {
-  background: #e8f0fe;
-  color: #174ea6;
-}
-.graph-col-head.standard {
-  background: #e6f4ea;
-  color: #137333;
-}
+
+.graph-col-head.student { background: #f8fafd; color: #174ea6; }
+.graph-col-head.standard { background: #f2fbf5; color: #137333; }
+.graph-col-head small { font-weight: 500; color: #5f6368; }
+
 .graph-stage {
-  flex: 1;
-  min-height: 0;
+  height: 520px;
+  background: #fff;
 }
 
 /* 完整文书抽屉 */
@@ -1276,58 +1814,193 @@ watch(() => route.params.id, load)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
+
 .drawer-paper-body {
   white-space: pre-wrap;
   font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
   font-size: 15.5px;
-  line-height: 2.25;
+  line-height: 2.2;
   padding: 18px 20px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #fafbfc;
   border: 1px solid #e8eaed;
+  max-height: calc(100vh - 165px);
+  overflow-y: auto;
 }
-.sub-mark {
+
+.paper-mark {
   padding: 2px 4px;
   border-radius: 6px;
-  cursor: pointer;
 }
-.sub-mark.active {
-  box-shadow: 0 0 0 2px #1a73e8;
-  animation: pulseMark 1.2s ease-out 1;
+
+.paper-mark.tone-gm { background: #e8f0fe; color: #174ea6; }
+.paper-mark.tone-sf { background: #e6f4ea; color: #137333; }
+.paper-mark.tone-gf { background: #e4f7fb; color: #007b83; }
+.paper-mark.tone-sm { background: #fef7e0; color: #b06000; }
+.paper-mark.tone-empty { background: #f1f3f4; color: #3c4043; }
+
+.paper-mark.is-focused {
+  box-shadow: 0 0 0 2.5px #1a73e8;
 }
-@keyframes pulseMark {
-  0% { box-shadow: 0 0 0 6px rgba(26, 115, 232, 0.35); }
-  100% { box-shadow: 0 0 0 2px #1a73e8; }
-}
-.tone-gm { background: #e8f0fe; color: #174ea6; }
-.tone-sf { background: #e6f4ea; color: #137333; }
-.tone-gf { background: #e4f7fb; color: #007b83; }
-.tone-sm { background: #fef7e0; color: #b06000; }
-.tone-empty { background: #f1f3f4; color: #3c4043; }
-.sub-mark-badge {
+
+.paper-mark-tag {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 11px;
   font-weight: 600;
   margin-right: 4px;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
 }
 
-@media (max-width: 960px) {
-  .sub-shell {
-    height: auto;
-    overflow: visible;
-  }
+.comment-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.comment-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.diff-summary-line {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #3c4043;
+}
+
+.prop-quote-card {
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #f8fafd;
+  border: 1px solid #e1e9f6;
+  border-left: 4px solid #1a73e8;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  font-size: 15.5px;
+  line-height: 1.85;
+  color: #202124;
+}
+
+.label-arrow-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lab-chip {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+
+.lab-chip small {
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.lab-chip strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.lab-chip.wrong {
+  background: #fce8e6;
+  color: #b3261e;
+  border: 1px solid #f4c7c3;
+}
+
+.lab-chip.gold {
+  background: #e6f4ea;
+  color: #137333;
+  border: 1px solid #b7dfc0;
+}
+
+.lab-arrow {
+  font-size: 20px;
+  font-weight: 700;
+  color: #5f6368;
+  flex: none;
+}
+
+.diag-action-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.diag-inline-btn {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.extra-details {
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+  background: #fafbfc;
+  padding: 10px 14px;
+}
+
+.extra-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5f6368;
+  user-select: none;
+}
+
+.extra-details-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.basis-line {
+  margin: 0;
+  font-size: 13px;
+  color: #3c4043;
+}
+
+.excerpt-box.compact {
+  padding: 10px 12px;
+}
+
+@media (max-width: 980px) {
   .diag-split,
-  .dual-graph-grid,
-  .compare-grid {
+  .compare-grid,
+  .std-compare-row,
+  .dual-graph-grid {
     grid-template-columns: 1fr;
   }
-  .graph-stage {
-    height: 360px;
+  .label-arrow-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lab-arrow {
+    text-align: center;
+    transform: rotate(90deg);
+  }
+  .diag-list-pane,
+  .diag-detail-pane {
+    max-height: none;
+  }
+  .scr-right {
+    align-items: flex-start;
+    text-align: left;
   }
 }
 </style>

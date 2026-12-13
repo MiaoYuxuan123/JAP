@@ -88,7 +88,7 @@ public class TeachingAssignmentService {
     String caseNames(long task){var rows=s.list("SELECT snapshot_json FROM teaching_assignment_case WHERE assignment_id=? ORDER BY sort_order,id",task);if(rows.isEmpty())return "";return " · 案例："+rows.stream().map(r->String.valueOf(s.map(r.get("snapshotJson")).get("title"))).reduce((x,y)->x+"、"+y).orElse("");}
     List<Map<String,Object>> caseSummaries(long assignmentId,User u){
         var rows=s.list("SELECT id,material_id,sort_order,snapshot_json FROM teaching_assignment_case WHERE assignment_id=? ORDER BY sort_order,id",assignmentId);
-        var latest=teacher(u)?List.<Map<String,Object>>of():s.list("SELECT id,assignment_case_id,total_score FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC,id DESC",assignmentId,u.id);
+        var latest=teacher(u)?List.<Map<String,Object>>of():s.list("SELECT id,assignment_case_id,total_score,version,teacher_comment FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC,id DESC",assignmentId,u.id);
         long primaryCaseId=rows.isEmpty()?0L:num(rows.get(0).get("id"));
         List<Map<String,Object>> out=new ArrayList<>();
         for(var row:rows){
@@ -99,7 +99,13 @@ public class TeachingAssignmentService {
             if(!teacher(u)){
                 var sub=latest.stream().filter(x->(x.get("assignmentCaseId")==null?primaryCaseId:num(x.get("assignmentCaseId")))==cid).findFirst();
                 item.put("status",sub.isPresent()?"已完成":"待完成");
-                sub.ifPresent(x->{item.put("score",x.get("totalScore"));item.put("submissionId",x.get("id"));});
+                sub.ifPresent(x->{
+                    item.put("score",x.get("totalScore"));
+                    item.put("submissionId",x.get("id"));
+                    item.put("version",x.get("version"));
+                    Object tc=x.get("teacherComment");
+                    item.put("hasComment",tc!=null&&!String.valueOf(tc).isBlank());
+                });
             }
             out.add(item);
         }
@@ -316,6 +322,129 @@ public class TeachingAssignmentService {
         }return rows;
     }
     public void master(User u,long id,boolean mastered){throw error(400,"请返回任务订正并重新提交，错题状态由批改结果自动更新");}
+    private static final Set<String> REVIEW_TOPICS=Set.of("segment","label","source","relation");
+    public Map<String,Object> reviewCenter(User u){
+        var rawMistakes=s.list("""
+            SELECT m.*, a.title assignment_title, a.mode assignment_mode, a.allow_retry, a.deadline,
+                   a.snapshot_json assignment_snapshot, c.archived, ac.snapshot_json case_snapshot
+            FROM teaching_mistake m
+            JOIN teaching_assignment a ON m.assignment_id=a.id
+            JOIN teaching_class c ON a.class_id=c.id
+            LEFT JOIN teaching_assignment_case ac ON m.assignment_case_id=ac.id
+            WHERE m.user_id=?
+            ORDER BY m.updated_at DESC, m.id DESC
+            """,u.id);
+        Map<String,Map<String,Object>> scopes=new LinkedHashMap<>();
+        Map<String,List<Map<String,Object>>> historicalByScope=new LinkedHashMap<>();
+        for(var row:rawMistakes){
+            long assignmentId=num(row.get("assignmentId"));
+            long caseId=row.get("assignmentCaseId")==null?0L:num(row.get("assignmentCaseId"));
+            String scopeKey=assignmentId+":"+caseId;
+            if(!scopes.containsKey(scopeKey)){
+                Object snapRaw=row.get("caseSnapshot")!=null?row.get("caseSnapshot"):row.get("assignmentSnapshot");
+                Map<String,Object> snap=snapRaw!=null?s.map(snapRaw):Map.of();
+                var latestSubs=caseId>0
+                    ? s.list("SELECT id,version,total_score,answer_json,report_json FROM teaching_submission WHERE assignment_id=? AND assignment_case_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,caseId,u.id)
+                    : s.list("SELECT id,version,total_score,answer_json,report_json FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,u.id);
+                Map<String,Object> latest=latestSubs.isEmpty()?null:latestSubs.get(0);
+                Map<String,Object> latestAnswer=latest!=null&&latest.get("answerJson")!=null?s.map(latest.get("answerJson")):Map.of("propositions",List.of(),"relations",List.of());
+                Map<String,Object> latestReport=latest!=null&&latest.get("reportJson")!=null?s.map(latest.get("reportJson")):Map.of("issues",List.of());
+                List<Map<String,Object>> latestIssues=TeachingGrader.rows(latestReport.get("issues"));
+                Set<String> pendingKeys=new HashSet<>();
+                for(var issue:latestIssues) pendingKeys.add(str(issue,"key"));
+
+                Map<String,Object> scope=new LinkedHashMap<>();
+                scope.put("scopeKey",scopeKey);
+                scope.put("assignmentId",assignmentId);
+                scope.put("assignmentCaseId",caseId);
+                scope.put("assignmentTitle",row.get("assignmentTitle"));
+                scope.put("caseTitle",snap.getOrDefault("title",""));
+                scope.put("mode",row.get("assignmentMode"));
+                scope.put("allowRetry",yes(row.get("allowRetry")));
+                scope.put("overdue",overdue(row));
+                scope.put("archived",yes(row.get("archived")));
+                scope.put("latestSubmissionId",latest!=null?latest.get("id"):null);
+                scope.put("latestVersion",latest!=null?latest.get("version"):null);
+                scope.put("latestScore",latest!=null?latest.get("totalScore"):null);
+                scope.put("body",snap.getOrDefault("body",""));
+                scope.put("standard",snap.getOrDefault("standard",Map.of("propositions",List.of(),"relations",List.of())));
+                scope.put("latestAnswer",latestAnswer);
+                scope.put("latestIssues",latestIssues);
+                scope.put("_pendingKeys",pendingKeys);
+                scope.put("_hasLatest",latest!=null);
+                scopes.put(scopeKey,scope);
+                historicalByScope.put(scopeKey,new ArrayList<>());
+            }
+            Map<String,Object> scope=scopes.get(scopeKey);
+            @SuppressWarnings("unchecked")
+            Set<String> pendingKeys=(Set<String>)scope.get("_pendingKeys");
+            boolean hasLatest=Boolean.TRUE.equals(scope.get("_hasLatest"));
+            String qKey=str(row,"questionKey");
+            Map<String,Object> hist=new LinkedHashMap<>();
+            hist.put("id",row.get("id"));
+            hist.put("questionKey",qKey);
+            hist.put("detail",row.get("detailJson")!=null?s.map(row.get("detailJson")):Map.of());
+            hist.put("mastered",hasLatest&&!pendingKeys.contains(qKey));
+            hist.put("updatedAt",row.get("updatedAt"));
+            historicalByScope.get(scopeKey).add(hist);
+        }
+        List<Map<String,Object>> caseList=new ArrayList<>();
+        for(var entry:scopes.entrySet()){
+            Map<String,Object> scope=entry.getValue();
+            scope.remove("_pendingKeys");
+            scope.remove("_hasLatest");
+            scope.put("historicalMistakes",historicalByScope.get(entry.getKey()));
+            caseList.add(scope);
+        }
+        Map<String,Object> reviews=new LinkedHashMap<>();
+        for(var r:s.list("SELECT assignment_id,assignment_case_id,diagnostic_key,topic,attempt_count,pass_count,last_passed,last_reviewed_at FROM teaching_mistake_review WHERE user_id=?",u.id)){
+            String key=num(r.get("assignmentId"))+":"+num(r.get("assignmentCaseId"))+":"+str(r,"diagnosticKey");
+            Map<String,Object> rv=new LinkedHashMap<>();
+            rv.put("topic",r.get("topic"));
+            rv.put("attemptCount",num(r.get("attemptCount")));
+            rv.put("passCount",num(r.get("passCount")));
+            rv.put("lastPassed",yes(r.get("lastPassed")));
+            rv.put("lastReviewedAt",r.get("lastReviewedAt"));
+            reviews.put(key,rv);
+        }
+        Map<String,Object> out=new LinkedHashMap<>();
+        out.put("cases",caseList);
+        out.put("reviews",reviews);
+        return out;
+    }
+    @Transactional public Map<String,Object> recordMistakeReview(User u,Map<String,Object> b){
+        if(teacher(u))throw error(403,"请使用学生账号进行错题复习");
+        long assignmentId=num(b.get("assignmentId"));
+        accessible(u,assignmentId);
+        long caseId=b.get("assignmentCaseId")==null?0L:num(b.get("assignmentCaseId"));
+        if(caseId>0 && s.db.queryForObject("SELECT COUNT(*) FROM teaching_assignment_case WHERE id=? AND assignment_id=?",Integer.class,caseId,assignmentId)==0)
+            throw error(404,"任务案例不存在");
+        String diagnosticKey=required(b,"diagnosticKey",128);
+        String topic=required(b,"topic",32).toLowerCase(Locale.ROOT);
+        if(!REVIEW_TOPICS.contains(topic))throw error(400,"复习主题无效");
+        boolean passed=yes(b.get("passed"));
+        int passInc=passed?1:0;
+        int updated=s.db.update("""
+            UPDATE teaching_mistake_review
+            SET topic=?, attempt_count=attempt_count+1, pass_count=pass_count+?, last_passed=?, last_reviewed_at=CURRENT_TIMESTAMP
+            WHERE user_id=? AND assignment_id=? AND assignment_case_id=? AND diagnostic_key=?
+            """,topic,passInc,passInc,u.id,assignmentId,caseId,diagnosticKey);
+        if(updated==0){
+            s.db.update("""
+                INSERT INTO teaching_mistake_review(user_id,assignment_id,assignment_case_id,diagnostic_key,topic,attempt_count,pass_count,last_passed)
+                VALUES(?,?,?,?,?,1,?,?)
+                """,u.id,assignmentId,caseId,diagnosticKey,topic,passInc,passInc);
+        }
+        var saved=s.one("SELECT assignment_id,assignment_case_id,diagnostic_key,topic,attempt_count,pass_count,last_passed,last_reviewed_at FROM teaching_mistake_review WHERE user_id=? AND assignment_id=? AND assignment_case_id=? AND diagnostic_key=?",u.id,assignmentId,caseId,diagnosticKey);
+        Map<String,Object> res=new LinkedHashMap<>();
+        res.put("reviewKey",assignmentId+":"+caseId+":"+diagnosticKey);
+        res.put("topic",saved.get("topic"));
+        res.put("attemptCount",num(saved.get("attemptCount")));
+        res.put("passCount",num(saved.get("passCount")));
+        res.put("lastPassed",yes(saved.get("lastPassed")));
+        res.put("lastReviewedAt",saved.get("lastReviewedAt"));
+        return res;
+    }
     @Scheduled(fixedDelay=60000, initialDelay=60000)
     public void remind(){
         // Separate tables keep teaching reminders apart from the legacy workflow.
