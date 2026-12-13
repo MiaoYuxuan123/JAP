@@ -54,6 +54,7 @@ public class TeachingSchema implements ApplicationRunner {
         addColumn(db, "teaching_submission", "assignment_case_id", "ALTER TABLE teaching_submission ADD COLUMN assignment_case_id BIGINT NULL");
         addColumn(db, "teaching_draft", "assignment_case_id", "ALTER TABLE teaching_draft ADD COLUMN assignment_case_id BIGINT NOT NULL DEFAULT 0");
         addColumn(db, "teaching_mistake", "assignment_case_id", "ALTER TABLE teaching_mistake ADD COLUMN assignment_case_id BIGINT NOT NULL DEFAULT 0");
+        addColumn(db, "teaching_mistake_review", "submission_id", "ALTER TABLE teaching_mistake_review ADD COLUMN submission_id BIGINT NOT NULL DEFAULT 0");
         if (count(db, "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='teaching_draft' AND INDEX_NAME='PRIMARY' AND COLUMN_NAME='assignment_case_id'") == 0) {
             db.execute("ALTER TABLE teaching_draft DROP PRIMARY KEY");
             db.execute("ALTER TABLE teaching_draft ADD PRIMARY KEY (assignment_id, user_id, assignment_case_id)");
@@ -72,6 +73,7 @@ public class TeachingSchema implements ApplicationRunner {
         db.execute("ALTER TABLE teaching_submission ADD COLUMN IF NOT EXISTS assignment_case_id BIGINT");
         db.execute("ALTER TABLE teaching_draft ADD COLUMN IF NOT EXISTS assignment_case_id BIGINT NOT NULL DEFAULT 0");
         db.execute("ALTER TABLE teaching_mistake ADD COLUMN IF NOT EXISTS assignment_case_id BIGINT NOT NULL DEFAULT 0");
+        db.execute("ALTER TABLE teaching_mistake_review ADD COLUMN IF NOT EXISTS submission_id BIGINT NOT NULL DEFAULT 0");
 
         var draftKeys = h2Constraints(db, "teaching_draft", "PRIMARY KEY");
         if (draftKeys.stream().noneMatch(key -> key.getValue().equals("assignment_id,user_id,assignment_case_id"))) {

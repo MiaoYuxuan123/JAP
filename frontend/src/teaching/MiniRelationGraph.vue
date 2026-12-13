@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { toneClass } from './diagnosticEngine'
+import { isDirectedRelationType, toneClass } from './diagnosticEngine'
 
 const props = defineProps({
   miniGraph: { type: Object, required: true },
@@ -29,7 +29,7 @@ const expectedNodes = computed(() => buildFlowNodes(props.miniGraph?.expectedRel
 const studentNodes = computed(() => buildFlowNodes(props.miniGraph?.studentRel))
 
 function isDirectedRel(rel) {
-  return Boolean(rel && ['S', 'A'].includes(rel.type) && (rel.members || []).length === 2)
+  return Boolean(rel && isDirectedRelationType(rel.type) && (rel.members || []).length === 2)
 }
 
 function edgeText(rel, prefix = '') {

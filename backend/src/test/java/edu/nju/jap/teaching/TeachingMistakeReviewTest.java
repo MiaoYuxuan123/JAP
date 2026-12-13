@@ -101,12 +101,33 @@ class TeachingMistakeReviewTest {
             int afterScore = db.queryForObject("SELECT total_score FROM teaching_submission WHERE id=?", Integer.class, sub.get("id"));
             assertEquals(originalScore, afterScore);
 
-            // Review map returned by reviewCenter reflects saved state
+            // Review map returned by reviewCenter reflects saved state bound to submission 1
             var centerAfter = assignments.reviewCenter(student);
             @SuppressWarnings("unchecked")
             var reviews = (Map<String, Map<String, Object>>) centerAfter.get("reviews");
             assertTrue(reviews.containsKey("10:50:LABEL-P2"));
             assertEquals(true, reviews.get("10:50:LABEL-P2").get("lastPassed"));
+            assertEquals(((Number) sub.get("id")).longValue(), ((Number) reviews.get("10:50:LABEL-P2").get("submissionId")).longValue());
+
+            // Resubmitting with the SAME mistake resets lastPassed so the student must review again
+            var sub2 = assignments.submit(student, 10, Map.of(
+                "requestKey", "req-review-2",
+                "assignmentCaseId", 50,
+                "answer", Map.of(
+                    "propositions", List.of(
+                        Map.of("propId", "P1", "startPos", 0, "endPos", 24, "text", body.substring(0, 24), "tag", "SF"),
+                        Map.of("propId", "P2", "startPos", 24, "endPos", body.length(), "text", body.substring(24), "tag", "SF")
+                    ),
+                    "relations", List.of()
+                )
+            ));
+            assertNotEquals(sub.get("id"), sub2.get("id"));
+            var centerAfterRepeat = assignments.reviewCenter(student);
+            @SuppressWarnings("unchecked")
+            var reviewsAfterRepeat = (Map<String, Map<String, Object>>) centerAfterRepeat.get("reviews");
+            assertEquals(false, reviewsAfterRepeat.get("10:50:LABEL-P2").get("lastPassed"));
+            assertEquals(2L, reviewsAfterRepeat.get("10:50:LABEL-P2").get("attemptCount"));
+            assertEquals(1L, reviewsAfterRepeat.get("10:50:LABEL-P2").get("passCount"));
 
             // Unauthorized student cannot record review for unassigned task
             assertThrows(ResponseStatusException.class, () -> assignments.recordMistakeReview(outsider, Map.of(

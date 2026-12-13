@@ -21,6 +21,7 @@ import {
   ALL_RELATION_OPTIONS,
   buildReviewDeck,
   formatTagName,
+  isDirectedRelationType,
   toneClass
 } from './diagnosticEngine'
 
@@ -86,7 +87,8 @@ const savingReview = ref(false)
 // 当前题交互态
 const selectedTagCode = ref('')
 const selectedRelType = ref('')
-const selectedRelDirection = ref('forward') // 'forward' (m0 -> m1) | 'reverse' (m1 -> m0)
+const selectedRelDirection = ref('') // '' | 'firstToSecond' | 'secondToFirst'（不预选，须主动判断）
+const displaySwapped = ref(false)
 const segmentRevealed = ref(false)
 const submittedCurrent = ref(false)
 const currentPassed = ref(false)
@@ -95,14 +97,29 @@ const currentItem = computed(() => sessionQueue.value[sessionIndex.value] || nul
 
 const currentOptionLetters = 'ABCDEFGHIJ'
 
+const displayedRelationMembers = computed(() => {
+  const members = currentItem.value?.drill?.members || []
+  if (members.length === 2 && displaySwapped.value) {
+    return [members[1], members[0]]
+  }
+  return members
+})
+
 function resetQuestionInput() {
   selectedTagCode.value = ''
   selectedRelType.value = ''
-  selectedRelDirection.value = 'forward'
+  selectedRelDirection.value = ''
+  displaySwapped.value = Math.random() < 0.5
   segmentRevealed.value = false
   submittedCurrent.value = false
   currentPassed.value = false
 }
+
+watch(selectedRelType, (nextType) => {
+  if (!isDirectedRelationType(nextType)) {
+    selectedRelDirection.value = ''
+  }
+})
 
 function startSession(title, rawItems, onlyUnpassed = false) {
   const pool = onlyUnpassed ? rawItems.filter((i) => !i.reviewPassed) : rawItems
@@ -150,6 +167,7 @@ async function persistReview(item, passed) {
       reviewKey: res.reviewKey || item.reviewKey,
       record: {
         topic: res.topic,
+        submissionId: res.submissionId ?? item.latestSubmissionId ?? 0,
         attemptCount: res.attemptCount,
         passCount: res.passCount,
         lastPassed: res.lastPassed,
@@ -176,19 +194,25 @@ async function submitTagAnswer() {
 const isSelectedRelDirected = computed(() => {
   const item = currentItem.value
   if (!item || item.drill?.type !== 'relation') return false
-  return ['S', 'A'].includes(selectedRelType.value) && (item.drill.members || []).length === 2
+  return isDirectedRelationType(selectedRelType.value) && (item.drill.members || []).length === 2
+})
+
+const canSubmitRelation = computed(() => {
+  if (!selectedRelType.value || savingReview.value) return false
+  if (isSelectedRelDirected.value && !selectedRelDirection.value) return false
+  return true
 })
 
 async function submitRelationAnswer() {
   const item = currentItem.value
-  if (!item || !selectedRelType.value || submittedCurrent.value) return
+  if (!item || !canSubmitRelation.value || submittedCurrent.value) return
   const drill = item.drill
   const typeMatch = selectedRelType.value === drill.expectedType
   let dirMatch = true
-  if (drill.directed && (drill.members || []).length === 2) {
-    const chosenOrder = selectedRelDirection.value === 'forward'
-      ? [drill.members[0].propId, drill.members[1].propId]
-      : [drill.members[1].propId, drill.members[0].propId]
+  if (drill.directed && displayedRelationMembers.value.length === 2) {
+    const chosenOrder = selectedRelDirection.value === 'firstToSecond'
+      ? [displayedRelationMembers.value[0].propId, displayedRelationMembers.value[1].propId]
+      : [displayedRelationMembers.value[1].propId, displayedRelationMembers.value[0].propId]
     dirMatch = chosenOrder[0] === drill.expectedMembers[0] && chosenOrder[1] === drill.expectedMembers[1]
   }
   const passed = typeMatch && dirMatch
@@ -415,7 +439,7 @@ watch(
 
           <div class="mr-rel-members">
             <div
-              v-for="m in currentItem.drill.members"
+              v-for="m in displayedRelationMembers"
               :key="m.propId"
               class="mr-rel-member-card"
               :class="toneClass(m.tag)"
@@ -448,23 +472,25 @@ watch(
           </div>
 
           <div v-if="isSelectedRelDirected && !submittedCurrent" class="mr-dir-picker">
-            <span class="mr-dir-label">请选择推理方向（依据 → 结论）：</span>
+            <span class="mr-dir-label">
+              {{ selectedRelType === 'M' ? '请选择匹配顺序（起始命题 → 目标命题，必选）：' : '请选择推理方向（依据 → 结论，必选）：' }}
+            </span>
             <div class="mr-dir-btns">
               <button
                 type="button"
                 class="mr-dir-btn"
-                :class="{ active: selectedRelDirection === 'forward' }"
-                @click="selectedRelDirection = 'forward'"
+                :class="{ active: selectedRelDirection === 'firstToSecond' }"
+                @click="selectedRelDirection = 'firstToSecond'"
               >
-                {{ currentItem.drill.members[0].propId }} → {{ currentItem.drill.members[1].propId }}
+                {{ displayedRelationMembers[0].propId }} → {{ displayedRelationMembers[1].propId }}
               </button>
               <button
                 type="button"
                 class="mr-dir-btn"
-                :class="{ active: selectedRelDirection === 'reverse' }"
-                @click="selectedRelDirection = 'reverse'"
+                :class="{ active: selectedRelDirection === 'secondToFirst' }"
+                @click="selectedRelDirection = 'secondToFirst'"
               >
-                {{ currentItem.drill.members[1].propId }} → {{ currentItem.drill.members[0].propId }}
+                {{ displayedRelationMembers[1].propId }} → {{ displayedRelationMembers[0].propId }}
               </button>
             </div>
           </div>
@@ -473,7 +499,7 @@ watch(
             <button
               type="button"
               class="mf-cta-btn"
-              :disabled="!selectedRelType || savingReview"
+              :disabled="!canSubmitRelation"
               @click="submitRelationAnswer"
             >
               确认作答

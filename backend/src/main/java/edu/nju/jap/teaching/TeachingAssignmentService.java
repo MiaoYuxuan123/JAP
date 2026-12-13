@@ -264,6 +264,7 @@ public class TeachingAssignmentService {
         int version=s.db.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM teaching_submission WHERE assignment_case_id=? AND user_id=?",Integer.class,caseId,u.id);
         long sid=s.insert("INSERT INTO teaching_submission(assignment_id,assignment_case_id,user_id,request_key,version,answer_json,report_json,total_score,segment_score,label_score,relation_score) VALUES(?,?,?,?,?,?,?,?,?,?,?)",id,caseId,u.id,key,version,s.write(answer),s.write(report),report.get("totalScore"),report.get("segmentScore"),report.get("labelScore"),report.get("relationScore"));
         s.db.update("UPDATE teaching_mistake SET mastered=1,updated_at=CURRENT_TIMESTAMP WHERE assignment_id=? AND assignment_case_id=? AND user_id=?",id,caseId,u.id);
+        s.db.update("UPDATE teaching_mistake_review SET last_passed=0 WHERE assignment_id=? AND assignment_case_id=? AND user_id=?",id,caseId,u.id);
         for(var issue:TeachingGrader.rows(report.get("issues"))){String questionKey=str(issue,"key");
             if(s.db.update("UPDATE teaching_mistake SET detail_json=?,mastered=0,updated_at=CURRENT_TIMESTAMP WHERE assignment_id=? AND assignment_case_id=? AND user_id=? AND question_key=?",s.write(issue),id,caseId,u.id,questionKey)==0)
                 s.db.update("INSERT INTO teaching_mistake(assignment_id,assignment_case_id,user_id,question_key,detail_json) VALUES(?,?,?,?,?)",id,caseId,u.id,questionKey,s.write(issue));
@@ -397,10 +398,11 @@ public class TeachingAssignmentService {
             caseList.add(scope);
         }
         Map<String,Object> reviews=new LinkedHashMap<>();
-        for(var r:s.list("SELECT assignment_id,assignment_case_id,diagnostic_key,topic,attempt_count,pass_count,last_passed,last_reviewed_at FROM teaching_mistake_review WHERE user_id=?",u.id)){
+        for(var r:s.list("SELECT assignment_id,assignment_case_id,diagnostic_key,topic,submission_id,attempt_count,pass_count,last_passed,last_reviewed_at FROM teaching_mistake_review WHERE user_id=?",u.id)){
             String key=num(r.get("assignmentId"))+":"+num(r.get("assignmentCaseId"))+":"+str(r,"diagnosticKey");
             Map<String,Object> rv=new LinkedHashMap<>();
             rv.put("topic",r.get("topic"));
+            rv.put("submissionId",r.get("submissionId")==null?0L:num(r.get("submissionId")));
             rv.put("attemptCount",num(r.get("attemptCount")));
             rv.put("passCount",num(r.get("passCount")));
             rv.put("lastPassed",yes(r.get("lastPassed")));
@@ -424,21 +426,26 @@ public class TeachingAssignmentService {
         if(!REVIEW_TOPICS.contains(topic))throw error(400,"复习主题无效");
         boolean passed=yes(b.get("passed"));
         int passInc=passed?1:0;
+        var latestSubs=caseId>0
+            ? s.list("SELECT id FROM teaching_submission WHERE assignment_id=? AND assignment_case_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,caseId,u.id)
+            : s.list("SELECT id FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC,id DESC LIMIT 1",assignmentId,u.id);
+        long latestSubmissionId=latestSubs.isEmpty()?0L:num(latestSubs.get(0).get("id"));
         int updated=s.db.update("""
             UPDATE teaching_mistake_review
-            SET topic=?, attempt_count=attempt_count+1, pass_count=pass_count+?, last_passed=?, last_reviewed_at=CURRENT_TIMESTAMP
+            SET topic=?, submission_id=?, attempt_count=attempt_count+1, pass_count=pass_count+?, last_passed=?, last_reviewed_at=CURRENT_TIMESTAMP
             WHERE user_id=? AND assignment_id=? AND assignment_case_id=? AND diagnostic_key=?
-            """,topic,passInc,passInc,u.id,assignmentId,caseId,diagnosticKey);
+            """,topic,latestSubmissionId,passInc,passInc,u.id,assignmentId,caseId,diagnosticKey);
         if(updated==0){
             s.db.update("""
-                INSERT INTO teaching_mistake_review(user_id,assignment_id,assignment_case_id,diagnostic_key,topic,attempt_count,pass_count,last_passed)
-                VALUES(?,?,?,?,?,1,?,?)
-                """,u.id,assignmentId,caseId,diagnosticKey,topic,passInc,passInc);
+                INSERT INTO teaching_mistake_review(user_id,assignment_id,assignment_case_id,diagnostic_key,topic,submission_id,attempt_count,pass_count,last_passed)
+                VALUES(?,?,?,?,?,?,1,?,?)
+                """,u.id,assignmentId,caseId,diagnosticKey,topic,latestSubmissionId,passInc,passInc);
         }
-        var saved=s.one("SELECT assignment_id,assignment_case_id,diagnostic_key,topic,attempt_count,pass_count,last_passed,last_reviewed_at FROM teaching_mistake_review WHERE user_id=? AND assignment_id=? AND assignment_case_id=? AND diagnostic_key=?",u.id,assignmentId,caseId,diagnosticKey);
+        var saved=s.one("SELECT assignment_id,assignment_case_id,diagnostic_key,topic,submission_id,attempt_count,pass_count,last_passed,last_reviewed_at FROM teaching_mistake_review WHERE user_id=? AND assignment_id=? AND assignment_case_id=? AND diagnostic_key=?",u.id,assignmentId,caseId,diagnosticKey);
         Map<String,Object> res=new LinkedHashMap<>();
         res.put("reviewKey",assignmentId+":"+caseId+":"+diagnosticKey);
         res.put("topic",saved.get("topic"));
+        res.put("submissionId",saved.get("submissionId")==null?0L:num(saved.get("submissionId")));
         res.put("attemptCount",num(saved.get("attemptCount")));
         res.put("passCount",num(saved.get("passCount")));
         res.put("lastPassed",yes(saved.get("lastPassed")));

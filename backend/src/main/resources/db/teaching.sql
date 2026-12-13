@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS teaching_mistake_review (
  assignment_case_id BIGINT NOT NULL DEFAULT 0,
  diagnostic_key VARCHAR(128) NOT NULL,
  topic VARCHAR(32) NOT NULL,
+ submission_id BIGINT NOT NULL DEFAULT 0,
  attempt_count INT NOT NULL DEFAULT 0,
  pass_count INT NOT NULL DEFAULT 0,
  last_passed INT NOT NULL DEFAULT 0,

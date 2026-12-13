@@ -1,25 +1,45 @@
 import { tagLabels, relationLabels } from './shared'
 
-export const ALL_TAG_OPTIONS = [
-  { code: 'GM-L', label: '法律条文', short: '制定法明确条文', group: 'GM' },
-  { code: 'GM-I', label: '法律解释', short: '司法解释与指导规则', group: 'GM' },
-  { code: 'GM-C', label: '合同约定', short: '当事人协议条款', group: 'GM' },
-  { code: 'GM-U', label: '习惯惯例', short: '交易习惯与行业惯例', group: 'GM' },
-  { code: 'GM-P', label: '法律原则', short: '诚实信用、公序良俗等原则', group: 'GM' },
-  { code: 'GM-T', label: '法学理论', short: '法理通说与学理规则', group: 'GM' },
-  { code: 'GM', label: '一般规范', short: '通用大前提规范', group: 'GM' },
-  { code: 'SF', label: '个别事实', short: '本案查明的具体事件与证据', group: 'SF' },
-  { code: 'GF', label: '一般事实', short: '生活常理与普遍经验法则', group: 'GF' },
-  { code: 'SM', label: '个别规范', short: '法院对本案权利义务的定性/结论', group: 'SM' }
-]
+export const DIRECTED_RELATION_TYPES = new Set(['S', 'A', 'M'])
 
-export const ALL_RELATION_OPTIONS = [
-  { code: 'S', label: '支持', desc: '前提推导出或印证结论（有向）', directed: true },
-  { code: 'A', label: '反对', desc: '抗辩、反驳或削弱对方主张（有向）', directed: true },
-  { code: 'C', label: '组合', desc: '多个前提共同结合构成完整理由', directed: false },
-  { code: 'M', label: '匹配', desc: '事实要件与规范要件一一涵摄对应', directed: false },
-  { code: 'I', label: '同一', desc: '不同表述指向同一事实或规范含义', directed: false }
-]
+export function isDirectedRelationType(type) {
+  return DIRECTED_RELATION_TYPES.has(String(type || '').trim())
+}
+
+const TAG_DESCRIPTIONS = {
+  'GM-L': '制定法明确条文',
+  'GM-I': '司法解释与裁判指导规则',
+  'GM-C': '当事人合同或协议条款',
+  'GM-U': '交易习惯与行业惯例',
+  'GM-M': '社会公德与公序良俗基准',
+  'GM-O': '其他一般性规范依据',
+  GM: '通用一般规范大前提',
+  SF: '本案查明的具体事件与证据',
+  GF: '生活常理与普遍经验法则',
+  SM: '法院对本案权利义务的定性/结论'
+}
+
+export const ALL_TAG_OPTIONS = Object.entries(tagLabels).map(([code, label]) => ({
+  code,
+  label,
+  short: TAG_DESCRIPTIONS[code] || label,
+  group: code.startsWith('GM') ? 'GM' : code
+}))
+
+const RELATION_DESCRIPTIONS = {
+  S: '前提推导出或印证结论（有向）',
+  A: '抗辩、反驳或削弱对方主张（有向）',
+  J: '多个前提共同结合构成完整理由（无向）',
+  M: '事实要件与规范要件涵摄对应（有向）',
+  I: '不同表述指向同一事实或规范含义（无向）'
+}
+
+export const ALL_RELATION_OPTIONS = Object.entries(relationLabels).map(([code, label]) => ({
+  code,
+  label,
+  desc: RELATION_DESCRIPTIONS[code] || label,
+  directed: isDirectedRelationType(code)
+}))
 
 export const REVIEW_TOPICS = [
   {
@@ -189,9 +209,11 @@ export function buildTagExplanation(stuCode, stdCode, text = '', stdProp = null)
     const m = t.match(/(协议约定|合同约定|条款约定|双方约定|章程规定|约定)/)
     if (m) cues.push(`句中「${m[1]}」体现的是当事人合意确立的普遍约束条款，属于「合同约定 (GM-C)」。`)
   } else if (stdCode === 'GM-U') {
-    cues.push('该句援引交易习惯或行业通行惯例作为裁判基准，应归入「习惯与行业惯例 (GM-U)」。')
-  } else if (stdCode === 'GM-P') {
-    cues.push('该句体现诚实信用、公平、公序良俗等抽象法理原则，应归入「法律原则 (GM-P)」。')
+    cues.push('该句援引交易习惯或行业通行惯例作为裁判基准，应归入「习惯惯例 (GM-U)」。')
+  } else if (stdCode === 'GM-M') {
+    cues.push('该句体现诚实信用、社会公德或公序良俗等价值准则，应归入「道德公序 (GM-M)」。')
+  } else if (stdCode === 'GM-O') {
+    cues.push('该句属于制定法条文、司法解释、合同与习惯之外的其他一般规范依据，应归入「其他规范 (GM-O)」。')
   } else if (stdCode === 'GF') {
     cues.push('该句陈述的是不特定于本案的普遍生活经验或社会常理，属于「一般事实判断 (GF)」。')
   }
@@ -311,12 +333,16 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
 
   const extraSegIssues = []
   const missedSegIssues = []
+  const relMissedIssues = []
+  const relExtraIssues = []
   const otherIssues = []
 
   raw.forEach((item, idx) => {
     const key = String(item.key || `issue-${idx}`)
     if (key.startsWith('SEG-EXTRA-')) extraSegIssues.push({ item, key, idx })
     else if (key.startsWith('SEG-')) missedSegIssues.push({ item, key, idx })
+    else if (key.startsWith('REL-EXTRA-')) relExtraIssues.push({ item, key, idx })
+    else if (key.startsWith('REL-')) relMissedIssues.push({ item, key, idx })
     else otherIssues.push({ item, key, idx })
   })
 
@@ -445,7 +471,7 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
     })
   }
 
-  // 4. 标签偏差与逻辑关系偏差
+  // 4. 标签偏差与其他非关系项
   for (const entry of otherIssues) {
     const { item, key } = entry
     if (key.startsWith('LABEL-')) {
@@ -499,121 +525,6 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
           excerpt: stdProp ? buildExcerpt(body, stdProp.startPos, stdProp.endPos) : null
         }
       })
-    } else if (key.startsWith('REL-')) {
-      const isExtra = key.startsWith('REL-EXTRA-')
-      const relId = key.replace(/^REL-(?:EXTRA-)?/, '')
-      const stdRel = isExtra ? null : (standardRels.find((r) => r.relId === relId) || null)
-      const stuRel = isExtra
-        ? (studentRels.find((r) => r.relId === relId) || null)
-        : findMatchingStudentRel(stdRel, studentRels, stuToStd, fixed)
-
-      const primaryRel = isExtra ? stuRel : stdRel
-      const members = resolveMemberPropsFromPools(
-        primaryRel,
-        isExtra ? studentRels : standardRels,
-        isExtra ? studentProps : standardProps
-      )
-      const firstProp = members[0] || null
-      const stuText = formatRelExpr(item.studentAnswer)
-      const stdText = formatRelExpr(item.expectedAnswer)
-
-      let relationSubkind = isExtra ? 'extra' : 'missed'
-      if (!isExtra && stuRel && stdRel) {
-        const mappedStuMembers = (stuRel.members || []).map((id) => stuToStd.get(id) || id)
-        const sameType = stuRel.type === stdRel.type
-        const sameOrder = mappedStuMembers.length === (stdRel.members || []).length
-          && mappedStuMembers.every((id, i) => id === stdRel.members[i])
-        if (sameType && !sameOrder) relationSubkind = 'wrong-direction'
-        else relationSubkind = 'wrong-type'
-      }
-
-      const relName = stdRel?.type ? `${relationLabels[stdRel.type] || stdRel.type}（${stdRel.type}）` : ''
-      const stuRelName = stuRel?.type ? `${relationLabels[stuRel.type] || stuRel.type}（${stuRel.type}）` : ''
-      let headline = `${relId} · 逻辑关系偏差`
-      let advice = ''
-      if (relationSubkind === 'missed') {
-        headline = `${relId} · 遗漏${stdRel?.type ? (relationLabels[stdRel.type] || '') : ''}推理关系`
-        advice = `参考图谱中这些命题之间存在「${relName}」关系，请对照下方微图谱中的连线方向，在订正时补齐该条关系。`
-      } else if (relationSubkind === 'wrong-direction') {
-        headline = `${relId} · 推理箭头方向颠倒`
-        advice = `关系类型判断正确（均为${relName}），但前提与结论的指向写反了。请确认哪条命题是依据、哪条是推导出的结论。`
-      } else if (relationSubkind === 'wrong-type') {
-        headline = `${relId} · 逻辑关系类型错误`
-        advice = `你将该组命题标记为「${stuRelName || stuText}」，但参考标准应为「${relName || stdText}」。请结合命题间的论证作用重新辨析。`
-      } else {
-        headline = `${relId} · 多余逻辑连线`
-        advice = `你建立的「${stuRelName || stuText}」在参考图谱中不存在。请检查两端命题是否真正构成直接推理，订正时可删除该连线。`
-      }
-
-      const summaryText = members.length
-        ? members.map((m) => `${m.propId}「${m.text.slice(0, 14)}${m.text.length > 14 ? '…' : ''}」`).join(' → ')
-        : String(item.prompt || relId)
-
-      const miniGraph = {
-        subkind: relationSubkind,
-        members: members.map((m) => ({
-          propId: m.propId,
-          tag: m.tag || '',
-          tagLabel: formatTagShort(m.tag),
-          text: m.text || ''
-        })),
-        expectedRel: stdRel ? {
-          relId: stdRel.relId,
-          type: stdRel.type,
-          typeName: relationLabels[stdRel.type] || stdRel.type,
-          members: stdRel.members || []
-        } : null,
-        studentRel: stuRel ? {
-          relId: stuRel.relId,
-          type: stuRel.type,
-          typeName: relationLabels[stuRel.type] || stuRel.type,
-          members: (stuRel.members || []).map((id) => (isExtra ? id : (stuToStd.get(id) || id)))
-        } : null
-      }
-
-      const canDrillRelation = !isExtra && stdRel && members.length >= 2 && members.every((m) => (stdRel.members || []).includes(m.propId))
-
-      result.push({
-        uid: key,
-        diagnosticKey: key,
-        rawKeys: [key],
-        topic: 'relation',
-        category: 'relation',
-        categoryLabel: isExtra ? '多余关系' : '关系偏差',
-        tagType: isExtra ? 'warn' : 'danger',
-        shortBadge: isExtra ? `多余 ${relId}` : `${relId} · ${relationSubkind === 'missed' ? '遗漏' : relationSubkind === 'wrong-direction' ? '方向反' : '类型错'}`,
-        preview: summaryText,
-        headline,
-        studentDisplay: stuText,
-        expectedDisplay: stdText,
-        advice,
-        isRel: true,
-        isExtra,
-        relId,
-        rawKey: key,
-        relationSubkind,
-        miniGraph,
-        memberProps: members,
-        excerpt: firstProp ? buildExcerpt(body, firstProp.startPos, firstProp.endPos) : null,
-        targetPropId: firstProp?.propId || '',
-        sourceKind: isExtra ? 'answer' : 'standard',
-        drill: canDrillRelation ? {
-          type: 'relation',
-          relId,
-          members: miniGraph.members,
-          expectedType: stdRel.type,
-          expectedMembers: [...stdRel.members],
-          directed: ['S', 'A'].includes(stdRel.type) && stdRel.members.length === 2,
-          previousWrongDisplay: stuText,
-          explanation: advice,
-          miniGraph
-        } : {
-          type: 'relation-review',
-          relId,
-          miniGraph,
-          explanation: advice
-        }
-      })
     } else {
       result.push({
         uid: key,
@@ -637,6 +548,210 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
     }
   }
 
+  // 5. 逻辑关系偏差：先将同一组成员集合的「遗漏关系 + 多余关系」1 对 1 归并为单一方向/类型错误，避免一错报两题
+  const consumedExtraRelKeys = new Set()
+  const extraRelPool = relExtraIssues.map((ex) => {
+    const extraRelId = ex.key.replace(/^REL-EXTRA-/, '')
+    const stuRel = studentRels.find((r) => r.relId === extraRelId) || null
+    return { ...ex, extraRelId, stuRel }
+  })
+
+  for (const entry of relMissedIssues) {
+    const { item, key } = entry
+    const relId = key.replace(/^REL-/, '')
+    const stdRel = standardRels.find((r) => r.relId === relId) || null
+
+    let stuRel = null
+    let matchedExtraKey = null
+    if (stdRel) {
+      const stdSet = new Set(stdRel.members || [])
+      if (fixed) {
+        stuRel = studentRels.find((r) => r.relId === stdRel.relId) || null
+      } else if (stdSet.size) {
+        // 优先从尚未配对的 REL-EXTRA-* 中按同成员集合配对（同类型方向颠倒优先于类型错误）
+        const matchingExtras = extraRelPool.filter((ex) => {
+          if (consumedExtraRelKeys.has(ex.key) || !ex.stuRel) return false
+          const mapped = (ex.stuRel.members || []).map((id) => stuToStd.get(id) || id)
+          return mapped.length === stdSet.size && mapped.every((id) => stdSet.has(id))
+        })
+        matchingExtras.sort((a, b) => Number(b.stuRel.type === stdRel.type) - Number(a.stuRel.type === stdRel.type))
+        if (matchingExtras.length) {
+          stuRel = matchingExtras[0].stuRel
+          matchedExtraKey = matchingExtras[0].key
+          consumedExtraRelKeys.add(matchedExtraKey)
+        } else {
+          stuRel = findMatchingStudentRel(stdRel, studentRels, stuToStd, false)
+        }
+      }
+    }
+
+    const members = resolveMemberPropsFromPools(stdRel, standardRels, standardProps)
+    const firstProp = members[0] || null
+    const stuText = stuRel
+      ? formatRelExpr(`${stuRel.type}[${(stuRel.members || []).map((id) => stuToStd.get(id) || id).join(', ')}]`)
+      : formatRelExpr(item.studentAnswer)
+    const stdText = formatRelExpr(item.expectedAnswer)
+
+    let relationSubkind = 'missed'
+    if (stuRel && stdRel) {
+      const mappedStuMembers = (stuRel.members || []).map((id) => stuToStd.get(id) || id)
+      const sameType = stuRel.type === stdRel.type
+      const sameOrder = mappedStuMembers.length === (stdRel.members || []).length
+        && mappedStuMembers.every((id, i) => id === stdRel.members[i])
+      if (sameType && !sameOrder && isDirectedRelationType(stdRel.type)) relationSubkind = 'wrong-direction'
+      else relationSubkind = 'wrong-type'
+    }
+
+    const relName = stdRel?.type ? `${relationLabels[stdRel.type] || stdRel.type}（${stdRel.type}）` : ''
+    const stuRelName = stuRel?.type ? `${relationLabels[stuRel.type] || stuRel.type}（${stuRel.type}）` : ''
+    let headline = `${relId} · 逻辑关系偏差`
+    let advice = ''
+    if (relationSubkind === 'missed') {
+      headline = `${relId} · 遗漏${stdRel?.type ? (relationLabels[stdRel.type] || '') : ''}推理关系`
+      advice = `参考图谱中这些命题之间存在「${relName}」关系，请对照下方微图谱中的连线方向，在订正时补齐该条关系。`
+    } else if (relationSubkind === 'wrong-direction') {
+      headline = `${relId} · 推理箭头方向颠倒`
+      advice = `关系类型判断正确（均为${relName}），但前提与结论（或要件对应）的顺序写反了。请核对箭头起点与终点。`
+    } else {
+      headline = `${relId} · 逻辑关系类型错误`
+      advice = `你将该组命题标记为「${stuRelName || stuText}」，但参考标准应为「${relName || stdText}」。请结合命题间的论证作用重新辨析。`
+    }
+
+    const summaryText = members.length
+      ? members.map((m) => `${m.propId}「${m.text.slice(0, 14)}${m.text.length > 14 ? '…' : ''}」`).join(' → ')
+      : String(item.prompt || relId)
+
+    const miniGraph = {
+      subkind: relationSubkind,
+      members: members.map((m) => ({
+        propId: m.propId,
+        tag: m.tag || '',
+        tagLabel: formatTagShort(m.tag),
+        text: m.text || ''
+      })),
+      expectedRel: stdRel ? {
+        relId: stdRel.relId,
+        type: stdRel.type,
+        typeName: relationLabels[stdRel.type] || stdRel.type,
+        members: stdRel.members || []
+      } : null,
+      studentRel: stuRel ? {
+        relId: stuRel.relId,
+        type: stuRel.type,
+        typeName: relationLabels[stuRel.type] || stuRel.type,
+        members: (stuRel.members || []).map((id) => (stuToStd.get(id) || id))
+      } : null
+    }
+
+    const canDrillRelation = Boolean(
+      stdRel && members.length >= 2 && members.every((m) => (stdRel.members || []).includes(m.propId))
+    )
+
+    result.push({
+      uid: key,
+      diagnosticKey: key,
+      rawKeys: matchedExtraKey ? [key, matchedExtraKey] : [key],
+      topic: 'relation',
+      category: 'relation',
+      categoryLabel: '关系偏差',
+      tagType: 'danger',
+      shortBadge: `${relId} · ${relationSubkind === 'missed' ? '遗漏' : relationSubkind === 'wrong-direction' ? '方向反' : '类型错'}`,
+      preview: summaryText,
+      headline,
+      studentDisplay: stuText,
+      expectedDisplay: stdText,
+      advice,
+      isRel: true,
+      isExtra: false,
+      relId,
+      rawKey: key,
+      relationSubkind,
+      miniGraph,
+      memberProps: members,
+      excerpt: firstProp ? buildExcerpt(body, firstProp.startPos, firstProp.endPos) : null,
+      targetPropId: firstProp?.propId || '',
+      sourceKind: 'standard',
+      drill: canDrillRelation ? {
+        type: 'relation',
+        relId,
+        members: miniGraph.members,
+        expectedType: stdRel.type,
+        expectedMembers: [...stdRel.members],
+        directed: isDirectedRelationType(stdRel.type) && stdRel.members.length === 2,
+        previousWrongDisplay: stuText,
+        explanation: advice,
+        miniGraph
+      } : {
+        type: 'relation-review',
+        relId,
+        miniGraph,
+        explanation: advice
+      }
+    })
+  }
+
+  // 仅保留真正独立的多余连线（未与遗漏标准关系配对）
+  for (const ex of extraRelPool) {
+    if (consumedExtraRelKeys.has(ex.key)) continue
+    const { item, key, extraRelId: relId, stuRel } = ex
+    const members = resolveMemberPropsFromPools(stuRel, studentRels, studentProps)
+    const firstProp = members[0] || null
+    const stuText = formatRelExpr(item.studentAnswer)
+    const stdText = formatRelExpr(item.expectedAnswer)
+    const stuRelName = stuRel?.type ? `${relationLabels[stuRel.type] || stuRel.type}（${stuRel.type}）` : ''
+    const summaryText = members.length
+      ? members.map((m) => `${m.propId}「${m.text.slice(0, 14)}${m.text.length > 14 ? '…' : ''}」`).join(' → ')
+      : String(item.prompt || relId)
+    const advice = `你建立的「${stuRelName || stuText}」在参考图谱中不存在。请检查两端命题是否真正构成直接推理，订正时可删除该连线。`
+    const miniGraph = {
+      subkind: 'extra',
+      members: members.map((m) => ({
+        propId: m.propId,
+        tag: m.tag || '',
+        tagLabel: formatTagShort(m.tag),
+        text: m.text || ''
+      })),
+      expectedRel: null,
+      studentRel: stuRel ? {
+        relId: stuRel.relId,
+        type: stuRel.type,
+        typeName: relationLabels[stuRel.type] || stuRel.type,
+        members: stuRel.members || []
+      } : null
+    }
+    result.push({
+      uid: key,
+      diagnosticKey: key,
+      rawKeys: [key],
+      topic: 'relation',
+      category: 'relation',
+      categoryLabel: '多余关系',
+      tagType: 'warn',
+      shortBadge: `多余 ${relId}`,
+      preview: summaryText,
+      headline: `${relId} · 多余逻辑连线`,
+      studentDisplay: stuText,
+      expectedDisplay: stdText,
+      advice,
+      isRel: true,
+      isExtra: true,
+      relId,
+      rawKey: key,
+      relationSubkind: 'extra',
+      miniGraph,
+      memberProps: members,
+      excerpt: firstProp ? buildExcerpt(body, firstProp.startPos, firstProp.endPos) : null,
+      targetPropId: firstProp?.propId || '',
+      sourceKind: 'answer',
+      drill: {
+        type: 'relation-review',
+        relId,
+        miniGraph,
+        explanation: advice
+      }
+    })
+  }
+
   return result.map((r, i) => ({ ...r, index: i + 1 }))
 }
 
@@ -658,9 +773,13 @@ export function buildReviewDeck(cases = [], reviews = {}) {
     })
 
     const canRevise = Boolean(c.allowRetry && !c.overdue && !c.archived)
+    const latestSubId = c.latestSubmissionId != null ? Number(c.latestSubmissionId) : 0
     const enrichedItems = mergedPending.map((diag) => {
       const reviewKey = `${c.assignmentId}:${c.assignmentCaseId || 0}:${diag.diagnosticKey}`
       const rv = reviews[reviewKey] || null
+      const rvSubId = rv?.submissionId != null ? Number(rv.submissionId) : 0
+      const reviewMatchesLatest = !latestSubId || !rvSubId || rvSubId === latestSubId
+      const reviewPassed = Boolean(rv?.lastPassed && reviewMatchesLatest)
       return {
         ...diag,
         reviewKey,
@@ -673,7 +792,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
         canRevise,
         fixedInFormal: false,
         reviewRecord: rv,
-        reviewPassed: Boolean(rv?.lastPassed),
+        reviewPassed,
         attemptCount: Number(rv?.attemptCount || 0)
       }
     })

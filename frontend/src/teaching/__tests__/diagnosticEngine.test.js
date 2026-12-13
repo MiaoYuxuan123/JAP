@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildSmartDiagnostics, buildReviewDeck, classifyTagTopic } from '../diagnosticEngine'
+import {
+  ALL_RELATION_OPTIONS,
+  ALL_TAG_OPTIONS,
+  buildReviewDeck,
+  buildSmartDiagnostics,
+  classifyTagTopic,
+  isDirectedRelationType
+} from '../diagnosticEngine'
 
 describe('diagnosticEngine', () => {
   const body = '本案中，崔某熙与七某传媒公司签订了《合作协议》。据此，本院认定双方之间存在劳动关系。'
@@ -12,6 +19,37 @@ describe('diagnosticEngine', () => {
       { relId: 'R1', type: 'S', members: ['P1', 'P2'] }
     ]
   }
+
+  it('keeps tag and relation option enums 100% aligned with backend TeachingGrader', () => {
+    expect(new Set(ALL_TAG_OPTIONS.map((o) => o.code))).toEqual(
+      new Set(['SF', 'GF', 'SM', 'GM', 'GM-L', 'GM-I', 'GM-C', 'GM-U', 'GM-M', 'GM-O'])
+    )
+    expect(new Set(ALL_RELATION_OPTIONS.map((o) => o.code))).toEqual(
+      new Set(['S', 'A', 'J', 'M', 'I'])
+    )
+    expect(isDirectedRelationType('S')).toBe(true)
+    expect(isDirectedRelationType('A')).toBe(true)
+    expect(isDirectedRelationType('M')).toBe(true)
+    expect(isDirectedRelationType('J')).toBe(false)
+    expect(isDirectedRelationType('I')).toBe(false)
+
+    // Verify GM-M and GM-O mistakes include the exact correct option in drill.options
+    for (const expectedTag of ['GM-M', 'GM-O']) {
+      const gmStd = {
+        propositions: [{ propId: 'P1', startPos: 0, endPos: 24, text: body.slice(0, 24), tag: expectedTag }],
+        relations: []
+      }
+      const list = buildSmartDiagnostics({
+        issues: [{ key: 'LABEL-P1', type: '标签', expectedAnswer: expectedTag, studentAnswer: 'GM-L' }],
+        body,
+        standard: gmStd,
+        answer: { propositions: [{ propId: 'P1', startPos: 0, endPos: 24, text: body.slice(0, 24), tag: 'GM-L' }], relations: [] },
+        mode: 'LABEL'
+      })
+      expect(list).toHaveLength(1)
+      expect(list[0].drill.options.some((o) => o.code === expectedTag)).toBe(true)
+    }
+  })
 
   it('merges SEG-EXTRA + SEG + cascading LABEL into 1 boundary item when student tag is already correct', () => {
     const answer = {
@@ -132,5 +170,74 @@ describe('diagnosticEngine', () => {
     expect(deck.summary.totalPending).toBe(3)
     expect(deck.summary.totalReviewPassed).toBe(1)
     expect(deck.summary.needReviewCount).toBe(2)
+  })
+
+  it('treats M (matching) as directed and merges paired REL-EXTRA + REL into one diagnostic', () => {
+    const matchStd = {
+      propositions: standard.propositions,
+      relations: [{ relId: 'R1', type: 'M', members: ['P1', 'P2'] }]
+    }
+    const stuAnswer = {
+      propositions: standard.propositions,
+      relations: [{ relId: 'R9', type: 'M', members: ['P2', 'P1'] }]
+    }
+    const rawIssues = [
+      { key: 'REL-EXTRA-R9', type: '关系', studentAnswer: 'M[P2, P1]', expectedAnswer: '无对应标准关系' },
+      { key: 'REL-R1', type: '关系', studentAnswer: '遗漏', expectedAnswer: 'M[P1, P2]' }
+    ]
+    const list = buildSmartDiagnostics({
+      issues: rawIssues,
+      body,
+      standard: matchStd,
+      answer: stuAnswer,
+      mode: 'FULL_GRAPH'
+    })
+    expect(list).toHaveLength(1)
+    expect(list[0].diagnosticKey).toBe('REL-R1')
+    expect(list[0].relationSubkind).toBe('wrong-direction')
+    expect(list[0].drill.directed).toBe(true)
+    expect(list[0].drill.expectedType).toBe('M')
+  })
+
+  it('invalidates prior review pass when a newer formal submission repeats the same mistake', () => {
+    const answer = {
+      propositions: [
+        { propId: 'P1', startPos: 0, endPos: 24, text: body.slice(0, 24), tag: 'SF' },
+        { propId: 'P2', startPos: 24, endPos: body.length, text: body.slice(24), tag: 'SF' }
+      ],
+      relations: [{ relId: 'R1', type: 'S', members: ['P1', 'P2'] }]
+    }
+    const rawIssues = [
+      { key: 'LABEL-P2', type: '标签', expectedAnswer: 'SM', studentAnswer: 'SF' }
+    ]
+    const deck = buildReviewDeck(
+      [
+        {
+          scopeKey: '10:50',
+          assignmentId: 10,
+          assignmentCaseId: 50,
+          assignmentTitle: '劳动法实训',
+          caseTitle: '劳动关系认定案',
+          mode: 'FULL_GRAPH',
+          allowRetry: true,
+          overdue: false,
+          archived: false,
+          latestSubmissionId: 102,
+          body,
+          standard,
+          latestAnswer: answer,
+          latestIssues: rawIssues,
+          historicalMistakes: []
+        }
+      ],
+      {
+        // Passed on earlier submission 101, but latestSubmissionId is now 102
+        '10:50:LABEL-P2': { submissionId: 101, attemptCount: 1, passCount: 1, lastPassed: true }
+      }
+    )
+    expect(deck.summary.totalPending).toBe(1)
+    expect(deck.summary.totalReviewPassed).toBe(0)
+    expect(deck.summary.needReviewCount).toBe(1)
+    expect(deck.items[0].reviewPassed).toBe(false)
   })
 })
