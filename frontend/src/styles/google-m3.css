@@ -210,6 +210,13 @@ body {
   flex-direction: column;
   gap: 4px;
   flex-shrink: 0;
+  align-self: flex-start;
+  position: sticky;
+  top: 64px;
+  height: calc(100vh - 64px);
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  z-index: 20;
   transition: width 0.2s ease;
 }
 
