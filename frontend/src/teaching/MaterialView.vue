@@ -33,7 +33,6 @@ async function studied() { await run(async () => { await client.post(`/teaching/
           <div class="mat-meta-row">
             <el-tag v-for="t in model.tags" :key="t" :class="['case-tag', tagTone(t)]" disable-transitions>{{ t }}</el-tag>
             <span v-if="model.caseNo" class="mat-meta-text">{{ model.caseNo }}</span>
-            <span class="mat-meta-text">标准版本 V{{ model.revision }}{{ model.published ? ' · 公开示范' : '' }}{{ model.archived ? ' · 已归档' : '' }}</span>
           </div>
           <h1>{{ model.title || '新建案例' }}</h1>
         </div>
