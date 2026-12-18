@@ -31,8 +31,9 @@ async function studied() { await run(async () => { await client.post(`/teaching/
         <RouterLink :to="libraryPath" class="mat-back-pill"><ArrowLeft :size="16" /> 返回案例库</RouterLink>
         <div class="mat-title-block">
           <div class="mat-meta-row">
-            <el-tag v-for="t in model.tags" :key="t" size="small">{{ t }}</el-tag>
+            <el-tag v-for="t in model.tags" :key="t" class="case-tag" disable-transitions>{{ t }}</el-tag>
             <span v-if="model.caseNo" class="mat-meta-text">{{ model.caseNo }}</span>
+            <span v-if="hasStandard" class="mat-meta-text">{{ model.standard.propositions.length }} 个命题 · {{ model.standard.relations?.length || 0 }} 条关系</span>
             <span class="mat-meta-text">标准版本 V{{ model.revision }}{{ model.published ? ' · 公开示范' : '' }}{{ model.archived ? ' · 已归档' : '' }}</span>
           </div>
           <h1>{{ model.title || '新建案例' }}</h1>

@@ -192,12 +192,11 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
       <div class="teaching-grid">
         <article v-for="m in paged" :key="m.id" class="teaching-card lib-card">
           <div>
-            <div class="lib-card-top">
-              <div class="teaching-tags" style="margin: 0">
-                <el-tag v-for="t in m.tags" :key="t" size="small">{{ t }}</el-tag>
+            <div v-if="m.tags?.length || !m.hasStandard" class="lib-card-top">
+              <div v-if="m.tags?.length" class="lib-tag-row">
+                <el-tag v-for="t in m.tags" :key="t" class="case-tag" disable-transitions>{{ t }}</el-tag>
               </div>
-              <span v-if="m.hasStandard" class="lib-stat-chip">{{ m.propCount }} 命题 · {{ m.relCount }} 关系</span>
-              <span v-else class="lib-stat-chip empty">待标答案</span>
+              <span v-if="!m.hasStandard" class="lib-pending">待标答案</span>
             </div>
             <h2 class="lib-title">{{ m.title }}</h2>
             <p v-if="m.caseNo" class="muted lib-caseno">{{ m.caseNo }}</p>
@@ -302,8 +301,8 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
             <span class="sim-sel-badge">当前聚焦 #{{ selectedNode.index }}</span>
             <h3>{{ selectedNode.title }}</h3>
             <p v-if="selectedNode.caseNo" class="muted" style="margin: 2px 0 8px">{{ selectedNode.caseNo }}</p>
-            <div class="teaching-tags" style="margin: 0 0 10px">
-              <el-tag v-for="t in selectedNode.tags" :key="t" size="small">{{ t }}</el-tag>
+            <div v-if="selectedNode.tags?.length" class="lib-tag-row" style="margin: 0 0 10px">
+              <el-tag v-for="t in selectedNode.tags" :key="t" class="case-tag" disable-transitions>{{ t }}</el-tag>
             </div>
             <div class="teaching-actions">
               <RouterLink :to="path(selectedNode.id)">
@@ -372,22 +371,23 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
 }
 .lib-card-top {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   margin-bottom: 10px;
+  min-width: 0;
 }
-.lib-stat-chip {
+.lib-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.lib-card-top .lib-tag-row {
+  flex: 1;
+}
+.lib-pending {
   flex: none;
-  font-size: 11.5px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #e8f0fe;
-  color: #174ea6;
-  font-weight: 500;
-}
-.lib-stat-chip.empty {
-  background: #f1f3f4;
+  font-size: 12px;
   color: #5f6368;
 }
 .lib-title {

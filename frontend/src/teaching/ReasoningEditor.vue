@@ -64,7 +64,7 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
       <div class="teaching-body re-paper"><template v-for="(seg, i) in paperSegments" :key="i"><mark v-if="seg.prop" class="re-mark" :class="`tone-${seg.prop.tag?.slice(0, 2) || 'empty'}`">{{ seg.text }}<sup class="re-mark-id">{{ seg.prop.propId }}</sup></mark><template v-else>{{ seg.text }}</template></template></div>
     </section>
     <section class="teaching-card re-col">
-      <h2>文书要素</h2>
+      <h2>文书要素 <span class="re-count">{{ propositions.length }}</span></h2>
       <div class="re-col-scroll">
         <div v-for="p in propositions" :key="p.propId" class="re-prop">
           <p class="re-prop-text"><strong>{{ p.propId }}</strong><span v-if="p.tag" class="re-tag" :class="`t-${p.tag.slice(0, 2)}`">{{ p.tag }} · {{ tagLabels[p.tag] || p.tag }}</span><span v-else class="re-tag t-empty">待定性</span>{{ p.text || body.slice(p.startPos, p.endPos) }}</p>
@@ -73,7 +73,7 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
       </div>
     </section>
     <section class="teaching-card re-col">
-      <h2>论证关系与图示</h2>
+      <h2>论证关系与图示 <span class="re-count">{{ relations.length }}</span></h2>
       <div class="re-col-scroll re-rel-scroll">
         <div v-for="r in relations" :key="r.relId" class="re-rel">
           <p class="re-rel-line"><strong>{{ r.relId }}</strong><span class="re-tag t-rel">{{ r.type }} · {{ relationLabels[r.type] || '待选择' }}</span><span class="re-rel-members">{{ r.members?.join(' → ') || '暂无成员' }}</span></p>
@@ -123,7 +123,8 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
 <style scoped>
 .re-columns { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 0.92fr) minmax(0, 1.16fr); gap: 18px; align-items: stretch; }
 .re-col { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 248px); min-height: 420px; padding: 18px 20px; overflow: hidden; }
-.re-col h2 { flex: none; margin: 0 0 10px; }
+.re-col h2 { flex: none; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.re-count { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: #f1f3f4; color: #444746; font-size: 12px; font-weight: 500; }
 .re-col-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
 .re-paper { flex: 1; min-height: 0; max-height: none; min-width: 0; max-width: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
 .re-mark { background: #e8f0fe; color: inherit; padding: 1px 3px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
