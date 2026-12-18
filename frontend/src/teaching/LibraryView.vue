@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
-import { isTeacher, useRequest } from './shared'
+import { isTeacher, tagTone, useRequest } from './shared'
 
 const route = useRoute(), teacher = isTeacher(), { busy, error, run } = useRequest()
 const query = ref(String(route.query.q || '')), tag = ref(''), view = ref('list'), results = ref([]), graph = ref({ nodes: [], edges: [] }), materials = ref([]), selected = ref(null), page = ref(1)
@@ -194,7 +194,7 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
           <div>
             <div v-if="m.tags?.length || !m.hasStandard" class="lib-card-top">
               <div v-if="m.tags?.length" class="lib-tag-row">
-                <el-tag v-for="t in m.tags" :key="t" class="case-tag" disable-transitions>{{ t }}</el-tag>
+                <el-tag v-for="t in m.tags" :key="t" :class="['case-tag', tagTone(t)]" disable-transitions>{{ t }}</el-tag>
               </div>
               <span v-if="!m.hasStandard" class="lib-pending">待标答案</span>
             </div>
@@ -302,7 +302,7 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
             <h3>{{ selectedNode.title }}</h3>
             <p v-if="selectedNode.caseNo" class="muted" style="margin: 2px 0 8px">{{ selectedNode.caseNo }}</p>
             <div v-if="selectedNode.tags?.length" class="lib-tag-row" style="margin: 0 0 10px">
-              <el-tag v-for="t in selectedNode.tags" :key="t" class="case-tag" disable-transitions>{{ t }}</el-tag>
+              <el-tag v-for="t in selectedNode.tags" :key="t" :class="['case-tag', tagTone(t)]" disable-transitions>{{ t }}</el-tag>
             </div>
             <div class="teaching-actions">
               <RouterLink :to="path(selectedNode.id)">

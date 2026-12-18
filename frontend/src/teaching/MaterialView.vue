@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import { ArrowLeft, Eye, Sparkles } from 'lucide-vue-next'
 import client from '../api/client'
 import ReasoningEditor from './ReasoningEditor.vue'
-import { isTeacher, useRequest } from './shared'
+import { isTeacher, tagTone, useRequest } from './shared'
 const route = useRoute(), router = useRouter(), teacher = isTeacher(), { busy, error, run } = useRequest()
 const model = reactive({ id: null, seedCode: '', title: '', caseNo: '', body: '', tags: [], standard: { propositions: [], relations: [] }, published: false, archived: false, revision: 1, canEdit: !route.params.id }), editing = ref(!route.params.id), tagText = ref(''), fileInput = ref(null), parsed = ref([]), selectedFile = ref(null)
 const canEdit = computed(() => teacher && model.canEdit)
@@ -31,9 +31,8 @@ async function studied() { await run(async () => { await client.post(`/teaching/
         <RouterLink :to="libraryPath" class="mat-back-pill"><ArrowLeft :size="16" /> 返回案例库</RouterLink>
         <div class="mat-title-block">
           <div class="mat-meta-row">
-            <el-tag v-for="t in model.tags" :key="t" class="case-tag" disable-transitions>{{ t }}</el-tag>
+            <el-tag v-for="t in model.tags" :key="t" :class="['case-tag', tagTone(t)]" disable-transitions>{{ t }}</el-tag>
             <span v-if="model.caseNo" class="mat-meta-text">{{ model.caseNo }}</span>
-            <span v-if="hasStandard" class="mat-meta-text">{{ model.standard.propositions.length }} 个命题 · {{ model.standard.relations?.length || 0 }} 条关系</span>
             <span class="mat-meta-text">标准版本 V{{ model.revision }}{{ model.published ? ' · 公开示范' : '' }}{{ model.archived ? ' · 已归档' : '' }}</span>
           </div>
           <h1>{{ model.title || '新建案例' }}</h1>

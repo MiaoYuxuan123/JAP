@@ -3,6 +3,12 @@ import { useAuthStore } from '../stores/auth'
 export const modeLabels = { SEGMENTATION: '文本切割', LABEL: '标签选择', RELATION: '关系选择', FULL_GRAPH: '综合解构' }
 export const tagLabels = { SF: '个别事实', GF: '一般事实', SM: '裁判结论', GM: '一般规范', 'GM-L': '法律条文', 'GM-I': '法律解释', 'GM-C': '合同规范', 'GM-U': '习惯惯例', 'GM-M': '道德公序', 'GM-O': '其他规范' }
 export const relationLabels = { S: '支持', A: '反驳', J: '组合', M: '匹配', I: '同一' }
+const caseTagTones = ['blue', 'green', 'amber', 'purple', 'teal', 'berry']
+export function tagTone(tag = '') {
+  let h = 5381
+  for (const ch of String(tag)) h = (Math.imul(h, 33) + ch.codePointAt(0)) >>> 0
+  return `tone-${caseTagTones[h % caseTagTones.length]}`
+}
 export function isTeacher() { const a = useAuthStore(); return a.user?.role === 'admin' || a.user?.canCreateTask }
 export function formatTime(value) { if (!value) return '不限时'; return new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) }
 export function generateRequestKey() {
