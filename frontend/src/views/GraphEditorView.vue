@@ -253,7 +253,7 @@
                 :disabled="selectedNode.data?.locked"
                 @change="applyNodeForm"
               />
-              <span v-if="selectedNode.data?.tag" class="ge-prop-tag-pill">{{ selectedNode.data.tag }}</span>
+              <span v-if="selectedNode.data?.tag" class="tonal-tag ge-prop-tag-pill" :class="tagTone(selectedNode.data.tag)">{{ selectedNode.data.tag }}</span>
             </template>
 
             <span class="ge-ctx-sep" />
@@ -350,9 +350,9 @@
         >
           <el-checkbox :label="item.propId">
             <span class="prop-picker-id">{{ item.propId }}</span>
-            <el-tag size="small" effect="plain">{{ item.tag || '未标类型' }}</el-tag>
+            <span class="tonal-tag" :class="tagTone(item.tag)">{{ item.tag || '未标类型' }}</span>
             <span class="prop-picker-text">{{ item.textPreview }}</span>
-            <el-tag v-if="item.instanceCount" size="small" type="info">画布已有 {{ item.instanceCount }}</el-tag>
+            <span v-if="item.instanceCount" class="tonal-tag tone-neutral">画布已有 {{ item.instanceCount }}</span>
           </el-checkbox>
         </label>
       </el-checkbox-group>
@@ -372,6 +372,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
 import GraphEditorCanvas from '../components/GraphEditorCanvas.vue'
+import { tagTone } from '../teaching/shared'
 import { renderGraphDocumentPngBlob } from '../utils/graphImageExport'
 import { saveBlobAs } from '../utils/saveFile'
 import { annotatePageRoute, arbitrationDraftQuery, fetchAnnotationItem, isArbitrationMode } from '../utils/annotationRoute'
@@ -1269,15 +1270,6 @@ onMounted(load)
   font-size: 12.5px;
   color: #1e293b;
   font-weight: 600;
-}
-
-.ge-prop-tag-pill {
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #ecfdf5;
-  color: #047857;
 }
 
 .ge-ctx-sep {

@@ -742,10 +742,10 @@ onMounted(load)
   padding: 1px 8px;
   border-radius: 999px;
 }
-.err-cat.tone-blue { background: #e8f0fe; color: #174ea6; }
-.err-cat.tone-purple { background: #f3e8fd; color: #681da8; }
+.err-cat.tone-blue { background: #e8f0fe; color: #1967d2; }
+.err-cat.tone-purple { background: #f3e8fd; color: #7627bb; }
 .err-cat.tone-amber { background: #fef7e0; color: #b06000; }
-.err-cat.tone-teal { background: #e4f7fb; color: #007b83; }
+.err-cat.tone-teal { background: #e0f2f1; color: #00695c; }
 .err-reason {
   flex: 1;
   min-width: 0;

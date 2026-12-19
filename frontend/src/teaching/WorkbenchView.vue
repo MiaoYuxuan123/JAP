@@ -1019,11 +1019,11 @@ onMounted(load)
   box-shadow: 0 0 0 2px #1a73e8;
 }
 
-.std-mark.tone-gm { background: #e8f0fe; color: #174ea6; }
-.std-mark.tone-sf { background: #e6f4ea; color: #137333; }
-.std-mark.tone-gf { background: #e4f7fb; color: #007b83; }
+.std-mark.tone-gm { background: #e8f0fe; color: #1967d2; }
+.std-mark.tone-sf { background: #e6f4ea; color: #1e8e3e; }
+.std-mark.tone-gf { background: #e0f2f1; color: #00695c; }
 .std-mark.tone-sm { background: #fef7e0; color: #b06000; }
-.std-mark.tone-empty { background: #f1f3f4; color: #3c4043; }
+.std-mark.tone-empty { background: #f1f3f4; color: #5f6368; }
 
 .std-mark-badge {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

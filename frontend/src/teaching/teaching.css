@@ -57,9 +57,9 @@
 .class-code-edit .el-input { flex: 1; }
 /* 案例文书标签：统一 Google 风格 tonal 胶囊，按标签文本取色 */
 .el-tag.case-tag {
-  --el-tag-bg-color: var(--g-blue-tonal);
+  --el-tag-bg-color: var(--tone-bg, var(--g-blue-tonal));
   --el-tag-border-color: transparent;
-  --el-tag-text-color: var(--g-blue-text);
+  --el-tag-text-color: var(--tone-fg, var(--g-blue-text));
   height: 24px;
   padding: 0 10px;
   border-radius: var(--g-radius-pill);
@@ -68,12 +68,6 @@
   letter-spacing: 0;
   max-width: 100%;
 }
-.el-tag.case-tag.tone-blue { --el-tag-bg-color: var(--g-blue-tonal); --el-tag-text-color: var(--g-blue-text); }
-.el-tag.case-tag.tone-green { --el-tag-bg-color: var(--g-green-tonal); --el-tag-text-color: var(--g-green); }
-.el-tag.case-tag.tone-amber { --el-tag-bg-color: var(--g-amber-tonal); --el-tag-text-color: #b06000; }
-.el-tag.case-tag.tone-purple { --el-tag-bg-color: #f3e8fd; --el-tag-text-color: #7627bb; }
-.el-tag.case-tag.tone-teal { --el-tag-bg-color: #e0f2f1; --el-tag-text-color: #00695c; }
-.el-tag.case-tag.tone-berry { --el-tag-bg-color: #fce8f3; --el-tag-text-color: #b80672; }
 .el-tag.case-tag .el-tag__content {
   overflow: hidden;
   text-overflow: ellipsis;

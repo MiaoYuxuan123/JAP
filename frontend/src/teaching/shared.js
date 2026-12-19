@@ -4,10 +4,25 @@ export const modeLabels = { SEGMENTATION: '文本切割', LABEL: '标签选择',
 export const tagLabels = { SF: '个别事实', GF: '一般事实', SM: '裁判结论', GM: '一般规范', 'GM-L': '法律条文', 'GM-I': '法律解释', 'GM-C': '合同规范', 'GM-U': '习惯惯例', 'GM-M': '道德公序', 'GM-O': '其他规范' }
 export const relationLabels = { S: '支持', A: '反驳', J: '组合', M: '匹配', I: '同一' }
 const caseTagTones = ['blue', 'green', 'amber', 'purple', 'teal', 'berry']
+const semanticTagTones = {
+  GM: 'blue', 'GM-L': 'blue', 'GM-I': 'blue', 'GM-C': 'blue', 'GM-U': 'blue', 'GM-M': 'blue', 'GM-O': 'blue',
+  SF: 'green', GF: 'teal', SM: 'amber',
+  一般规范: 'blue', 法律条文: 'blue', 法律解释: 'blue', 合同及解释: 'blue', 合同规范: 'blue', 习惯与惯例: 'blue', 习惯惯例: 'blue', 道德与公序良俗: 'blue', 道德公序: 'blue', 其他规范判断: 'blue', 其他规范: 'blue',
+  个别事实判断: 'green', 个别事实: 'green', 一般事实判断: 'teal', 一般事实: 'teal', 个别规范判断: 'amber', 裁判结论: 'amber'
+}
+const relationTones = { S: 'green', A: 'berry', J: 'purple', M: 'blue', I: 'teal' }
 export function tagTone(tag = '') {
+  const text = String(tag || '').trim()
+  if (!text) return 'tone-neutral'
+  if (semanticTagTones[text]) return `tone-${semanticTagTones[text]}`
+  if (/^GM([-－]|$)/.test(text)) return 'tone-blue'
   let h = 5381
-  for (const ch of String(tag)) h = (Math.imul(h, 33) + ch.codePointAt(0)) >>> 0
+  for (const ch of text) h = (Math.imul(h, 33) + ch.codePointAt(0)) >>> 0
   return `tone-${caseTagTones[h % caseTagTones.length]}`
+}
+export function relationTone(type) {
+  const text = String(type || '').trim().toUpperCase()
+  return `tone-${relationTones[text] || 'neutral'}`
 }
 export function isTeacher() { const a = useAuthStore(); return a.user?.role === 'admin' || a.user?.canCreateTask }
 export function formatTime(value) { if (!value) return '不限时'; return new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) }

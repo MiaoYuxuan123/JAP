@@ -1280,9 +1280,9 @@ watch(
   border-left: 4px solid #1a73e8;
 }
 
-.mr-rel-member-card.tone-sf { border-left-color: #1e8e3e; background: #f6fcf7; }
-.mr-rel-member-card.tone-sm { border-left-color: #e37400; background: #fffbf2; }
-.mr-rel-member-card.tone-gf { border-left-color: #007b83; background: #f4fbfc; }
+.mr-rel-member-card.tone-sf { border-left-color: #1e8e3e; background: #f5fbf6; }
+.mr-rel-member-card.tone-sm { border-left-color: #b06000; background: #fffaf0; }
+.mr-rel-member-card.tone-gf { border-left-color: #00695c; background: #f3faf9; }
 
 .mr-rm-head {
   display: flex;

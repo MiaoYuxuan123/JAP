@@ -95,9 +95,84 @@
       </div>
     </header>
 
-    <!-- 主体双栏：左侧卷宗阅读器 + 右侧图谱与工具 -->
+    <!-- 主体三栏：左侧要素/关系列表 · 中间原文与当前模式操作区 · 右侧论证逻辑图谱（对齐标注工作台） -->
     <main class="wb-main-grid">
-      <!-- 左栏：裁判文书卷宗 -->
+      <!-- 左栏：要素列表 + 关系列表 -->
+      <aside class="wb-panel wb-list-panel">
+        <div class="wb-list-group wb-prop-group">
+          <div class="wb-section-title">
+            <h3>要素列表</h3>
+            <span class="tonal-tag tone-neutral">{{ propositions.length }}</span>
+          </div>
+          <div class="wb-list-box">
+            <div v-if="propositions.length" class="wb-table-head" :class="{ 'with-actions': canDeleteProp }">
+              <span>序号</span>
+              <span>内容</span>
+              <span>类型</span>
+              <span v-if="canDeleteProp" />
+            </div>
+            <div
+              v-for="p in propositions"
+              :key="p.propId"
+              class="wb-prop-row"
+              :class="{ active: activePropId === p.propId, 'with-actions': canDeleteProp }"
+              @click="selectProp(p)"
+            >
+              <span class="wb-seq">{{ p.propId }}</span>
+              <el-tooltip :content="p.text" placement="top" :show-after="260">
+                <span class="wb-row-text">{{ p.text }}</span>
+              </el-tooltip>
+              <span class="wb-tag-cell">
+                <span v-if="p.tag" class="tonal-tag" :class="tagTone(p.tag)">{{ formatTag(p.tag) }}</span>
+                <span v-else class="tonal-tag tone-neutral">未标注</span>
+              </span>
+              <span v-if="canDeleteProp" class="wb-row-actions">
+                <button type="button" class="del-link" @click.stop="removeProposition(p.propId)">删除</button>
+              </span>
+            </div>
+            <div v-if="!propositions.length" class="wb-list-empty">暂无要素</div>
+          </div>
+        </div>
+
+        <div class="wb-list-group wb-rel-group">
+          <div class="wb-section-title">
+            <h3>关系列表</h3>
+            <span class="tonal-tag tone-neutral">{{ relations.length }}</span>
+          </div>
+          <div class="wb-list-box">
+            <div v-if="relations.length" class="wb-table-head" :class="{ 'with-actions': canDeleteRelation }">
+              <span>序号</span>
+              <span>关系式</span>
+              <span>类型</span>
+              <span v-if="canDeleteRelation" />
+            </div>
+            <div
+              v-for="r in relations"
+              :key="r.relId"
+              class="wb-rel-row"
+              :class="{ active: activeRelationId === r.relId, 'with-actions': canDeleteRelation }"
+              @click="selectRelationRow(r)"
+            >
+              <span class="wb-seq">{{ r.relId }}</span>
+              <el-tooltip :content="r.expression || '待判别关系'" placement="top" :show-after="260">
+                <code class="wb-row-code">{{ r.expression || '待判别关系' }}</code>
+              </el-tooltip>
+              <span class="wb-tag-cell">
+                <span class="tonal-tag" :class="relationTone(r.type)">
+                  {{ r.type ? (showPlainChinese ? relationTypeName(r.type) : r.type) : '待判别' }}
+                </span>
+              </span>
+              <span v-if="canDeleteRelation" class="wb-row-actions">
+                <button type="button" class="del-link" @click.stop="removeRelation(r.relId)">删除</button>
+              </span>
+            </div>
+            <div v-if="!relations.length" class="wb-list-empty">暂无关系</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 中栏：裁判文书原文 + 当前模式的定性 / 关系组装工具 -->
+      <div class="wb-center-panel">
       <section class="wb-panel wb-paper-panel">
         <div class="paper-header">
           <div class="paper-title-group">
@@ -144,7 +219,7 @@
               <mark
                 class="prop-mark"
                 :class="[
-                  markToneClass(seg.prop.tag),
+                  tagTone(seg.prop.tag),
                   {
                     selected: activePropId === seg.prop.propId,
                     dimmed: isPropDimmed(seg.prop),
@@ -152,7 +227,7 @@
                   }
                 ]"
                 @click.stop="selectProp(seg.prop)"
-              ><sup class="prop-badge" :class="markToneClass(seg.prop.tag)">{{ seg.prop.propId }}<em v-if="seg.prop.tag"> · {{ formatTag(seg.prop.tag) }}</em><em v-else> · 待定性</em></sup>{{ seg.text }}</mark>
+              ><sup class="prop-badge" :class="tagTone(seg.prop.tag)">{{ seg.prop.propId }}<em v-if="seg.prop.tag"> · {{ formatTag(seg.prop.tag) }}</em><em v-else> · 待定性</em></sup>{{ seg.text }}</mark>
             </template>
           </template>
         </article>
@@ -163,14 +238,12 @@
         </div>
       </section>
 
-      <!-- 右栏：实时论证图谱 + 当前模式的构建工具 -->
-      <section class="wb-right-panel">
         <!-- Lv.1 要素定性快筛 -->
         <div v-if="currentMode === 'ELEMENT_QUIZ'" class="wb-panel quiz-panel">
           <div class="quiz-head">
             <div class="quiz-head-title">
               <strong>要素定性闯关</strong>
-              <span class="quiz-count">{{ labeledCount }} / {{ propositions.length }}</span>
+              <span class="tonal-tag tone-neutral">{{ labeledCount }} / {{ propositions.length }}</span>
             </div>
             <div class="quiz-nav-btns">
               <button type="button" class="wb-ghost-btn" @click="stepActiveProp(-1)">← 上一句</button>
@@ -185,7 +258,7 @@
             <div class="active-prop-focus">
               <div class="ap-head">
                 <span class="ap-id">{{ activeProp.propId }}</span>
-                <span class="tag-pill" :class="markToneClass(activeProp.tag)">
+                <span class="tonal-tag" :class="tagTone(activeProp.tag)">
                   {{ activeProp.tag ? formatTagFull(activeProp.tag) : '请选择性质标签' }}
                 </span>
               </div>
@@ -200,7 +273,7 @@
                       :key="opt.code"
                       type="button"
                       class="tag-choice-btn"
-                      :class="{ selected: activeProp.tag === opt.code }"
+                      :class="[tagTone(opt.code), { selected: activeProp.tag === opt.code }]"
                       :disabled="isReadonly"
                       @click="assignTagToActive(opt.code, true)"
                     >
@@ -210,50 +283,18 @@
                 </div>
               </div>
             </div>
-
-            <div class="prop-chips-grid">
-              <button
-                v-for="p in propositions"
-                :key="p.propId"
-                type="button"
-                class="mini-prop-chip"
-                :class="{ done: !!p.tag, current: activePropId === p.propId }"
-                @click="selectProp(p)"
-              >
-                {{ p.propId }} {{ p.tag || '?' }}
-              </button>
-            </div>
           </div>
         </div>
 
-        <!-- XRAY / Lv.2 / Lv.3：图谱 + 构建工具 -->
-        <template v-else>
-          <div class="wb-panel graph-stage-card">
-            <div class="graph-stage-head">
-              <strong>论证结构图谱</strong>
-              <span class="graph-legend">
-                <i class="lg lg-s" />支持
-                <i class="lg lg-j" />组合与匹配
-                <i class="lg lg-a" />反对
-              </span>
-            </div>
-            <div class="graph-canvas-box">
-              <GraphCanvas
-                :propositions="propositions"
-                :relations="graphRelations"
-                :active-relation-id="activeRelationId"
-              />
-            </div>
-          </div>
-
-          <div class="wb-panel tool-card">
+        <!-- XRAY / 文本切割之外的模式：关系题卡 或 自由搭建关系 -->
+        <div v-else-if="currentMode !== 'XRAY' && !isSegmentationOnly" class="wb-panel tool-card">
             <div class="tool-head">
               <strong>{{ toolHeadTitle }}</strong>
-              <span class="tool-count">{{ toolHeadCount }}</span>
+              <span class="tonal-tag tone-neutral">{{ toolHeadCount }}</span>
             </div>
 
             <!-- 教学关系专项：固定成员关系类型判别题卡 -->
-            <div v-if="currentMode !== 'XRAY' && !isSegmentationOnly && isAssignmentRelationQuiz" class="builder-body">
+            <div v-if="isAssignmentRelationQuiz" class="builder-body">
               <div class="rel-quiz-list">
                 <div
                   v-for="r in relations"
@@ -271,7 +312,7 @@
                         <small>{{ memberSummary(m) }}</small>
                       </span>
                     </div>
-                    <span class="rel-quiz-status" :class="{ done: Boolean(r.type) }">
+                    <span class="tonal-tag rel-quiz-status" :class="relationTone(r.type)">
                       {{ r.type ? (showPlainChinese ? relationTypeName(r.type) : r.type) : '待判别' }}
                     </span>
                   </div>
@@ -281,7 +322,7 @@
                       :key="rt.code"
                       type="button"
                       class="rel-quiz-choice-btn"
-                      :class="{ selected: r.type === rt.code }"
+                      :class="[relationTone(rt.code), { selected: r.type === rt.code }]"
                       :disabled="isReadonly"
                       @click.stop="setQuizRelationType(r, rt.code)"
                     >
@@ -294,7 +335,7 @@
             </div>
 
             <!-- 自由搭建关系 -->
-            <div v-else-if="currentMode !== 'XRAY' && !isSegmentationOnly" class="builder-body">
+            <div v-else class="builder-body">
               <div v-if="currentMode === 'FULL_GRAPH' && activeProp && !isReadonly" class="quick-retag">
                 <span>当前选中 <b>{{ activeProp.propId }}</b></span>
                 <el-select v-model="activeProp.tag" size="small" style="width: 140px" placeholder="修改性质">
@@ -309,7 +350,7 @@
                   :key="rt.code"
                   type="button"
                   class="rel-type-pill"
-                  :class="{ active: relDraft.type === rt.code }"
+                  :class="[relationTone(rt.code), { active: relDraft.type === rt.code }]"
                   :disabled="isReadonly"
                   @click="changeDraftRelType(rt.code)"
                 >
@@ -325,8 +366,8 @@
                       v-for="p in propositions"
                       :key="p.propId"
                       type="button"
-                      class="token-btn"
-                      :class="[markToneClass(p.tag), { active: relDraft.members.includes(p.propId) }]"
+                      class="tonal-tag token-btn"
+                      :class="[tagTone(p.tag), { active: relDraft.members.includes(p.propId) }]"
                       :title="p.text"
                       :disabled="isReadonly"
                       @click="toggleDraftMember(p.propId)"
@@ -342,8 +383,8 @@
                       v-for="r in relations"
                       :key="r.relId"
                       type="button"
-                      class="token-btn rel-token"
-                      :class="{ active: relDraft.members.includes(r.relId) }"
+                      class="tonal-tag token-btn rel-token"
+                      :class="[relationTone(r.type), { active: relDraft.members.includes(r.relId) }]"
                       :title="`嵌套引用子关系 ${r.expression || r.relId}`"
                       :disabled="isReadonly"
                       @click="toggleDraftMember(r.relId)"
@@ -365,38 +406,26 @@
                 <button type="button" class="wb-primary-btn" :disabled="isReadonly" @click="addRelationFromDraft">添加关系</button>
               </div>
             </div>
+        </div>
+      </div>
 
-            <!-- 清单：XRAY 标准解析 / 文本切割命题片段 -->
-            <div v-else class="list-body">
-              <div class="list-scroll">
-                <div
-                  v-for="p in propositions"
-                  :key="p.propId"
-                  class="compact-prop-row"
-                  :class="{ active: activePropId === p.propId }"
-                  @click="selectProp(p)"
-                >
-                  <b>{{ p.propId }}</b>
-                  <span v-if="!isSegmentationOnly" class="tag-pill" :class="markToneClass(p.tag)">{{ formatTag(p.tag) || '未标' }}</span>
-                  <span class="cp-text">{{ p.text }}</span>
-                  <button v-if="isSegmentationOnly && !isReadonly" type="button" class="del-link" @click.stop="removeProposition(p.propId)">删除</button>
-                </div>
-                <div
-                  v-for="r in relations"
-                  :key="r.relId"
-                  class="compact-rel-row"
-                  :class="{ active: activeRelationId === r.relId }"
-                  @click="activeRelationId = activeRelationId === r.relId ? '' : r.relId"
-                >
-                  <b>{{ r.relId }}</b>
-                  <code>{{ r.expression || '待判别关系' }}</code>
-                  <span class="cp-text">{{ humanizeRelation(r) }}</span>
-                  <button v-if="currentMode !== 'XRAY' && !isAssignmentRelationQuiz && !isReadonly" type="button" class="del-link" @click.stop="removeRelation(r.relId)">删除</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </template>
+      <!-- 右栏：论证逻辑图谱 -->
+      <section class="wb-panel graph-stage-card">
+        <div class="graph-stage-head">
+          <strong>论证逻辑图谱</strong>
+          <span class="graph-legend">
+            <i class="lg lg-s" />支持
+            <i class="lg lg-j" />组合与匹配
+            <i class="lg lg-a" />反对
+          </span>
+        </div>
+        <div class="graph-canvas-box">
+          <GraphCanvas
+            :propositions="propositions"
+            :relations="graphRelations"
+            :active-relation-id="activeRelationId"
+          />
+        </div>
       </section>
     </main>
 
@@ -481,7 +510,7 @@
         <div v-else class="practice-res-issues">
           <div v-for="(it, idx) in practiceResult.issues" :key="it.key || idx" class="practice-issue-row">
             <div class="practice-issue-top">
-              <el-tag size="small" type="warning">{{ it.type }}</el-tag>
+              <span class="tonal-tag tone-amber">{{ it.type }}</span>
               <span>作答：<b>{{ it.studentAnswer }}</b> → 标准：<b>{{ it.expectedAnswer }}</b></span>
             </div>
             <p class="practice-issue-prompt">“{{ it.prompt }}”</p>
@@ -540,9 +569,9 @@
 
         <div v-if="assistantResult" class="assist-result">
           <div class="assist-res-head">
-            <el-tag size="small" :type="assistantResult.mode === 'ai' ? 'success' : 'primary'">
+            <span class="tonal-tag" :class="assistantResult.mode === 'ai' ? 'tone-green' : 'tone-blue'">
               {{ assistantResult.mode === 'ai' ? 'AI 思路指引' : '相似类题检索' }}
-            </el-tag>
+            </span>
             <span v-if="assistantResult.notice" class="assist-notice">{{ assistantResult.notice }}</span>
           </div>
           <p class="assist-answer">{{ assistantResult.answer }}</p>
@@ -573,7 +602,7 @@
       <div class="drawer-dict-list">
         <div v-for="d in caseData.tagDictionary || []" :key="d.code" class="drawer-dict-card">
           <div style="display: flex; justify-content: space-between; margin-bottom: 6px">
-            <span class="tag-pill" :class="markToneClass(d.code)">{{ d.code }} · {{ d.name }}</span>
+            <span class="tonal-tag" :class="tagTone(d.code)">{{ d.code }} · {{ d.name }}</span>
             <small style="color: #64748b">{{ d.roleLabel }}</small>
           </div>
           <p style="margin: 0 0 6px; font-size: 13px; color: #334155">{{ d.definition }}</p>
@@ -594,7 +623,7 @@ import { ElMessage } from 'element-plus'
 import { ArrowLeft, BookOpen, MessageCircleQuestion, Redo2, Sparkles, Undo2 } from 'lucide-vue-next'
 import client from '../../api/client'
 import GraphCanvas from '../../components/GraphCanvas.vue'
-import { formatTime, generateRequestKey, isTeacher } from '../../teaching/shared'
+import { formatTime, generateRequestKey, isTeacher, relationTone, tagTone } from '../../teaching/shared'
 
 const route = useRoute()
 const router = useRouter()
@@ -705,6 +734,8 @@ const currentMode = computed(() => {
 const isReadonly = computed(() => Boolean(route.params.assignmentId && caseData.value.readonly))
 const isAssignmentRelationQuiz = computed(() => Boolean(route.params.assignmentId) && String(caseData.value.assignmentMode || '').toUpperCase() === 'RELATION')
 const isSegmentationOnly = computed(() => currentMode.value === 'SEGMENTATION')
+const canDeleteProp = computed(() => !isReadonly.value && (isSegmentationOnly.value || currentMode.value === 'FULL_GRAPH'))
+const canDeleteRelation = computed(() => !isReadonly.value && !isAssignmentRelationQuiz.value && !['XRAY', 'ELEMENT_QUIZ'].includes(currentMode.value))
 const graphRelations = computed(() => relations.value.filter((r) => Boolean(r.type)))
 const answeredRelationCount = computed(() => relations.value.filter((r) => Boolean(r.type)).length)
 
@@ -856,14 +887,6 @@ function formatTagFull(code) {
   return found ? `${found.code} · ${found.name}` : code
 }
 
-function markToneClass(tag) {
-  if (!tag) return 'tag-empty'
-  if (tag.startsWith('GM')) return 'tag-gm'
-  if (tag === 'SF') return 'tag-sf'
-  if (tag === 'GF') return 'tag-gf'
-  return 'tag-sm'
-}
-
 function selectProp(prop) {
   activePropId.value = prop.propId
   if (currentMode.value === 'XRAY') {
@@ -871,6 +894,14 @@ function selectProp(prop) {
     spotlightPropId.value = spotlightPropId.value === prop.propId ? '' : prop.propId
     const hitRel = relations.value.find((r) => (r.members || []).includes(prop.propId))
     activeRelationId.value = hitRel ? hitRel.relId : ''
+  }
+}
+
+function selectRelationRow(rel) {
+  if (currentMode.value === 'XRAY') {
+    activeRelationId.value = activeRelationId.value === rel.relId ? '' : rel.relId
+  } else {
+    activeRelationId.value = rel.relId
   }
 }
 
@@ -1085,19 +1116,6 @@ function removeRelation(relId) {
     r.sequenceNo = idx + 1
   })
   if (activeRelationId.value === relId) activeRelationId.value = ''
-}
-
-function humanizeRelation(r) {
-  const m = r.members || []
-  if (!r.type) return `待判别关系：${m.join(' → ')}`
-  const map = {
-    J: `${m.join(' 与 ')} 共同合取`,
-    M: `${m[0]} 涵摄匹配规范 ${m[1]}`,
-    S: `${m[0]} 支持结论 ${m[1]}`,
-    A: `${m[0]} 反驳否定 ${m[1]}`,
-    I: `${m.join(' 与 ')} 语义同一`
-  }
-  return map[r.type] || r.expression || `${r.type}(${m.join(', ')})`
 }
 
 function normalizeRelationRow(r, idx) {
@@ -1631,14 +1649,14 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   cursor: not-allowed;
 }
 
-/* ===== 主体双栏 ===== */
+/* ===== 主体三栏（对齐标注工作台） ===== */
 .wb-main-grid {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr);
+  grid-template-columns: minmax(250px, 290px) minmax(0, 1fr) minmax(320px, 380px);
   gap: 14px;
-  padding: 14px 16px 16px;
+  padding: 12px 14px 14px;
 }
 
 .wb-panel {
@@ -1647,9 +1665,146 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   border-radius: 16px;
 }
 
-/* ===== 左栏：卷宗 ===== */
-.wb-paper-panel {
+/* ===== 左栏：要素 / 关系列表 ===== */
+.wb-list-panel {
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  overflow: hidden;
+}
+.wb-list-group {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wb-prop-group { flex: 1 1 58%; }
+.wb-rel-group { flex: 1 1 42%; }
+.wb-section-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.wb-section-title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #202124;
+}
+.wb-list-box {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+  background: #fff;
+}
+.wb-table-head,
+.wb-prop-row,
+.wb-rel-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 92px;
+  align-items: center;
+  column-gap: 6px;
+}
+.wb-table-head.with-actions,
+.wb-prop-row.with-actions,
+.wb-rel-row.with-actions {
+  grid-template-columns: 34px minmax(0, 1fr) 92px 34px;
+}
+.wb-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 30px;
+  padding: 0 6px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e8eaed;
+  color: #5f6368;
+  font-size: 12px;
+  font-weight: 600;
+}
+.wb-table-head span:first-child,
+.wb-table-head span:nth-child(3) {
+  text-align: center;
+}
+.wb-prop-row,
+.wb-rel-row {
+  position: relative;
+  min-height: 38px;
+  padding: 4px 6px;
+  border-bottom: 1px solid #f1f3f4;
+  border-radius: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.wb-prop-row:hover,
+.wb-rel-row:hover { background: #f8f9fa; }
+.wb-prop-row.active,
+.wb-rel-row.active { background: #e8f0fe; }
+.wb-seq {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0b57d0;
+}
+.wb-row-text,
+.wb-row-code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-row-text { color: #202124; }
+.wb-row-code {
+  font-family: ui-monospace, "Roboto Mono", monospace;
+  font-size: 11.5px;
+  color: #1967d2;
+}
+.wb-tag-cell {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.wb-tag-cell .tonal-tag { max-width: 100%; }
+.wb-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.wb-prop-row:hover .wb-row-actions,
+.wb-rel-row:hover .wb-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.wb-list-empty {
+  padding: 28px 8px;
+  text-align: center;
+  color: #80868b;
+  font-size: 12.5px;
+}
+
+/* ===== 中栏：原文 + 当前模式工具 ===== */
+.wb-center-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ===== 中栏：卷宗 ===== */
+.wb-paper-panel {
+  flex: 1;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1788,32 +1943,20 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   opacity: 0.25;
 }
 .prop-mark {
-  background: #d3e3fd;
+  background: var(--tone-bg, #e8f0fe);
   color: inherit;
   padding: 1px 9px 1px 0;
   border-radius: 999px;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, filter 0.15s ease;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 .prop-mark:hover {
-  background: #c2d7fb;
-}
-.prop-mark.tag-gm {
-  background: #d3e3fd;
-}
-.prop-mark.tag-sf {
-  background: #ceead6;
-}
-.prop-mark.tag-gf {
-  background: #c6ece6;
-}
-.prop-mark.tag-sm {
-  background: #fde293;
+  filter: brightness(0.97);
 }
 .prop-mark.unlabeled {
-  background: #fdd663;
+  background: var(--tone-bg, #f1f3f4);
 }
 .prop-mark.selected {
   box-shadow: 0 0 0 2px #1a73e8;
@@ -1828,7 +1971,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   font-weight: 700;
   line-height: 1.5;
   color: #fff;
-  background: #1a73e8;
+  background: var(--tone-fg, #1967d2);
   border-radius: 999px;
   padding: 3.5px 9px;
   margin: 0 8px 0 0;
@@ -1840,18 +1983,6 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   font-style: normal;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.85);
-}
-.prop-badge.tag-sf {
-  background: #1e8e3e;
-}
-.prop-badge.tag-gf {
-  background: #0b6b62;
-}
-.prop-badge.tag-sm {
-  background: #b06000;
-}
-.prop-badge.tag-empty {
-  background: #5f6368;
 }
 
 .expert-note-box {
@@ -1871,17 +2002,10 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   font-size: 12px;
 }
 
-/* ===== 右栏 ===== */
-.wb-right-panel {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* 图谱卡 */
+/* ===== 右栏：论证逻辑图谱 ===== */
 .graph-stage-card {
-  flex: none;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1892,11 +2016,12 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 18px;
+  padding: 14px 18px;
   border-bottom: 1px solid #eceef0;
 }
 .graph-stage-head strong {
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
   color: #202124;
 }
 .graph-legend {
@@ -1916,21 +2041,35 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   background: #1e8e3e;
 }
 .graph-legend .lg-j {
-  background: #1a73e8;
+  background: #1967d2;
 }
 .graph-legend .lg-a {
-  background: #d93025;
+  background: #b3261e;
 }
 .graph-canvas-box {
-  height: clamp(180px, 26vh, 260px);
-  padding: 6px 8px;
-  background: #fff;
-}
-
-/* 工具卡 */
-.tool-card {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  background: #fff;
+}
+.graph-canvas-box :deep(.graph-canvas) {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+}
+.graph-canvas-box :deep(.graph-canvas-viewport-wrap),
+.graph-canvas-box :deep(.graph-canvas-flow) {
+  min-height: 0;
+}
+
+/* 工具卡（中栏下方） */
+.tool-card {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 54%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1947,20 +2086,13 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   font-size: 14px;
   color: #202124;
 }
-.tool-count {
-  padding: 1px 9px;
-  border-radius: 999px;
-  background: #e8f0fe;
-  color: #0b57d0;
-  font-size: 12px;
-  font-weight: 600;
-}
 
 /* 关系搭建 */
 .builder-body {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1985,8 +2117,8 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   background: #f8f9fa;
 }
 .rel-type-pill.active {
-  background: #e8f0fe;
-  border-color: #1a73e8;
+  background: var(--tone-bg, #e8f0fe);
+  border-color: var(--tone-fg, #1967d2);
 }
 .rel-type-pill b {
   display: block;
@@ -1994,10 +2126,11 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   color: #202124;
 }
 .rel-type-pill.active b {
-  color: #0b57d0;
+  color: var(--tone-fg, #1967d2);
 }
 .pick-split {
-  flex: 1;
+  flex: none;
+  height: 148px;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2050,38 +2183,15 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   opacity: 1;
 }
 .token-btn {
-  border: 1px solid transparent;
-  background: #f1f3f4;
-  color: #3c4043;
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 500;
   cursor: pointer;
 }
-.token-btn.tag-gm {
-  background: #e8f0fe;
-  color: #0b57d0;
-}
-.token-btn.tag-sf {
-  background: #e6f4ea;
-  color: #137333;
-}
-.token-btn.tag-gf {
-  background: #e0f7f6;
-  color: #0b6b62;
-}
-.token-btn.tag-sm {
-  background: #fef7e0;
-  color: #b06000;
+.token-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 .token-btn.active {
   outline: 2px solid #1a73e8;
   outline-offset: 1px;
-}
-.token-btn.rel-token {
-  background: #f3e8fd;
-  color: #681da8;
 }
 .builder-actions {
   flex: none;
@@ -2117,75 +2227,16 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 .wb-primary-btn:hover {
   background: #1765cc;
 }
-.compact-rel-row code {
-  flex: none;
-  font-size: 11px;
-  color: #681da8;
-  background: #f3e8fd;
-  border-radius: 6px;
-  padding: 1px 6px;
-}
-.cp-text {
-  flex: 1 1 120px;
-  min-width: 0;
-  color: #3c4043;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 要素列表 */
-.list-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 8px 12px 10px;
-}
 .quick-retag {
   flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 6px 10px;
+  padding: 0 6px 2px;
   font-size: 12.5px;
   color: #5f6368;
 }
 .quick-retag b {
-  color: #0b57d0;
-}
-.list-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.compact-prop-row,
-.compact-rel-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.compact-prop-row:hover,
-.compact-rel-row:hover {
-  background: #f8f9fa;
-}
-.compact-prop-row.active,
-.compact-rel-row.active {
-  background: #e8f0fe;
-}
-.compact-prop-row b,
-.compact-rel-row b {
-  flex: none;
-  min-width: 24px;
-  font-size: 11.5px;
   color: #0b57d0;
 }
 .del-link {
@@ -2203,8 +2254,9 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 
 /* ===== Lv.1 定性面板 ===== */
 .quiz-panel {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
+  max-height: 54%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2225,14 +2277,6 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 .quiz-head-title strong {
   font-size: 14.5px;
   color: #202124;
-}
-.quiz-count {
-  padding: 1px 9px;
-  border-radius: 999px;
-  background: #e8f0fe;
-  color: #0b57d0;
-  font-size: 12px;
-  font-weight: 600;
 }
 .quiz-nav-btns {
   display: flex;
@@ -2316,8 +2360,8 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   border-color: #c7cbd1;
 }
 .tag-choice-btn.selected {
-  border-color: #1a73e8;
-  background: #e8f0fe;
+  border-color: var(--tone-fg, #1967d2);
+  background: var(--tone-bg, #e8f0fe);
 }
 .tag-choice-btn strong {
   display: block;
@@ -2325,32 +2369,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   color: #202124;
 }
 .tag-choice-btn.selected strong {
-  color: #0b57d0;
-}
-.prop-chips-grid {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.mini-prop-chip {
-  border: 1px solid #dadce0;
-  border-radius: 999px;
-  background: #fff;
-  color: #5f6368;
-  padding: 3px 10px;
-  font-size: 11.5px;
-  cursor: pointer;
-}
-.mini-prop-chip.done {
-  background: #e6f4ea;
-  border-color: #e6f4ea;
-  color: #137333;
-  font-weight: 600;
-}
-.mini-prop-chip.current {
-  outline: 2px solid #1a73e8;
-  outline-offset: 1px;
+  color: var(--tone-fg, #1967d2);
 }
 
 /* ===== 划词菜单 ===== */
@@ -2432,14 +2451,14 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 
 /* 细滚动条 */
 .builder-body::-webkit-scrollbar,
-.list-scroll::-webkit-scrollbar,
+.wb-list-box::-webkit-scrollbar,
 .quiz-body::-webkit-scrollbar,
 .legal-paper-body::-webkit-scrollbar,
 .pick-tokens::-webkit-scrollbar {
   width: 8px;
 }
 .builder-body::-webkit-scrollbar-thumb,
-.list-scroll::-webkit-scrollbar-thumb,
+.wb-list-box::-webkit-scrollbar-thumb,
 .quiz-body::-webkit-scrollbar-thumb,
 .legal-paper-body::-webkit-scrollbar-thumb,
 .pick-tokens::-webkit-scrollbar-thumb {
@@ -2447,7 +2466,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   border-radius: 999px;
 }
 .builder-body::-webkit-scrollbar-track,
-.list-scroll::-webkit-scrollbar-track,
+.wb-list-box::-webkit-scrollbar-track,
 .quiz-body::-webkit-scrollbar-track,
 .legal-paper-body::-webkit-scrollbar-track,
 .pick-tokens::-webkit-scrollbar-track {
@@ -2473,22 +2492,39 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1320px) {
+  .wb-main-grid {
+    grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(300px, 40%);
+  }
+  .graph-stage-card {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1100px) {
   .wb-root {
     height: auto;
+    min-height: 100vh;
     overflow: visible;
   }
   .wb-main-grid {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
+    height: auto;
+  }
+  .wb-list-panel {
+    max-height: 420px;
   }
   .wb-paper-panel {
-    min-height: 420px;
+    min-height: 380px;
   }
-  .wb-right-panel {
-    min-height: 520px;
-  }
+  .quiz-panel,
   .tool-card {
-    min-height: 420px;
+    max-height: none;
+  }
+  .graph-stage-card {
+    height: 360px;
   }
   .wb-header-row {
     flex-wrap: wrap;
@@ -2642,16 +2678,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   margin-right: 2px;
 }
 .rel-quiz-status {
-  font-size: 12px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: #f1f3f4;
-  color: #5f6368;
-  font-weight: 600;
-}
-.rel-quiz-status.done {
-  background: #e8f0fe;
-  color: #174ea6;
+  flex: none;
 }
 .rel-quiz-choices {
   display: flex;
@@ -2672,8 +2699,8 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   color: #0b57d0;
 }
 .rel-quiz-choice-btn.selected {
-  background: #1a73e8;
-  border-color: #1a73e8;
+  background: var(--tone-fg, #1967d2);
+  border-color: var(--tone-fg, #1967d2);
   color: #fff;
 }
 .pop-seg-wrap {

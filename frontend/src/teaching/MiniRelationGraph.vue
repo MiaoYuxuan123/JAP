@@ -262,10 +262,10 @@ function edgeText(rel, prefix = '') {
   border-left-width: 3.5px;
 }
 
-.mrg-node.tone-gm { border-left-color: #1a73e8; background: #f8fbff; }
-.mrg-node.tone-sf { border-left-color: #1e8e3e; background: #f6fcf7; }
-.mrg-node.tone-gf { border-left-color: #007b83; background: #f4fbfc; }
-.mrg-node.tone-sm { border-left-color: #e37400; background: #fffbf2; }
+.mrg-node.tone-gm { border-left-color: #1967d2; background: #f5f9ff; }
+.mrg-node.tone-sf { border-left-color: #1e8e3e; background: #f5fbf6; }
+.mrg-node.tone-gf { border-left-color: #00695c; background: #f3faf9; }
+.mrg-node.tone-sm { border-left-color: #b06000; background: #fffaf0; }
 
 .mrg-node-meta {
   display: flex;

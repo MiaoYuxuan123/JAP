@@ -32,7 +32,7 @@ const routes = [
   { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { public: true } },
 
   // === 明法智辩 2.0：法学论证能力实训与说理透视核心路由 ===
-  { path: '/learn', component: () => import('../views/learn/StudentHubView.vue') },
+  { path: '/learn', redirect: () => getDefaultRoute(useAuthStore()) },
   { path: '/learn/cases', redirect: () => (useAuthStore().user?.role === 'admin' || useAuthStore().user?.canCreateTask) ? '/teaching/materials' : '/learning/cases' },
   { path: '/learn/assignment/:assignmentId/cases/:caseId', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/material/:materialId', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
@@ -40,7 +40,7 @@ const routes = [
   { path: '/learn/report/:attemptId', component: () => import('../views/learn/DiagnosticReportView.vue') },
   { path: '/learn/profile', redirect: '/account' },
   { path: '/learn/guide', component: () => import('../views/learn/InteractiveGuideView.vue') },
-  { path: '/teach', component: () => import('../views/teach/TeacherHubView.vue'), meta: { teachingOnly: true } },
+  { path: '/teach', redirect: () => getDefaultRoute(useAuthStore()) },
 
   // === 独立模块：多人协同标注 / 裁定 / 后台资源维护 ===
   { path: '/documents', component: () => import('../views/DocumentsView.vue') },

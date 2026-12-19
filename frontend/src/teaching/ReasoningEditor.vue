@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { tagLabels, relationLabels } from './shared'
+import { tagLabels, relationLabels, tagTone, relationTone } from './shared'
 import GraphCanvas from '../components/GraphCanvas.vue'
 import { ElMessage } from 'element-plus'
 const props = defineProps({ modelValue: { type: Object, required: true }, body: { type: String, default: '' }, mode: { type: String, default: 'FULL_GRAPH' }, readonly: Boolean, columns: Boolean })
@@ -61,13 +61,13 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
   <div v-if="columns" class="re-columns">
     <section class="teaching-card re-col">
       <h2>裁判文书原文</h2>
-      <div class="teaching-body re-paper"><template v-for="(seg, i) in paperSegments" :key="i"><mark v-if="seg.prop" class="re-mark" :class="`tone-${seg.prop.tag?.slice(0, 2) || 'empty'}`">{{ seg.text }}<sup class="re-mark-id">{{ seg.prop.propId }}</sup></mark><template v-else>{{ seg.text }}</template></template></div>
+      <div class="teaching-body re-paper"><template v-for="(seg, i) in paperSegments" :key="i"><mark v-if="seg.prop" class="re-mark" :class="tagTone(seg.prop.tag)">{{ seg.text }}<sup class="re-mark-id">{{ seg.prop.propId }}</sup></mark><template v-else>{{ seg.text }}</template></template></div>
     </section>
     <section class="teaching-card re-col">
       <h2>文书要素 <span class="re-count">{{ propositions.length }}</span></h2>
       <div class="re-col-scroll">
         <div v-for="p in propositions" :key="p.propId" class="re-prop">
-          <p class="re-prop-text"><strong>{{ p.propId }}</strong><span v-if="p.tag" class="re-tag" :class="`t-${p.tag.slice(0, 2)}`">{{ p.tag }} · {{ tagLabels[p.tag] || p.tag }}</span><span v-else class="re-tag t-empty">待定性</span>{{ p.text || body.slice(p.startPos, p.endPos) }}</p>
+          <p class="re-prop-text"><strong>{{ p.propId }}</strong><span v-if="p.tag" class="tonal-tag re-tag" :class="tagTone(p.tag)">{{ p.tag }} · {{ tagLabels[p.tag] || p.tag }}</span><span v-else class="tonal-tag tone-neutral re-tag">待定性</span>{{ p.text || body.slice(p.startPos, p.endPos) }}</p>
         </div>
         <p v-if="!propositions.length" class="re-empty">暂无要素</p>
       </div>
@@ -76,7 +76,7 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
       <h2>论证关系与图示 <span class="re-count">{{ relations.length }}</span></h2>
       <div class="re-col-scroll re-rel-scroll">
         <div v-for="r in relations" :key="r.relId" class="re-rel">
-          <p class="re-rel-line"><strong>{{ r.relId }}</strong><span class="re-tag t-rel">{{ r.type }} · {{ relationLabels[r.type] || '待选择' }}</span><span class="re-rel-members">{{ r.members?.join(' → ') || '暂无成员' }}</span></p>
+          <p class="re-rel-line"><strong>{{ r.relId }}</strong><span class="tonal-tag re-tag" :class="relationTone(r.type)">{{ r.type ? `${r.type} · ${relationLabels[r.type] || r.type}` : '待选择' }}</span><span class="re-rel-members">{{ r.members?.join(' → ') || '暂无成员' }}</span></p>
         </div>
         <p v-if="!relations.length" class="re-empty">暂无关系</p>
       </div>
@@ -127,27 +127,13 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
 .re-count { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: #f1f3f4; color: #444746; font-size: 12px; font-weight: 500; }
 .re-col-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
 .re-paper { flex: 1; min-height: 0; max-height: none; min-width: 0; max-width: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
-.re-mark { background: #e8f0fe; color: inherit; padding: 1px 3px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.re-mark.tone-SF { background: #e6f4ea; }
-.re-mark.tone-GF { background: #c6ece6; }
-.re-mark.tone-SM { background: #fef7e0; }
-.re-mark.tone-empty { background: #f1f3f4; }
-.re-mark-id { margin-left: 2px; font-size: 10px; font-weight: 700; color: #1a73e8; }
-.re-mark.tone-SF .re-mark-id { color: #1e8e3e; }
-.re-mark.tone-GF .re-mark-id { color: #0b6b62; }
-.re-mark.tone-SM .re-mark-id { color: #b06000; }
-.re-mark.tone-empty .re-mark-id { color: #5f6368; }
+.re-mark { background: var(--tone-bg, #e8f0fe); color: inherit; padding: 1px 3px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.re-mark-id { margin-left: 2px; font-size: 10px; font-weight: 700; color: var(--tone-fg, #1967d2); }
 .re-prop { padding: 9px 0; border-bottom: 1px solid #eef0f3; }
 .re-prop:last-of-type { border-bottom: 0; }
 .re-prop-text { margin: 0; line-height: 1.7; font-size: 14px; color: #202124; overflow-wrap: anywhere; }
 .re-prop-text strong { color: #174ea6; margin-right: 6px; }
 .re-prop-text .re-tag { margin-right: 6px; vertical-align: 1px; }
-.re-tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #e8f0fe; color: #1a73e8; }
-.re-tag.t-SF { background: #e6f4ea; color: #1e8e3e; }
-.re-tag.t-GF { background: #c6ece6; color: #0b6b62; }
-.re-tag.t-SM { background: #fef7e0; color: #b06000; }
-.re-tag.t-empty { background: #f1f3f4; color: #5f6368; }
-.re-tag.t-rel { background: #e6f4ea; color: #1e8e3e; }
 .re-rel { padding: 9px 0; border-bottom: 1px solid #eef0f3; }
 .re-rel-line { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.6; color: #3c4043; }
 .re-rel-line strong { color: #174ea6; }
