@@ -38,7 +38,7 @@ const routes = [
   { path: '/learn/material/:materialId', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/workbench/:caseCode', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/report/:attemptId', component: () => import('../views/learn/DiagnosticReportView.vue') },
-  { path: '/learn/profile', component: () => import('../views/learn/LiteracyProfileView.vue') },
+  { path: '/learn/profile', redirect: '/account' },
   { path: '/learn/guide', component: () => import('../views/learn/InteractiveGuideView.vue') },
   { path: '/teach', component: () => import('../views/teach/TeacherHubView.vue'), meta: { teachingOnly: true } },
 
