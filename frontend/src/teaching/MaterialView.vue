@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, Eye, Sparkles } from 'lucide-vue-next'
+import { ArrowLeft, Sparkles } from 'lucide-vue-next'
 import client from '../api/client'
 import ReasoningEditor from './ReasoningEditor.vue'
 import { isTeacher, tagTone, useRequest } from './shared'
@@ -21,7 +21,6 @@ async function importFile(event) { const files = [...(event.target.files || [])]
 function useFile(i) { const p = parsed.value[i]; if (!p) return; model.title = p.title; model.body = p.extractedText; model.standard = { propositions: [], relations: [] }; model.published = false }
 async function copy() { await run(async () => { const result = await client.post('/teaching/materials', { ...model, title: `${model.title}（副本）`, published: false, archived: false }); router.push(`/teaching/materials/${result.id}`) }) }
 async function openGold() { if (editing.value) await save(); if (!route.params.id || error.value) return; await run(async () => { const session = await client.post(`/teaching/materials/${route.params.id}/gold`); await router.push({ path: `/annotate/${session.taskId}/${session.dataId}`, query: { goldMaterial: route.params.id } }) }) }
-async function studied() { await run(async () => { await client.post(`/teaching/materials/${route.params.id}/study`); ElMessage.success('已标记为已学习'); router.push(libraryPath.value) }) }
 </script>
 
 <template>
@@ -38,13 +37,9 @@ async function studied() { await run(async () => { await client.post(`/teaching/
         </div>
       </div>
       <div class="teaching-actions mat-head-actions">
-        <el-button v-if="!editing && model.body && hasStandard" round @click="router.push(workbenchRoute('XRAY'))">
-          <Eye :size="15" style="margin-right: 5px" /> 说理透视镜
-        </el-button>
         <el-button v-if="!teacher && !editing && hasStandard" type="primary" round @click="router.push(workbenchRoute('ELEMENT_QUIZ'))">
           <Sparkles :size="15" style="margin-right: 5px" /> 自选闯关练习
         </el-button>
-        <el-button v-if="!teacher && route.params.id && model.body" round :loading="busy" @click="studied">标记已学习</el-button>
         <el-button v-if="canEdit && !editing" round @click="editing = true">编辑标准案例</el-button>
         <el-button v-if="canEdit && route.params.id && model.body" round @click="openGold">在标注工作台编写标准答案</el-button>
         <el-button v-if="teacher && route.params.id" round @click="copy">复制为我的案例</el-button>
