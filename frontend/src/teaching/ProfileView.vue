@@ -117,7 +117,7 @@ onMounted(() => {
 <template>
   <div style="max-width: 760px; margin: 0 auto; padding: 8px 0 32px; display: flex; flex-direction: column; gap: 18px;">
     <div style="display: flex; justify-content: space-between; align-items: center;">
-      <h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #1f1f1f;">个人信息</h1>
+      <h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #1f1f1f;">个人中心</h1>
       <div style="display: flex; align-items: center; gap: 10px;">
         <span v-if="saved" style="display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #1e8e3e; background: #e6f4ea; padding: 4px 12px; border-radius: 999px;">
           <CheckCircle2 :size="14" /> 已保存

@@ -18,6 +18,7 @@ const routes = [
   { path: '/learning/cases', component: () => import('../teaching/LibraryView.vue') },
   { path: '/learning/cases/:id', component: () => import('../teaching/MaterialView.vue') },
   { path: '/learning/tasks', component: () => import('../teaching/TaskView.vue') },
+  { path: '/learning/mistakes', component: () => import('../teaching/MistakeReviewView.vue') },
   { path: '/learning/tasks/:id', component: () => import('../teaching/WorkbenchView.vue') },
   { path: '/learning/submissions/:id', component: () => import('../teaching/SubmissionView.vue') },
   { path: '/account', component: () => import('../teaching/ProfileView.vue') },
@@ -32,7 +33,8 @@ const routes = [
   { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { public: true } },
 
   // === 明法智辩 2.0：法学论证能力实训与说理透视核心路由 ===
-  { path: '/learn', component: () => import('../views/learn/StudentHubView.vue') },
+  { path: '/learn', redirect: '/learning' },
+  { path: '/learn/history', component: () => import('../views/learn/StudentHubView.vue') },
   { path: '/learn/cases', redirect: () => (useAuthStore().user?.role === 'admin' || useAuthStore().user?.canCreateTask) ? '/teaching/materials' : '/learning/cases' },
   { path: '/learn/assignment/:assignmentId/cases/:caseId', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/material/:materialId', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
@@ -40,7 +42,8 @@ const routes = [
   { path: '/learn/report/:attemptId', component: () => import('../views/learn/DiagnosticReportView.vue') },
   { path: '/learn/profile', component: () => import('../views/learn/LiteracyProfileView.vue') },
   { path: '/learn/guide', component: () => import('../views/learn/InteractiveGuideView.vue') },
-  { path: '/teach', component: () => import('../views/teach/TeacherHubView.vue'), meta: { teachingOnly: true } },
+  { path: '/teach', redirect: '/teaching' },
+  { path: '/teach/history', component: () => import('../views/teach/TeacherHubView.vue'), meta: { teachingOnly: true } },
 
   // === 独立模块：多人协同标注 / 裁定 / 后台资源维护 ===
   { path: '/documents', component: () => import('../views/DocumentsView.vue') },
@@ -72,6 +75,10 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  if (to.path === '/learning/tasks' && to.query.tab === 'mistakes') {
+    const { tab, ...query } = to.query
+    return { path: '/learning/mistakes', query, hash: to.hash, replace: true }
+  }
   const auth = useAuthStore()
   if (!to.meta.public) auth.ensureSession()
   if (auth.isLoggedIn && /^\/(learning|teaching|account|learn|teach)(\/|$)/.test(to.path)) {
@@ -81,6 +88,10 @@ router.beforeEach(async (to) => {
     return to.path === '/login' ? true : { path: '/login', query: { redirect: to.fullPath } }
   }
   if (['/login', '/register'].includes(to.path) && auth.isLoggedIn) return getDefaultRoute(auth)
+  if (auth.user?.role === 'admin' || auth.user?.canCreateTask) {
+    if (to.path === '/learning') return '/teaching'
+    if (to.path === '/learning/mistakes' || to.path === '/learn/history') return '/teaching/tasks'
+  }
   if (to.meta.teachingOnly && auth.user?.role !== 'admin' && !auth.user?.canCreateTask) return getDefaultRoute(auth)
   if ((to.meta.adminOnly || ['/users', '/documents', '/configs'].includes(to.path)) && auth.user?.role !== 'admin') {
     if (to.path === '/mail-settings') return '/tasks'

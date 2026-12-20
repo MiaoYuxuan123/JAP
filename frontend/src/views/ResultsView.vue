@@ -187,7 +187,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElLoading, ElMessage } from 'element-plus'
+import { ElLoading, ElMessage, ElTable, ElTableColumn } from 'element-plus'
 import client from '../api/client'
 import { useAuthStore } from '../stores/auth'
 import { buildAnnotatedParts, circledNo, relationDisplayRows, relationSemanticKey } from '../utils/reviewHelpers'

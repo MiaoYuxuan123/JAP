@@ -1,8 +1,10 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox, ElDatePicker } from 'element-plus'
 import client from '../api/client'
+import { usePendingChanges } from './usePendingChanges'
+import { taskContext } from './reportNavigation'
 import { saveBlobAs } from '../utils/saveFile'
 import {
   compareByDeadlineUrgency,
@@ -10,28 +12,50 @@ import {
   resolveTaskDeadlineMeta
 } from '../utils/taskDeadline'
 import { isTeacher, useRequest, modeLabels } from './shared'
-import { buildReviewDeck } from './diagnosticEngine'
-import MistakeReviewPanel from './MistakeReviewPanel.vue'
-
 const route = useRoute()
 const router = useRouter()
 const teacher = isTeacher()
 const { busy, error, run } = useRequest()
 
 const tasks = ref([])
-const reviewCenterCases = ref([])
-const reviewCenterRecords = ref({})
 const classes = ref([])
 const materials = ref([])
 const legacyTasks = ref([])
 
-const tab = ref(route.query.tab === 'mistakes' && !teacher ? 'mistakes' : 'tasks')
 const quickLock = ref(resolveInitialLock())
-const sortBy = ref('deadlineUrgent')
-const query = ref('')
+const sortBy = ref(['idAsc', 'idDesc'].includes(route.query.sort) ? route.query.sort : 'deadlineUrgent')
+const query = ref(String(route.query.q || ''))
 const visible = ref(false)
 const preview = ref(null)
-const page = ref(1)
+const page = ref(Math.max(1, parseInt(route.query.page, 10) || 1))
+const loadFailed = ref(false)
+const previewId = ref(null)
+const activeClasses = computed(() => classes.value.filter(c => !c.archived))
+const availableMaterials = computed(() => materials.value.filter(m => !m.archived))
+const selectedMaterials = computed(() => form.materialIds.map(id => availableMaterials.value.find(m => m.id === id)).filter(Boolean))
+const selectedClass = computed(() => activeClasses.value.find(c => c.id === form.classId))
+const publicCount = computed(() => selectedMaterials.value.filter(m => m.published).length)
+function materialProblem(m) {
+  if (!m.propCount) return '缺少标准命题，请先在案例素材库标注'
+  if (['RELATION', 'FULL_GRAPH'].includes(form.mode) && !m.relCount) {
+    return '缺少标准关系，可改为文本切割或标签选择'
+  }
+  return ''
+}
+function materialLabel(m) {
+  const problem = materialProblem(m)
+  return m.title + (problem ? '（' + problem.split('，')[0] + '）' : m.published ? '（答案已公开）' : '')
+}
+const publishHint = computed(() => {
+  if (!form.title.trim()) return '请填写任务名称'
+  if (form.id) return ''
+  if (!selectedClass.value) return '请选择班级'
+  if (!form.materialIds.length) return '请至少选择一篇案例'
+  if (selectedMaterials.value.length !== form.materialIds.length) return '请移除已归档或不可用的案例'
+  const invalid = selectedMaterials.value.find(materialProblem)
+  if (invalid) return '《' + invalid.title + '》' + materialProblem(invalid)
+  return ''
+})
 const pageSize = 10
 
 const form = reactive({
@@ -46,6 +70,17 @@ const form = reactive({
   id: null
 })
 
+const initialForm = ref('')
+const formState = () => JSON.stringify([form.title, form.description, form.classId, form.materialIds, form.mode, form.deadline, form.allowRetry])
+const confirmDiscard = usePendingChanges(
+  computed(() => visible.value && initialForm.value !== formState()),
+  computed(() => visible.value && busy.value),
+  '关闭后，本次填写的任务内容将丢失。'
+)
+async function closeEditor() {
+  if (await confirmDiscard()) visible.value = false
+}
+
 const trainMode = {
   LABEL: 'ELEMENT_QUIZ',
   RELATION: 'RELATION_PUZZLE',
@@ -56,43 +91,24 @@ const trainMode = {
 function resolveInitialLock() {
   const s = String(route.query.status || '')
   if (teacher) {
-    if (['active', 'attention', 'archived'].includes(s)) return s
+    if (['active', 'expired', 'archived'].includes(s)) return s
     return 'all'
   }
   if (s === 'completed' || s === 'done') return 'done'
   if (s === 'pending' || s === 'todo') return 'todo'
-  if (s === 'urgent') return 'urgent'
-  if (s === 'ended') return 'ended'
+  if (s === 'urgent') return 'todo'
+  if (s === 'ended' || s === 'archived') return s
   return 'all'
 }
 
-watch(() => route.query.tab, (value) => {
-  if (!teacher) tab.value = value === 'mistakes' ? 'mistakes' : 'tasks'
-})
-
-watch(() => route.query.status, () => {
+watch(() => route.query, params => {
   quickLock.value = resolveInitialLock()
+  if (query.value.trim() !== (params.q || '')) query.value = String(params.q || '')
+  sortBy.value = ['idAsc', 'idDesc'].includes(params.sort) ? params.sort : 'deadlineUrgent'
 })
-
-function switchTab(nextTab) {
-  tab.value = nextTab
-  router.replace({
-    query: {
-      ...route.query,
-      tab: nextTab === 'mistakes' ? 'mistakes' : undefined
-    }
-  })
-}
 
 function setQuickLock(nextLock) {
   quickLock.value = nextLock
-  const statusMap = teacher
-    ? { all: undefined, active: 'active', attention: 'attention', archived: 'archived' }
-    : { all: undefined, todo: 'pending', urgent: 'urgent', done: 'completed', ended: 'ended' }
-  const nextStatus = statusMap[nextLock]
-  if (route.query.status !== nextStatus) {
-    router.replace({ query: { ...route.query, status: nextStatus } })
-  }
 }
 
 function resolveTeachingDeadlineMeta(t) {
@@ -139,10 +155,14 @@ const enrichedTasks = computed(() =>
     const cases = t.cases || []
     const caseCount = t.caseCount || cases.length || 1
     const doneCaseCount = cases.filter((c) => c.status === '已完成').length
+    const nextCase = cases.find(c => c.status !== '已完成')
+    const matchedCase = query.value.trim() && cases.find(c => c.title?.toLowerCase().includes(query.value.trim().toLowerCase()))
+    const targetCase = matchedCase || nextCase || (cases.length === 1 ? cases[0] : null)
     const isCompleted = !teacher && t.status === '已完成'
-    const isEnded = !teacher && !isCompleted && (t.archived || deadlineMeta.isExpired)
-    const isActionableTodo = !teacher && !isCompleted && !isEnded
-    const isAttention = !t.archived && (deadlineMeta.isUrgentOrSoon || deadlineMeta.isExpired)
+    const isArchived = Boolean(t.archived && (teacher || !isCompleted))
+    const isEnded = !teacher && !isCompleted && !isArchived && deadlineMeta.isExpired
+    const isActionableTodo = !teacher && !isCompleted && !isArchived && !isEnded
+    const isExpired = teacher && !t.archived && deadlineMeta.isExpired
     const studentPct = isCompleted ? 100 : Math.min(100, Math.round((doneCaseCount / Math.max(caseCount, 1)) * 100))
     const totalStudents = Number(t.totalStudents || 0)
     const completedStudents = Number(t.completedStudents || 0)
@@ -152,11 +172,14 @@ const enrichedTasks = computed(() =>
       cases,
       caseCount,
       doneCaseCount,
+      matchedCase,
+      targetCase,
       deadlineMeta,
       isCompleted,
       isEnded,
+      isArchived,
       isActionableTodo,
-      isAttention,
+      isExpired,
       studentPct,
       totalStudents,
       completedStudents,
@@ -165,31 +188,35 @@ const enrichedTasks = computed(() =>
   })
 )
 
+const classId = computed(() => teacher ? String(route.query.classId || '') : '')
+const classTasks = computed(() => classId.value
+  ? enrichedTasks.value.filter(t => String(t.classId) === classId.value)
+  : enrichedTasks.value)
+
 const todoCount = computed(() => enrichedTasks.value.filter((t) => t.isActionableTodo).length)
-const urgentCount = computed(() => enrichedTasks.value.filter((t) => t.isActionableTodo && t.deadlineMeta.isUrgentOrSoon).length)
 const doneCount = computed(() => enrichedTasks.value.filter((t) => t.isCompleted).length)
 const endedCount = computed(() => enrichedTasks.value.filter((t) => t.isEnded).length)
 
-const teacherActiveCount = computed(() => enrichedTasks.value.filter((t) => !t.archived && !t.deadlineMeta.isExpired).length)
-const teacherAttentionCount = computed(() => enrichedTasks.value.filter((t) => t.isAttention).length)
-const teacherArchivedCount = computed(() => enrichedTasks.value.filter((t) => t.archived).length)
+const teacherActiveCount = computed(() => classTasks.value.filter((t) => !t.archived && !t.deadlineMeta.isExpired).length)
+const teacherExpiredCount = computed(() => classTasks.value.filter((t) => t.isExpired).length)
+const archivedCount = computed(() => classTasks.value.filter((t) => t.isArchived).length)
 
 const filtered = computed(() => {
-  let rows = enrichedTasks.value
+  let rows = classTasks.value
   if (teacher) {
     if (quickLock.value === 'active') rows = rows.filter((t) => !t.archived && !t.deadlineMeta.isExpired)
-    else if (quickLock.value === 'attention') rows = rows.filter((t) => t.isAttention)
+    else if (quickLock.value === 'expired') rows = rows.filter((t) => t.isExpired)
     else if (quickLock.value === 'archived') rows = rows.filter((t) => t.archived)
   } else {
-    if (quickLock.value === 'todo') rows = rows.filter((t) => t.isActionableTodo)
-    else if (quickLock.value === 'urgent') rows = rows.filter((t) => t.isActionableTodo && t.deadlineMeta.isUrgentOrSoon)
+    if (quickLock.value === 'archived') rows = rows.filter(t => t.isArchived)
+    else if (quickLock.value === 'todo') rows = rows.filter((t) => t.isActionableTodo)
     else if (quickLock.value === 'done') rows = rows.filter((t) => t.isCompleted)
     else if (quickLock.value === 'ended') rows = rows.filter((t) => t.isEnded)
   }
 
   const kw = query.value.trim().toLowerCase()
   if (kw) {
-    rows = rows.filter((t) => `${t.title || ''} ${t.className || ''}`.toLowerCase().includes(kw))
+    rows = rows.filter((t) => t.matchedCase || `${t.title || ''} ${t.className || ''}`.toLowerCase().includes(kw))
   }
 
   return [...rows].sort((a, b) => {
@@ -202,7 +229,7 @@ const filtered = computed(() => {
 
 const paged = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 
-watch([query, quickLock, sortBy, tab], () => {
+watch([query, quickLock, sortBy, classId], () => {
   page.value = 1
 })
 
@@ -211,64 +238,76 @@ watch(() => filtered.value.length, (len) => {
   if (page.value > maxPage) page.value = maxPage
 })
 
-// 错题复习计数：与批改报告完全共用 buildReviewDeck 统一归并口径
-const pendingReviewCount = computed(() =>
-  buildReviewDeck(reviewCenterCases.value, reviewCenterRecords.value).summary.needReviewCount
-)
-
-function handleReviewRecorded({ reviewKey, record }) {
-  if (!reviewKey || !record) return
-  reviewCenterRecords.value = {
-    ...reviewCenterRecords.value,
-    [reviewKey]: record
-  }
-}
-
 function clearTaskFilters() {
   query.value = ''
   setQuickLock('all')
 }
 
 function statusPillClass(t) {
+  if (t.isCompleted) return 'status-done'
   if (t.archived || t.isEnded) return 'status-wait'
   if (teacher) return t.deadlineMeta.isExpired ? 'status-wait' : 'status-subtle'
-  if (t.isCompleted) return 'status-done'
   return t.deadlineMeta.isUrgentOrSoon ? 'status-progress' : 'status-subtle'
 }
 
 function statusPillLabel(t) {
+  if (t.isCompleted) return '已完成'
   if (t.archived) return '已归档'
   if (teacher) return t.deadlineMeta.isExpired ? '已截止' : '进行中'
   if (t.isEnded) return '已截止'
   return t.status || '待完成'
 }
 
-function openTaskDetail(t) {
-  router.push(`${teacher ? '/teaching' : '/learning'}/tasks/${t.id}`)
+const statusKeys = { all: undefined, todo: 'pending', done: 'completed', ended: 'ended', active: 'active', expired: 'expired', archived: 'archived' }
+
+function listQuery() {
+  return { ...route.query, status: statusKeys[quickLock.value], q: query.value.trim() || undefined,
+    sort: sortBy.value === 'deadlineUrgent' ? undefined : sortBy.value,
+    page: page.value > 1 ? String(page.value) : undefined }
 }
 
+function detailLink(t) {
+  return { path: `${teacher ? '/teaching' : '/learning'}/tasks/${t.id}`, query: listQuery() }
+}
+
+function primaryAction(t) {
+  const c = t.targetCase
+  if (teacher) return { label: '查看提交', to: detailLink(t) }
+  if (c?.submissionId) return { label: '查看批改', to: { path: `/learning/submissions/${c.submissionId}`, query: taskContext(listQuery()) } }
+  if (c && t.isActionableTodo && c.status !== '已完成') {
+    return { label: '进入作答', to: { path: `/learn/assignment/${t.id}/cases/${c.id}`, query: { ...taskContext(listQuery()), mode: trainMode[t.mode] } } }
+  }
+  return { label: t.isCompleted ? '查看各篇成绩' : '查看详情', to: detailLink(t) }
+}
+
+watch([query, sortBy, page, quickLock], () => {
+  if (route.path === (teacher ? '/teaching/tasks' : '/learning/tasks')) {
+    router.replace({ query: listQuery() })
+  }
+}, { flush: 'post' })
+
 async function load() {
+  loadFailed.value = false
   await run(async () => {
     tasks.value = await client.get('/teaching/assignments')
+    if (!tasks.value.length) page.value = 1
     if (teacher) {
       [classes.value, materials.value, legacyTasks.value] = await Promise.all([
         client.get('/teaching/classes'),
         client.get('/teaching/materials'),
         client.get('/teaching/legacy-assignments')
       ])
-    } else {
-      const center = await client.get('/teaching/mistakes/review-center')
-      reviewCenterCases.value = center?.cases || []
-      reviewCenterRecords.value = center?.reviews || {}
     }
   })
+  loadFailed.value = Boolean(error.value)
 }
 
 function create() {
+  error.value = ''
   Object.assign(form, {
     title: '',
     description: '',
-    classId: classes.value.find((c) => !c.archived)?.id,
+    classId: activeClasses.value.find(c => String(c.id) === classId.value)?.id ?? activeClasses.value.find(c => c.studentCount > 0)?.id ?? activeClasses.value[0]?.id,
     materialId: null,
     materialIds: [],
     mode: 'FULL_GRAPH',
@@ -277,6 +316,7 @@ function create() {
     id: null
   })
   preview.value = null
+  initialForm.value = formState()
   visible.value = true
 }
 
@@ -289,41 +329,65 @@ function republish(t) {
     materialIds: ids.length ? ids : (t.materialId ? [t.materialId] : []),
     mode: ({ ELEMENT_QUIZ: 'LABEL', RELATION_PUZZLE: 'RELATION' })[t.trainingMode] || t.mode || 'FULL_GRAPH'
   })
+  initialForm.value = formState()
 }
 
 function edit(t) {
-  Object.assign(form, t, {
+  error.value = ''
+  Object.assign(form, {
+    id: t.id, title: t.title, description: t.description || '', mode: t.mode,
+    classId: t.classId, materialIds: [], allowRetry: !!t.allowRetry,
     deadline: t.deadline
       ? new Date(t.deadline).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).replace(' ', 'T').slice(0, 16)
       : ''
   })
   preview.value = null
+  initialForm.value = formState()
   visible.value = true
 }
 
+watch(() => form.materialIds.slice(), ids => {
+  preview.value = null
+  previewId.value = ids[0] ?? null
+})
+
 async function prepare() {
+  const id = previewId.value
+  preview.value = null
   await run(async () => {
-    preview.value = await client.get(`/teaching/materials/${form.materialIds[0]}`)
-    preview.value.selectedCount = form.materialIds.length
+    const material = await client.get(`/teaching/materials/${id}`)
+    if (previewId.value === id && visible.value) preview.value = material
   })
 }
 
 async function save() {
+  if (busy.value || publishHint.value) return
+  if (!form.id && form.deadline && Date.parse(form.deadline + ':00+08:00') <= Date.now()) {
+    error.value = '截止时间已过，请重新选择或清空时间'
+    return
+  }
   await run(async () => {
-    if (form.id) await client.put(`/teaching/assignments/${form.id}`, form)
+    if (form.id) {
+      const { title, description, deadline, allowRetry } = form
+      await client.put(`/teaching/assignments/${form.id}`, { title, description, deadline, allowRetry })
+    }
     else await client.post('/teaching/assignments', { ...form, materialIds: form.materialIds })
     visible.value = false
-    ElMessage.success(form.id ? '任务已更新' : '任务已发布给当前班级成员')
+    ElMessage.success(form.id ? '任务已更新' : Number(selectedClass.value?.studentCount) ? '任务已发布给当前班级成员' : '任务已创建，添加学生后请补发任务')
   })
-  await load()
+  if (!error.value) await load()
 }
 
 async function supplement(t) {
+  try {
+    await ElMessageBox.confirm(`向“${t.className}”中尚未收到此任务的学生补发“${t.title}”？`,
+      '补发任务', { confirmButtonText: '确认补发', cancelButtonText: '取消' })
+  } catch { return }
   await run(async () => {
     await client.post(`/teaching/assignments/${t.id}/supplement`)
-    ElMessage.success('已向新成员补发')
+    ElMessage.success('补发操作已完成')
   })
-  await load()
+  if (!error.value) await load()
 }
 
 async function download(t) {
@@ -350,225 +414,208 @@ onMounted(load)
 <template>
   <div class="mf-task-hub" v-loading="busy">
     <header class="mf-hub-header">
-      <h1 class="mf-page-title">{{ teacher ? '任务管理' : '我的任务' }}</h1>
+      <h1 class="mf-page-title">教学任务</h1>
 
-      <div class="hub-header-right">
-        <div v-if="!teacher" class="mf-lock-pills" role="tablist" aria-label="栏目切换">
-          <button
-            type="button"
-            role="tab"
-            class="mf-lock-pill"
-            :class="{ active: tab === 'tasks' }"
-            :aria-selected="tab === 'tasks'"
-            @click="switchTab('tasks')"
-          >
-            实训任务
-            <span class="mf-lock-count">{{ enrichedTasks.length }}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="mf-lock-pill"
-            :class="{ active: tab === 'mistakes', 'is-urgent': pendingReviewCount > 0 }"
-            :aria-selected="tab === 'mistakes'"
-            @click="switchTab('mistakes')"
-          >
-            错题复习
-            <span class="mf-lock-count">{{ pendingReviewCount }}</span>
-          </button>
-        </div>
-
-        <button v-if="teacher" type="button" class="mf-cta-btn" @click="create">
+      <div v-if="teacher" class="hub-header-right">
+        <button type="button" class="mf-cta-btn" @click="create">
           ＋ 发布教学任务
         </button>
       </div>
     </header>
 
-    <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+    <div v-if="error && !visible" class="teaching-error" role="alert">
+      {{ error }} <el-button v-if="loadFailed" link type="primary" @click="load">重新加载</el-button>
+    </div>
 
-    <!-- 视图一：教学任务列表 -->
-    <template v-if="teacher || tab === 'tasks'">
-      <section class="mf-quick-bar">
-        <div v-if="teacher" class="mf-lock-pills" role="tablist" aria-label="任务状态快速锁定">
-          <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'all' }" @click="setQuickLock('all')">
-            全部任务 <span class="mf-lock-count">{{ enrichedTasks.length }}</span>
-          </button>
-          <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'active' }" @click="setQuickLock('active')">
-            进行中 <span class="mf-lock-count">{{ teacherActiveCount }}</span>
-          </button>
-          <button type="button" class="mf-lock-pill is-urgent" :class="{ active: quickLock === 'attention' }" @click="setQuickLock('attention')">
-            临期 / 已截止 <span class="mf-lock-count">{{ teacherAttentionCount }}</span>
-          </button>
-          <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'archived' }" @click="setQuickLock('archived')">
-            已归档 <span class="mf-lock-count">{{ teacherArchivedCount }}</span>
-          </button>
-        </div>
-
-        <div v-else class="mf-lock-pills" role="tablist" aria-label="任务快速锁定">
-          <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'all' }" @click="setQuickLock('all')">
-            全部任务 <span class="mf-lock-count">{{ enrichedTasks.length }}</span>
-          </button>
-          <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'todo' }" @click="setQuickLock('todo')">
-            待完成 <span class="mf-lock-count">{{ todoCount }}</span>
-          </button>
-          <button type="button" class="mf-lock-pill is-urgent" :class="{ active: quickLock === 'urgent' }" @click="setQuickLock('urgent')">
-            即将截止 <span class="mf-lock-count">{{ urgentCount }}</span>
-          </button>
-          <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'done' }" @click="setQuickLock('done')">
-            已完成 <span class="mf-lock-count">{{ doneCount }}</span>
-          </button>
-          <button
-            v-if="endedCount > 0 || quickLock === 'ended'"
-            type="button"
-            class="mf-lock-pill"
-            :class="{ active: quickLock === 'ended' }"
-            @click="setQuickLock('ended')"
-          >
-            已结束 <span class="mf-lock-count">{{ endedCount }}</span>
-          </button>
-        </div>
-
-        <div class="mf-quick-controls">
-          <el-input
-            v-model="query"
-            clearable
-            placeholder="搜索任务名称或班级..."
-            aria-label="搜索任务名称或班级"
-            style="width: 220px"
-          />
-          <el-select v-model="sortBy" style="width: 164px" aria-label="排序方式">
-            <el-option label="按截止时间优先" value="deadlineUrgent" />
-            <el-option label="最新发布优先" value="idDesc" />
-            <el-option label="最早发布优先" value="idAsc" />
-          </el-select>
-        </div>
-      </section>
-
-      <section v-if="paged.length" class="mf-task-list">
-        <article
-          v-for="t in paged"
-          :key="t.id"
-          class="mf-task-card"
-          :class="[`urgency-${t.deadlineMeta.urgency}`, { 'is-student-card': !teacher }]"
-        >
-          <div class="mf-task-main">
-            <div class="mf-task-head">
-              <span class="task-mode-tag">{{ modeLabels[t.mode] || t.mode }}</span>
-              <span class="task-status-tag" :class="statusPillClass(t)">
-                {{ statusPillLabel(t) }}
-              </span>
-              <h3 class="mf-task-title task-card-title" @click="openTaskDetail(t)">
-                {{ t.title }}
-              </h3>
-            </div>
-
-            <div class="task-meta-row">
-              <span class="task-class-label">{{ t.className }}</span>
-              <span class="task-meta-sep" aria-hidden="true">·</span>
-              <span class="task-case-count">共 <b>{{ t.caseCount }}</b> 篇裁判文书</span>
-              <template v-if="teacher">
-                <span class="task-meta-sep" aria-hidden="true">·</span>
-                <span class="task-avg-score">最新均分 <b>{{ Number(t.avgScore || 0).toFixed(1) }}</b></span>
-              </template>
-            </div>
-
-            <div class="task-progress-row">
-              <div class="task-progress-track" aria-hidden="true">
-                <div
-                  class="task-progress-fill"
-                  :class="{ done: teacher ? (t.totalStudents > 0 && t.completedStudents >= t.totalStudents) : t.isCompleted }"
-                  :style="{ width: `${teacher ? t.teacherPct : t.studentPct}%` }"
-                />
-              </div>
-              <span class="task-progress-text">
-                <template v-if="teacher">
-                  全员完成 <strong>{{ t.completedStudents }} / {{ t.totalStudents }}</strong> 人
-                </template>
-                <template v-else>
-                  已完成 <strong>{{ t.doneCaseCount }} / {{ t.caseCount }}</strong> 篇
-                </template>
-              </span>
-            </div>
-          </div>
-
-          <div class="mf-deadline-box" :class="`urgency-${t.deadlineMeta.urgency}`">
-            <span class="mf-urgency-badge">
-              <i class="mf-urgency-dot" />
-              {{ t.deadlineMeta.badgeText }}
-            </span>
-            <span class="mf-deadline-date">{{ t.deadlineMeta.dateLabel }}</span>
-          </div>
-
-          <div class="mf-task-actions">
-            <button
-              type="button"
-              class="mf-cta-btn"
-              :class="{
-                'is-export': !teacher && t.isCompleted,
-                'is-subtle': teacher || (!teacher && t.isEnded)
-              }"
-              @click="openTaskDetail(t)"
-            >
-              查看任务详情 →
-            </button>
-
-            <el-dropdown v-if="teacher" trigger="click" @command="(cmd) => handleTeacherCommand(cmd, t)">
-              <button type="button" class="mf-ghost-btn" aria-label="更多操作">
-                管理 ▾
-              </button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="edit">编辑任务</el-dropdown-item>
-                  <el-dropdown-item command="supplement" :disabled="t.archived || t.overdue">
-                    补发给新成员
-                  </el-dropdown-item>
-                  <el-dropdown-item command="download">导出成绩与标注 ZIP</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </div>
-        </article>
-      </section>
-
-      <div v-else class="mf-empty-state">
-        <strong>{{ teacher ? '当前筛选下暂无教学任务' : '当前筛选下暂无实训任务' }}</strong>
-        <button
-          v-if="query || quickLock !== 'all'"
-          type="button"
-          class="mf-ghost-btn"
-          style="margin-top: 8px; height: 34px"
-          @click="clearTaskFilters"
-        >
-          清除筛选条件
+    <div v-if="classId" class="class-filter">
+      <span>当前班级 · {{ classes.find(c => String(c.id) === classId)?.name || classTasks[0]?.className || classId }}</span>
+      <RouterLink :to="{ query: { ...route.query, classId: undefined, page: undefined } }">显示所有班级</RouterLink>
+    </div>
+    <section class="mf-quick-bar">
+      <div v-if="teacher" class="mf-lock-pills" role="group" aria-label="按任务状态筛选">
+        <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'all' }" :aria-pressed="quickLock === 'all'" @click="setQuickLock('all')">
+          全部任务 <span class="mf-lock-count">{{ classTasks.length }}</span>
+        </button>
+        <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'active' }" :aria-pressed="quickLock === 'active'" @click="setQuickLock('active')">
+          进行中 <span class="mf-lock-count">{{ teacherActiveCount }}</span>
+        </button>
+        <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'expired' }" :aria-pressed="quickLock === 'expired'" @click="setQuickLock('expired')">
+          已截止 <span class="mf-lock-count">{{ teacherExpiredCount }}</span>
+        </button>
+        <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'archived' }" :aria-pressed="quickLock === 'archived'" @click="setQuickLock('archived')">
+          已归档 <span class="mf-lock-count">{{ archivedCount }}</span>
         </button>
       </div>
 
-      <el-pagination
-        v-if="filtered.length"
-        v-model:current-page="page"
-        :page-size="pageSize"
-        :total="filtered.length"
-        layout="prev, pager, next, jumper"
-        background
-        class="teaching-pager"
-      />
-    </template>
+      <div v-else class="mf-lock-pills" role="group" aria-label="按任务状态筛选">
+        <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'all' }" :aria-pressed="quickLock === 'all'" @click="setQuickLock('all')">
+          全部任务 <span class="mf-lock-count">{{ classTasks.length }}</span>
+        </button>
+        <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'todo' }" :aria-pressed="quickLock === 'todo'" @click="setQuickLock('todo')">
+          待完成 <span class="mf-lock-count">{{ todoCount }}</span>
+        </button>
+        <button type="button" class="mf-lock-pill" :class="{ active: quickLock === 'done' }" :aria-pressed="quickLock === 'done'" @click="setQuickLock('done')">
+          已完成 <span class="mf-lock-count">{{ doneCount }}</span>
+        </button>
+        <button
+          type="button"
+          class="mf-lock-pill"
+          :class="{ active: quickLock === 'ended' }"
+          :aria-pressed="quickLock === 'ended'" @click="setQuickLock('ended')"
+        >
+          已截止 <span class="mf-lock-count">{{ endedCount }}</span>
+        </button>
+        <button v-if="archivedCount || quickLock === 'archived'" type="button" class="mf-lock-pill"
+          :class="{ active: quickLock === 'archived' }" :aria-pressed="quickLock === 'archived'" @click="setQuickLock('archived')">
+          已归档 <span class="mf-lock-count">{{ archivedCount }}</span>
+        </button>
+      </div>
 
-    <!-- 视图二：全新「错题复习」工作台（按能力主题聚合 + 独立单题重练） -->
-    <template v-else>
-      <MistakeReviewPanel
-        :cases="reviewCenterCases"
-        :reviews="reviewCenterRecords"
-        :initial-assignment-id="route.query.assignmentId || ''"
-        :initial-topic="route.query.topic ? String(route.query.topic) : ''"
-        @review-recorded="handleReviewRecorded"
-      />
-    </template>
+      <div class="mf-quick-controls">
+        <el-input
+          v-model="query"
+          clearable
+          placeholder="搜索任务、班级或文书"
+          aria-label="搜索任务、班级或文书"
+          style="width: 220px"
+        />
+        <el-select v-model="sortBy" style="width: 164px" aria-label="排序方式">
+          <el-option label="按截止时间优先" value="deadlineUrgent" />
+          <el-option label="最新发布优先" value="idDesc" />
+          <el-option label="最早发布优先" value="idAsc" />
+        </el-select>
+      </div>
+    </section>
 
+    <section v-if="paged.length" class="mf-task-list">
+      <article
+        v-for="t in paged"
+        :key="t.id"
+        class="mf-task-card"
+        :class="[`urgency-${t.deadlineMeta.urgency}`, { 'is-student-card': !teacher }]"
+      >
+        <div class="mf-task-main">
+          <div class="mf-task-head">
+            <span class="task-mode-tag">{{ modeLabels[t.mode] || t.mode }}</span>
+            <span class="task-status-tag" :class="statusPillClass(t)">
+              {{ statusPillLabel(t) }}
+            </span>
+            <h2 class="mf-task-title task-card-title">
+              <RouterLink :to="detailLink(t)">{{ t.title }}</RouterLink>
+            </h2>
+          </div>
+
+          <div class="task-meta-row">
+            <span class="task-class-label">{{ t.className }}</span>
+            <span class="task-meta-sep" aria-hidden="true">·</span>
+            <span class="task-case-count">共 <b>{{ t.caseCount }}</b> 篇裁判文书</span>
+            <template v-if="teacher">
+              <span class="task-meta-sep" aria-hidden="true">·</span>
+              <span class="task-avg-score">最新均分 <b>{{ Number(t.avgScore || 0).toFixed(1) }}</b></span>
+            </template>
+          </div>
+
+          <div v-if="t.matchedCase || (!teacher && t.targetCase)" class="case-context">
+            <span>{{ t.matchedCase ? '匹配文书' : t.isActionableTodo ? '下一篇' : '文书' }}</span>
+            {{ t.targetCase.title }}
+            <b v-if="!teacher && t.targetCase.hasComment">有教师评语</b>
+          </div>
+          <div class="task-progress-row">
+            <div class="task-progress-track" aria-hidden="true">
+              <div
+                class="task-progress-fill"
+                :class="{ done: teacher ? (t.totalStudents > 0 && t.completedStudents >= t.totalStudents) : t.isCompleted }"
+                :style="{ width: `${teacher ? t.teacherPct : t.studentPct}%` }"
+              />
+            </div>
+            <span class="task-progress-text">
+              <template v-if="teacher">
+                已完成 <strong>{{ t.completedStudents }} / {{ t.totalStudents }}</strong> 人
+              </template>
+              <template v-else>
+                已完成 <strong>{{ t.doneCaseCount }} / {{ t.caseCount }}</strong> 篇
+              </template>
+            </span>
+          </div>
+        </div>
+
+        <div class="mf-deadline-box" :class="`urgency-${t.deadlineMeta.urgency}`">
+          <span class="mf-urgency-badge">
+            <i class="mf-urgency-dot" />
+            {{ t.deadlineMeta.badgeText }}
+          </span>
+          <span class="mf-deadline-date">{{ t.deadlineMeta.dateLabel }}</span>
+        </div>
+
+        <div class="mf-task-actions">
+          <RouterLink v-if="!teacher && (t.targetCase?.submissionId || (t.isActionableTodo && t.targetCase))" :to="detailLink(t)" class="detail-link">任务详情</RouterLink>
+          <RouterLink
+            class="mf-cta-btn"
+            :class="{
+              'is-export': !teacher && t.isCompleted,
+              'is-subtle': teacher || (!teacher && t.isEnded)
+            }"
+            :to="primaryAction(t).to"
+          >
+            {{ primaryAction(t).label }} →
+          </RouterLink>
+
+          <el-dropdown v-if="teacher" trigger="click" @command="(cmd) => handleTeacherCommand(cmd, t)">
+            <button type="button" class="mf-ghost-btn" aria-label="更多操作">
+              管理 ▾
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="edit" :disabled="t.archived">编辑任务</el-dropdown-item>
+                <el-dropdown-item command="supplement" :disabled="t.archived || t.overdue">
+                  补发给新成员
+                </el-dropdown-item>
+                <el-dropdown-item command="download">导出成绩与标注 ZIP</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </article>
+    </section>
+
+    <div v-else-if="!busy && !loadFailed" class="mf-empty-state" role="status">
+      <strong v-if="query || quickLock !== 'all'">没有符合条件的任务</strong>
+      <strong v-else-if="classId">该班级尚未发布任务</strong>
+      <template v-else-if="teacher">
+        <strong>还没有发布教学任务</strong>
+        <RouterLink v-if="!activeClasses.length" to="/teaching/classes">先创建班级并添加学生 →</RouterLink>
+        <RouterLink v-else-if="!availableMaterials.length" to="/teaching/materials">前往案例素材库准备案例 →</RouterLink>
+        <span v-else>点击右上角的「发布教学任务」，为班级选择练习案例。</span>
+      </template>
+      <template v-else>
+        <strong>还没有收到教学任务</strong>
+        <RouterLink to="/learning/cases">前往案例学习 →</RouterLink>
+      </template>
+      <button
+        v-if="query || quickLock !== 'all'"
+        type="button"
+        class="mf-ghost-btn"
+        style="margin-top: 8px; height: 34px"
+        @click="clearTaskFilters"
+      >
+        清除筛选条件
+      </button>
+    </div>
+
+    <el-pagination
+      v-if="filtered.length > pageSize"
+      v-model:current-page="page"
+      :page-size="pageSize"
+      :total="filtered.length"
+      layout="prev, pager, next" :pager-count="5"
+      background
+      class="teaching-pager"
+    />
     <!-- 教师端：旧版实训任务折叠区 -->
     <section v-if="teacher && legacyTasks.length" class="legacy-box">
       <details>
-        <summary class="legacy-summary">旧版实训任务（{{ legacyTasks.length }}）</summary>
+        <summary class="legacy-summary">历史实训记录（{{ legacyTasks.length }}）</summary>
+        <RouterLink to="/teach/history">查看历史实训答卷与讲评 →</RouterLink>
         <div class="legacy-list">
           <div v-for="t in legacyTasks" :key="t.id" class="legacy-row">
             <div>
@@ -582,31 +629,34 @@ onMounted(load)
     </section>
 
     <!-- 发布 / 编辑任务弹窗 -->
-    <el-dialog v-model="visible" :title="form.id ? '编辑任务' : '发布教学任务'" width="min(680px, 94vw)">
-      <el-form label-position="top">
-        <el-form-item label="任务名称">
-          <el-input v-model="form.title" maxlength="255" />
+    <el-dialog v-model="visible" :before-close="closeEditor" :title="form.id ? '编辑任务' : '发布教学任务'" width="min(680px, 94vw)" top="5vh" :show-close="!busy" :close-on-click-modal="false" :close-on-press-escape="!busy" @closed="error = ''">
+      <el-form label-position="top" :disabled="busy" class="publish-form">
+        <p v-if="!form.id && !activeClasses.length"><RouterLink to="/teaching/classes">先创建班级并添加学生 →</RouterLink></p>
+        <p v-if="!form.id && !availableMaterials.length"><RouterLink to="/teaching/materials">前往素材库添加案例 →</RouterLink></p>
+        <el-form-item label="任务名称" required>
+          <el-input v-model="form.title" maxlength="255" placeholder="例如：第 3 周 · 劳务合同纠纷论证分析" />
         </el-form-item>
         <el-form-item label="说明">
           <el-input v-model="form.description" type="textarea" :rows="2" />
         </el-form-item>
         <template v-if="!form.id">
-          <el-form-item label="班级">
-            <el-select v-model="form.classId" style="width: 100%">
+          <el-form-item label="班级" required>
+            <el-select v-model="form.classId" filterable placeholder="选择接收任务的班级" style="width: 100%">
               <el-option
-                v-for="c in classes.filter((c) => !c.archived)"
+                v-for="c in activeClasses"
                 :key="c.id"
                 :label="`${c.name}（${c.studentCount}人）`"
                 :value="c.id"
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="案例（可多选）">
-            <el-select v-model="form.materialIds" multiple style="width: 100%" @change="preview = null">
+          <el-form-item label="案例（可多选）" required>
+            <el-select v-model="form.materialIds" multiple filterable placeholder="输入文书名称查找案例" style="width: 100%" @change="preview = null">
               <el-option
-                v-for="m in materials.filter((m) => !m.archived)"
+                v-for="m in availableMaterials"
                 :key="m.id"
-                :label="m.title"
+                :label="materialLabel(m)"
+                :disabled="m.propCount === 0"
                 :value="m.id"
               />
             </el-select>
@@ -631,8 +681,11 @@ onMounted(load)
         </el-form-item>
         <el-checkbox v-model="form.allowRetry">允许重做与订正</el-checkbox>
         <template v-if="!form.id">
-          <div style="margin-top: 10px">
-            <el-button :disabled="!form.materialIds.length" @click="prepare">预览所选案例</el-button>
+          <div v-if="selectedMaterials.length" class="preview-controls">
+            <el-select v-model="previewId" aria-label="选择要预览的案例" @change="preview = null">
+              <el-option v-for="m in selectedMaterials" :key="m.id" :label="m.title" :value="m.id" />
+            </el-select>
+            <el-button :disabled="!previewId" @click="prepare">预览标准答案</el-button>
           </div>
           <div v-if="preview" class="teaching-card" style="margin-top: 12px">
             <h3>{{ preview.title }} · V{{ preview.revision }}</h3>
@@ -647,13 +700,20 @@ onMounted(load)
           </div>
         </template>
       </el-form>
+      <div role="status" class="publish-summary">
+        <strong v-if="publishHint">{{ publishHint }}</strong>
+        <strong v-else-if="!form.id">{{ selectedClass.name }} · {{ selectedClass.studentCount }} 人 · {{ selectedMaterials.length }} 篇 · {{ modeLabels[form.mode] }}</strong>
+        <span v-if="!form.id && selectedClass && !Number(selectedClass.studentCount)">班级暂无学生，添加学生后需从「管理」中补发任务。</span>
+        <span v-if="!form.id && publicCount">{{ publicCount }} 篇案例的示范答案已公开，请确认适合本次练习。</span>
+        <span v-if="!form.allowRetry">每篇文书只能提交一次。</span>
+      </div>
       <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
       <template #footer>
-        <el-button @click="visible = false">取消</el-button>
+        <el-button :disabled="busy" @click="closeEditor">取消</el-button>
         <el-button
           type="primary"
           :loading="busy"
-          :disabled="!form.title.trim() || (!form.id && (!form.classId || !form.materialIds.length))"
+          :disabled="Boolean(publishHint)"
           @click="save"
         >
           {{ form.id ? '保存修改' : '确认发布' }}
@@ -664,6 +724,8 @@ onMounted(load)
 </template>
 
 <style scoped>
+.class-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; color: #334155; }
+.class-filter a { color: #174ea6; }
 .hub-header-right {
   display: flex;
   align-items: center;
@@ -672,15 +734,16 @@ onMounted(load)
 }
 
 .mf-task-card {
-  grid-template-columns: minmax(0, 1fr) 220px 256px;
+  grid-template-columns: minmax(0, 1fr) 170px 240px;
 }
 
 .mf-task-card.is-student-card {
-  grid-template-columns: minmax(0, 1fr) 220px 176px;
+  grid-template-columns: minmax(0, 1fr) 170px 212px;
 }
 
 .mf-task-actions .mf-cta-btn {
-  width: 168px;
+  width: 136px;
+  text-decoration: none;
   justify-content: center;
 }
 
@@ -974,7 +1037,21 @@ onMounted(load)
   border-top: 1px solid #eef0f3;
 }
 
-@media (max-width: 980px) {
+.task-card-title a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.task-card-title a:hover, .detail-link:hover { text-decoration: underline; }
+.detail-link { font-size: 14px; color: #174ea6; white-space: nowrap; }
+.case-context { color: #3c4043; font-size: 14px; overflow-wrap: anywhere; }
+.case-context span { color: #5f6368; margin-right: 6px; }
+.case-context b { color: #137333; margin-left: 6px; }
+.mf-task-hub :is(button, a):focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
+.publish-form { max-height: 54vh; overflow-y: auto; padding: 2px 10px 2px 2px; }
+.preview-controls { display: flex; gap: 8px; margin-top: 12px; }
+.preview-controls .el-select { min-width: 0; }
+.publish-summary { display: grid; gap: 4px; color: #174ea6; margin-top: 12px; overflow-wrap: anywhere; }
+.publish-summary span { color: #904600; }
+.mf-task-actions { flex-wrap: wrap; }
+.mf-task-hub { container-type: inline-size; }
+@container (max-width: 820px) {
   .mf-task-card,
   .mf-task-card.is-student-card {
     grid-template-columns: 1fr;
@@ -989,5 +1066,14 @@ onMounted(load)
     width: auto;
     min-width: 152px;
   }
+}
+@container (max-width: 600px) {
+  .mf-lock-pills { border-radius: 16px; }
+  .mf-lock-pill { padding: 8px; }
+  .mf-quick-controls, .mf-quick-controls > * { width: 100% !important; }
+  .mf-task-card { padding: 16px; }
+  .mf-task-actions { justify-content: space-between; }
+  .task-meta-row { overflow-wrap: anywhere; }
+  .teaching-pager { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
 }
 </style>

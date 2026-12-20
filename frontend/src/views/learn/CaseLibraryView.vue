@@ -8,7 +8,7 @@
         </p>
       </div>
       <div class="lib-filters">
-        <button type="button" class="mf-btn-outline" @click="router.push('/learn/guide')">说理指南</button>
+        <button type="button" class="mf-btn-outline" @click="router.push('/learn/guide')">标注指南</button>
         <el-input v-model="keyword" placeholder="搜索案名、争议焦点或课程…" clearable style="width: 240px" />
         <el-select v-model="difficulty" style="width: 120px">
           <el-option label="全部难度" value="ALL" />

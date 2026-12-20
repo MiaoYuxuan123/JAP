@@ -11,10 +11,12 @@ import static edu.nju.jap.teaching.TeachingStore.*;
 
 @RestController @RequestMapping("/api/teaching")
 public class TeachingController {
+    private final PracticeRecords records;
     final CurrentUserService current;final TeachingClassService classes;final TeachingMaterialService materials;final TeachingAssignmentService tasks;final TeachingDashboard dashboard;final TeachingSearch search;final TeachingAssistant assistant;final TeachingExport export;
-    public TeachingController(CurrentUserService current,TeachingClassService classes,TeachingMaterialService materials,TeachingAssignmentService tasks,TeachingDashboard dashboard,TeachingSearch search,TeachingAssistant assistant,TeachingExport export){this.current=current;this.classes=classes;this.materials=materials;this.tasks=tasks;this.dashboard=dashboard;this.search=search;this.assistant=assistant;this.export=export;}
+    public TeachingController(CurrentUserService current,TeachingClassService classes,TeachingMaterialService materials,TeachingAssignmentService tasks,TeachingDashboard dashboard,TeachingSearch search,TeachingAssistant assistant,TeachingExport export,PracticeRecords records){this.records=records;this.current=current;this.classes=classes;this.materials=materials;this.tasks=tasks;this.dashboard=dashboard;this.search=search;this.assistant=assistant;this.export=export;}
     User user(HttpServletRequest req){return current.requireCurrent(req);}
     @GetMapping("/dashboard") public ApiResponse<?> dashboard(HttpServletRequest r){return ApiResponse.ok(dashboard.get(user(r)));}
+    @GetMapping("/dashboard/next-comment") public ApiResponse<?> nextComment(HttpServletRequest r){return ApiResponse.ok(dashboard.nextComment(user(r)));}
     @GetMapping("/classes") public ApiResponse<?> classes(HttpServletRequest r){return ApiResponse.ok(classes.list(user(r)));}
     @PostMapping("/classes") public ApiResponse<?> createClass(HttpServletRequest r,@RequestBody Map<String,Object>b){return ApiResponse.ok(classes.save(user(r),null,b));}
     @PutMapping("/classes/{id}") public ApiResponse<?> editClass(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){return ApiResponse.ok(classes.save(user(r),id,b));}
@@ -33,7 +35,10 @@ public class TeachingController {
     @PutMapping("/materials/{id}") public ApiResponse<?> editMaterial(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){return ApiResponse.ok(materials.save(user(r),id,b));}
     @DeleteMapping("/materials/{id}") public ApiResponse<?> deleteMaterial(HttpServletRequest r,@PathVariable long id){materials.delete(user(r),id);return ApiResponse.ok("案例已删除",null);}
     @PostMapping("/materials/{id}/gold") public ApiResponse<?> openGold(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(materials.openGold(user(r),id));}
-    @PostMapping("/materials/{id}/gold/adopt") public ApiResponse<?> adoptGold(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(materials.adoptGold(user(r),id));}
+    @PostMapping("/materials/{id}/gold/adopt") public ApiResponse<?> adoptGold(HttpServletRequest r,@PathVariable long id,
+            @RequestBody(required=false) Map<String,Object> expected){
+        return ApiResponse.ok(materials.adoptGold(user(r),id,expected));
+    }
     @GetMapping("/assignments") public ApiResponse<?> tasks(HttpServletRequest r){return ApiResponse.ok(tasks.list(user(r)));}
     @GetMapping("/legacy-assignments") public ApiResponse<?> legacy(HttpServletRequest r){return ApiResponse.ok(tasks.legacy(user(r)));}
     @PostMapping("/assignments") public ApiResponse<?> create(HttpServletRequest r,@RequestBody Map<String,Object>b){return ApiResponse.ok(tasks.create(user(r),b));}
@@ -46,8 +51,13 @@ public class TeachingController {
     @PutMapping("/assignments/{id}/draft") public ApiResponse<?> draft(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){tasks.draft(user(r),id,b);return ApiResponse.ok("草稿已保存",null);}
     @PostMapping("/assignments/{id}/submissions") public ApiResponse<?> submit(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){return ApiResponse.ok(tasks.submit(user(r),id,b));}
     @GetMapping("/submissions/{id}") public ApiResponse<?> submission(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(tasks.submission(user(r),id));}
-    @PostMapping("/submissions/{id}/comment") public ApiResponse<?> comment(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){tasks.comment(user(r),id,required(b,"comment",5000));return ApiResponse.ok("评语已保存",null);}
+    @PostMapping("/submissions/{id}/comment") public ApiResponse<?> comment(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){tasks.comment(user(r),id,required(b,"comment",5000),b.containsKey("previous")?str(b,"previous"):null);return ApiResponse.ok("评语已保存",null);}
     @GetMapping("/mistakes") public ApiResponse<?> mistakes(HttpServletRequest r){return ApiResponse.ok(tasks.mistakes(user(r)));}
+    @GetMapping("/practice/center") public ApiResponse<?> practiceCenter(HttpServletRequest r){return ApiResponse.ok(records.center(user(r)));}
+    @GetMapping("/practice/history") public ApiResponse<?> history(HttpServletRequest r,@RequestParam(defaultValue="1") int page){return ApiResponse.ok(records.history(user(r),page));}
+    @GetMapping("/practice/trend") public ApiResponse<?> trend(HttpServletRequest r){return ApiResponse.ok(records.trend(user(r)));}
+    @GetMapping("/practice/attempts/{id}") public ApiResponse<?> practiceDetail(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(records.detail(user(r),id));}
+    @PostMapping("/practice/review") public ApiResponse<?> practiceReview(HttpServletRequest r,@RequestBody Map<String,Object>b){return ApiResponse.ok(records.review(user(r),b));}
     @GetMapping("/mistakes/review-center") public ApiResponse<?> mistakeReviewCenter(HttpServletRequest r){return ApiResponse.ok(tasks.reviewCenter(user(r)));}
     @PostMapping("/mistakes/review") public ApiResponse<?> recordMistakeReview(HttpServletRequest r,@RequestBody Map<String,Object> b){return ApiResponse.ok(tasks.recordMistakeReview(user(r),b));}
     @PutMapping("/mistakes/{id}") public ApiResponse<?> master(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){tasks.master(user(r),id,yes(b.get("mastered")));return ApiResponse.ok("错题状态已保存",null);}

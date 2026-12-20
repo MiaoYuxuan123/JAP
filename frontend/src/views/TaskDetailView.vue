@@ -33,6 +33,7 @@
 </template>
 
 <script setup>
+import { ElTable, ElTableColumn } from 'element-plus'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import client from '../api/client'

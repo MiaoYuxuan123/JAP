@@ -17,6 +17,7 @@
         :zoom-on-scroll="true"
         fit-view-on-init
         class="graph-canvas-flow"
+        @node-click="onNodeClick"
         @nodes-initialized="onNodesInitialized"
       >
         <Background :gap="18" pattern-color="#cbd5e1" />
@@ -50,7 +51,29 @@ import { applyLayoutOverride, EMPTY_LAYOUT } from '../utils/graphLayoutOverride'
 import { decorateEdgeEndpointShapes, rebuildEdgePaths, savedGraphDocumentForDisplay } from '../utils/graphDocument'
 import { highlightGraphElements } from '../utils/graphHighlight'
 
+const emit = defineEmits(['select-prop', 'select-relation'])
+function nodeProps(node) {
+  if (node.type !== 'prop') return []
+  return [node.data?.stableId, ...(node.data?.identityMembers || []), ...String(node.data?.label || '').split('/').map(x => x.trim())]
+}
+
+function onNodeClick({ node }) {
+  if (node.data?.relKey) {
+    emit('select-relation', node.data.relKey)
+    return
+  }
+  const ids = nodeProps(node)
+  const matches = props.propositions.filter(p => ids.includes(p.propId))
+  if (matches.length) {
+    const index = matches.findIndex(p => p.propId === props.activePropId)
+    emit('select-prop', matches[(index + 1) % matches.length])
+  }
+}
+
 const props = defineProps({
+  includeUnlinked: Boolean,
+  memberIds: { type: Array, default: () => [] },
+  activePropId: { type: String, default: '' },
   propositions: { type: Array, default: () => [] },
   relations: { type: Array, default: () => [] },
   activeRelationId: { type: String, default: '' },
@@ -103,7 +126,12 @@ function applyHighlight(nextNodes, nextEdges) {
     props.activeRelationId,
     props.activeRelationKey
   )
-  nodes.value = highlighted.nodes
+  nodes.value = props.activePropId || props.memberIds.length ? highlighted.nodes.map(node =>
+    props.memberIds.includes(node.data?.relKey) ||
+    nodeProps(node).some(id => props.memberIds.length ? props.memberIds.includes(id) : id === props.activePropId)
+      ? { ...node, data: { ...node.data, highlighted: true } }
+      : node
+  ) : highlighted.nodes
   edges.value = highlighted.edges
 }
 
@@ -132,7 +160,7 @@ async function runLayout() {
       applyHighlight(displayDoc.nodes, docEdges)
       return
     }
-    const auto = await layoutArgumentGraphWithElk(props.propositions, props.relations)
+    const auto = await layoutArgumentGraphWithElk(props.propositions, props.relations, props.includeUnlinked)
     if (token !== layoutToken) return
     const merged = applyLayoutOverride(auto, props.layoutOverride || EMPTY_LAYOUT())
     applyHighlight(merged.nodes, decorateEdgeEndpointShapes(merged.nodes, merged.edges))
@@ -187,13 +215,13 @@ function onFullscreenChange() {
 }
 
 watch(
-  () => [props.propositions, props.relations, props.layoutOverride],
+  () => [props.propositions, props.relations, props.layoutOverride, props.includeUnlinked],
   () => runLayout(),
   { deep: true, immediate: true }
 )
 
 watch(
-  () => [props.activeRelationId, props.activeRelationKey],
+  () => [props.activeRelationId, props.activeRelationKey, props.activePropId, props.memberIds.join(',')],
   () => {
     if (!nodes.value.length) return
     applyHighlight(nodes.value, edges.value)

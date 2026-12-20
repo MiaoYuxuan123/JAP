@@ -386,7 +386,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, ElTable, ElTableColumn } from 'element-plus'
 import client from '../api/client'
 import { getToken } from '../utils/authStorage'
 import { buildAnnotatedParts, buildPropositionComparison, buildRelationComparison, circledNo, relationDisplayRows, relationSemanticKey } from '../utils/reviewHelpers'

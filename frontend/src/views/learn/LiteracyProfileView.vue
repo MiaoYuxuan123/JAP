@@ -1,18 +1,19 @@
 <template>
-  <main class="mf-page" v-loading="loading">
+  <div class="mf-page" v-loading="loading">
     <div class="mf-section-header">
       <h1 class="mf-page-title">素养画像</h1>
       <button type="button" class="mf-cta-btn" @click="router.push('/learning/cases')">
-        前往案例库继续实训 →
+        前往案例学习 →
       </button>
     </div>
 
+    <div v-if="profileError" role="alert" class="teaching-error">画像加载失败 <el-button link @click="loadProfile">重试</el-button></div>
     <div class="profile-grid">
       <!-- 左侧 SVG 四维能力雷达图 -->
-      <section class="mf-card radar-card">
-        <h3>四维法律思维能力雷达</h3>
+      <section v-if="!profileError" class="mf-card radar-card">
+        <h3>实训能力概览</h3>
         <div class="radar-svg-wrap">
-          <svg viewBox="0 0 280 260" class="radar-svg" aria-label="四维能力雷达图">
+          <svg viewBox="-26 0 332 260" class="radar-svg" aria-label="四维能力雷达图">
             <!-- 同心网格菱形 -->
             <polygon v-for="scale in [0.25, 0.5, 0.75, 1]" :key="scale" :points="diamondPoints(scale * 90)" class="radar-grid-poly" />
             <line x1="140" y1="35" x2="140" y2="215" class="radar-axis" />
@@ -21,103 +22,123 @@
             <polygon :points="studentPolygon" class="radar-data-poly" />
             <circle v-for="(pt, idx) in studentCoords" :key="idx" :cx="pt.x" :cy="pt.y" r="4.5" class="radar-dot" />
             <!-- 四维标签 -->
-            <text x="140" y="20" text-anchor="middle" class="radar-label">要素与法源辨析 {{ profile.elementCapability || 0 }}%</text>
-            <text x="234" y="118" text-anchor="start" class="radar-label">涵摄判断</text>
-            <text x="234" y="132" text-anchor="start" class="radar-label">{{ profile.relationCapability || 0 }}%</text>
-            <text x="140" y="242" text-anchor="middle" class="radar-label">图谱建构 {{ profile.structureCapability || 0 }}%</text>
-            <text x="46" y="118" text-anchor="end" class="radar-label">抗辩审视</text>
-            <text x="46" y="132" text-anchor="end" class="radar-label">{{ profile.evaluationCapability || 0 }}%</text>
+            <text x="140" y="20" text-anchor="middle" class="radar-label">要素与法源辨析 {{ scoreLabel('element') }}</text>
+            <text x="234" y="118" text-anchor="start" class="radar-label">关系判断</text>
+            <text x="234" y="132" text-anchor="start" class="radar-label">{{ scoreLabel('relation') }}</text>
+            <text x="140" y="242" text-anchor="middle" class="radar-label">切分与结构 {{ scoreLabel('structure') }}</text>
+            <text x="46" y="118" text-anchor="end" class="radar-label">综合均分</text>
+            <text x="46" y="132" text-anchor="end" class="radar-label">{{ scoreLabel('evaluation') }}</text>
           </svg>
         </div>
+        <p class="muted">各项按实际参与评分的作答取平均，综合均分取已有维度的平均值。专项复习不计入成绩。</p>
         <div class="radar-summary">
-          <div><span>已解构权威文书</span><strong>{{ profile.completedCases || 0 }} / {{ profile.totalCases || 8 }} 篇</strong></div>
-          <div><span>累计提交与订正</span><strong>{{ profile.attemptCount || 0 }} 轮</strong></div>
+          <div><span>已练习案例</span><strong>{{ profile.completedCases || 0 }} / {{ profile.totalCases ?? 0 }} 篇</strong></div>
+          <div><span>累计作答</span><strong>{{ profile.attemptCount || 0 }} 轮</strong></div>
         </div>
       </section>
 
-      <!-- 右侧：高频易混概念错题复盘本 -->
-      <section class="mf-card mistakes-card">
-        <div class="mistakes-head">
-          <h3>易混法律概念与法源错题本</h3>
+      <section class="mf-card weaknesses">
+        <h3>薄弱项分析</h3>
+        <p class="muted">按教学任务和自主练习最新答卷中的待巩固题数排序</p>
+        <div v-if="reviewError" class="teaching-error" role="alert">
+          {{ reviewError }} <el-button link type="primary" @click="loadTopics">重试</el-button>
         </div>
-
-        <div v-if="mistakes.length" class="mistake-list">
-          <article v-for="(mk, idx) in mistakes" :key="idx" class="mistake-item">
-            <div class="mk-top">
-              <span class="mk-case">《{{ mk.caseTitle }}》 · {{ mk.goldPropId }}</span>
-              <div class="mk-tags">
-                <span class="wrong-chip">你标为：{{ mk.studentTag }}</span>
-                <span>→</span>
-                <span class="gold-chip">标准：{{ mk.goldTag }}</span>
-              </div>
+        <p v-else-if="reviewBusy" role="status">正在分析答卷…</p>
+        <p v-else-if="missingSource" role="alert" class="teaching-error">
+          {{ missingSource }}暂时不可用，统计仅包含已加载的记录。
+          <el-button link type="primary" @click="loadTopics">重试</el-button>
+        </p>
+        <template v-if="topics.length">
+          <div v-for="topic in topics" :key="topic.key" class="weakness-row">
+            <div>
+              <strong>{{ topic.title }}</strong>
+              <div class="meter"><span :style="{ width: topic.unpassedCount / topics[0].unpassedCount * 100 + '%' }"></span></div>
             </div>
-            <p class="mk-quote">“{{ mk.text }}”</p>
-            <p class="mk-explain">{{ mk.explanation }}</p>
-            <div class="mk-actions">
-              <button v-if="mk.source === 'TEACHING' && mk.submissionId" type="button" class="mf-ghost-btn" @click="router.push(`/learning/submissions/${mk.submissionId}`)">
-                查看当次批改
-              </button>
-              <button v-else-if="mk.attemptId" type="button" class="mf-ghost-btn" @click="router.push(`/learn/report/${mk.attemptId}`)">
-                定位当次诊断
-              </button>
-              <button type="button" class="mf-cta-btn" @click="openMistakePractice(mk)">
-                {{ mk.source === 'TEACHING' ? '前往案例订正' : '针对性重练' }}
-              </button>
-            </div>
-          </article>
-        </div>
-        <div v-else class="mk-empty">
-          🎉 目前没有未消化的概念混淆错题！可以前往案例库挑战「高级」指导性案例检验迁移能力。
-        </div>
+            <span>{{ topic.unpassedCount }} 题</span>
+            <RouterLink :to="{ path: '/learning/mistakes', query: { topic: topic.key } }"
+              :aria-label="'专项复习：' + topic.title">专项复习 →</RouterLink>
+          </div>
+          <p class="suggestion">建议先复习「{{ topics[0].title }}」，还有 {{ topics[0].unpassedCount }} 题待巩固。</p>
+        </template>
+        <p v-else-if="!reviewBusy && !reviewError && !missingSource">暂无待巩固的错题，可尝试新的案例。</p>
+        <p v-if="topics.length" class="muted">{{ advice[topics[0].key] }}</p>
+        <RouterLink v-if="suggested" class="practice-link" :to="{
+          path: '/learning/mistakes',
+          query: { source: suggested.practice ? 'practice' : 'teaching', assignmentId: suggested.assignmentId,
+            caseId: suggested.assignmentCaseId, topic: topics[0].key }
+        }">{{ suggested.assignmentTitle }} · 复习《{{ suggested.caseTitle }}》（{{ suggested.count }} 题）→</RouterLink>
       </section>
     </div>
 
-    <!-- 历次作品档案表 -->
-    <section class="mf-card" style="margin-top: 22px">
-      <h3 style="margin-top: 0; color: var(--mf-navy)">历次实训与版本演进档案</h3>
-      <el-table :data="attempts" stripe style="width: 100%">
-        <el-table-column prop="caseTitle" label="裁判文书案例" min-width="230" />
-        <el-table-column label="版本" width="80">
-          <template #default="{ row }"><el-tag size="small">V{{ row.attemptNo }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="训练模式" width="150">
-          <template #default="{ row }">{{ modeLabel(row.trainingMode) }}</template>
-        </el-table-column>
-        <el-table-column prop="elementScore" label="要素辨析" width="95" />
-        <el-table-column prop="relationScore" label="关系判断" width="95" />
-        <el-table-column prop="totalScore" label="综合得分" width="95" />
-        <el-table-column prop="submittedAt" label="提交时间" width="155" />
-        <el-table-column label="操作" width="140">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openAttemptDetail(row)">查看对标详情</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </section>
-  </main>
+    <AbilityTrend v-if="!profileError" :rows="attempts" :initial-attempt="String(route.query.attempt || '')" @open="openAttemptDetail" />
+    <PracticeMistakes ref="practiceReport" />
+  </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { buildReviewDeck } from '../../teaching/diagnosticEngine'
+import AbilityTrend from '../../teaching/AbilityTrend.vue'
+import PracticeMistakes from '../../teaching/PracticeMistakes.vue'
+import { loadReviewCenter } from '../../teaching/reviewSources'
+import { useRequest } from '../../teaching/shared'
 import client from '../../api/client'
 
 const router = useRouter()
+const route = useRoute()
 const loading = ref(false)
 const profile = ref({})
 const attempts = ref([])
-
-const mistakes = computed(() => profile.value.mistakes || [])
+const rowKey = row => row.origin + '-' + row.id
+const practiceReport = ref(null)
+const advice = {
+  segment: '先找到每句中的主体和行为，再对照标准片段检查是否把事实与结论划在了一起。',
+  label: '先判断这句话描述了案件事实、一般规则还是裁判结论，再选择标签。',
+  source: '圈出条文名称和引用依据，重点区分法律条文、司法解释与合同约定。',
+  relation: '先找到结论，再逐一核对依据指向结论的方向，并检查是否需要组合多个前提。'
+}
+const topics = ref([])
+const missingSource = ref('')
+const suggested = computed(() => {
+  const counts = new Map()
+  for (const item of topics.value[0]?.items || []) {
+    if (item.reviewPassed) continue
+    const key = item.assignmentId + ':' + item.assignmentCaseId
+    const row = counts.get(key) || { ...item, count: 0 }
+    row.count++
+    counts.set(key, row)
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count)[0]
+})
+const { busy: reviewBusy, error: reviewError, run } = useRequest()
+function loadTopics() {
+  return run(async () => {
+    topics.value = []
+    missingSource.value = ''
+    const data = await loadReviewCenter()
+    missingSource.value = data.missing
+    topics.value = buildReviewDeck(data.cases, data.reviews).topics
+      .filter(t => t.unpassedCount > 0)
+      .sort((a, b) => b.unpassedCount - a.unpassedCount)
+  })
+}
+onMounted(loadTopics)
 
 function diamondPoints(r) {
   return `140,${125 - r} ${140 + r},125 140,${125 + r} ${140 - r},125`
 }
 
+function scoreLabel(key) {
+  const count = key === 'evaluation' ? profile.value.attemptCount : profile.value[key + 'Samples']
+  return count ? profile.value[key + 'Capability'] + '%' : '暂无数据'
+}
+
 const studentCoords = computed(() => {
-  const e = (Math.max(profile.value.elementCapability || 0, 8) / 100) * 90
-  const rel = (Math.max(profile.value.relationCapability || 0, 8) / 100) * 90
-  const s = (Math.max(profile.value.structureCapability || 0, 8) / 100) * 90
-  const ev = (Math.max(profile.value.evaluationCapability || 0, 8) / 100) * 90
+  const e = ((profile.value.elementCapability || 0) / 100) * 90
+  const rel = ((profile.value.relationCapability || 0) / 100) * 90
+  const s = ((profile.value.structureCapability || 0) / 100) * 90
+  const ev = ((profile.value.evaluationCapability || 0) / 100) * 90
   return [
     { x: 140, y: 125 - e },
     { x: 140 + rel, y: 125 },
@@ -128,49 +149,30 @@ const studentCoords = computed(() => {
 
 const studentPolygon = computed(() => studentCoords.value.map((p) => `${p.x},${p.y}`).join(' '))
 
-function modeLabel(mode) {
-  return {
-    SEGMENTATION: '文本切割专项',
-    LABEL: '要素标签专项',
-    RELATION: '论证关系专项',
-    ELEMENT_QUIZ: 'Lv.1 要素定性快筛',
-    RELATION_PUZZLE: 'Lv.2 论证逻辑拼图',
-    FULL_GRAPH: 'Lv.3 全真独立解构'
-  }[mode] || mode
-}
-
 function openAttemptDetail(row) {
-  if (row.source === 'TEACHING' && row.submissionId) {
-    router.push(`/learning/submissions/${row.submissionId}`)
-    return
-  }
-  router.push(`/learn/report/${row.attemptId}`)
+  if (row.origin === 'MATERIAL') return practiceReport.value.open(row.id)
+  const path = row.origin === 'TEACHING' ? '/learning/submissions/' : '/learn/report/'
+  router.push({ path: path + row.id, query: {
+    from: 'profile', attempt: rowKey(row)
+  } })
 }
 
-function openMistakePractice(mk) {
-  if (mk.source === 'TEACHING') {
-    if (mk.assignmentId && mk.assignmentCaseId) {
-      const modeMap = { LABEL: 'ELEMENT_QUIZ', RELATION: 'RELATION_PUZZLE', SEGMENTATION: 'SEGMENTATION', FULL_GRAPH: 'FULL_GRAPH' }
-      router.push({ path: `/learn/assignment/${mk.assignmentId}/cases/${mk.assignmentCaseId}`, query: { mode: modeMap[mk.assignmentMode] || 'FULL_GRAPH' } })
-    } else if (mk.assignmentId) {
-      router.push(`/learning/tasks/${mk.assignmentId}`)
-    }
-    return
-  }
-  router.push({ path: `/learn/workbench/${mk.caseCode}`, query: { mode: 'ELEMENT_QUIZ' } })
-}
-
-onMounted(async () => {
+const profileError = ref(false)
+async function loadProfile() {
   loading.value = true
+  profileError.value = false
   try {
-    const res = await client.get('/training/dashboard')
+    const [res, history] = await Promise.all([client.get('/training/dashboard'), client.get('/teaching/practice/trend')])
     const data = res?.capabilityProfile ? res : (res?.data?.data || res?.data || {})
     profile.value = data.capabilityProfile || {}
-    attempts.value = data.myAttempts || []
+    attempts.value = history
+  } catch {
+    profileError.value = true
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(loadProfile)
 </script>
 
 <style scoped>
@@ -180,7 +182,7 @@ onMounted(async () => {
   gap: 20px;
 }
 .radar-card h3,
-.mistakes-head h3 {
+.weaknesses h3 {
   margin: 0;
   color: var(--mf-navy);
   font-size: 18px;
@@ -235,80 +237,12 @@ onMounted(async () => {
   color: var(--mf-navy);
 }
 
-.mistakes-head {
-  margin-bottom: 14px;
-}
-.mistake-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: 410px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-.mistake-item {
-  border: 1px solid #e2eaf6;
-  border-radius: 12px;
-  padding: 13px 15px;
-  background: #fbfdff;
-}
-.mk-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.mk-case {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--mf-navy);
-}
-.mk-tags {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-.wrong-chip {
-  background: var(--diff-wrong-bg);
-  color: var(--diff-wrong-text);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 700;
-}
-.gold-chip {
-  background: var(--diff-correct-bg);
-  color: var(--diff-correct-text);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 700;
-}
-.mk-quote {
-  margin: 8px 0;
-  padding: 8px 11px;
-  background: #f1f6fe;
-  border-radius: 8px;
-  font-size: 13px;
-  color: #1e293b;
-}
-.mk-explain {
-  margin: 0 0 10px;
-  font-size: 12.5px;
-  color: #475569;
-  line-height: 1.55;
-}
-.mk-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.mk-empty {
-  padding: 40px 20px;
-  text-align: center;
-  color: var(--mf-muted);
-  font-size: 14px;
-}
+.weakness-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 14px 0; }
+.weaknesses a { color: #1558bd; font-weight: 600; }
+.meter { margin-top: 8px; background: #edf1f6; border-radius: 5px; }
+.meter span { display: block; height: 6px; background: #4874c8; border-radius: inherit; }
+.suggestion { padding: 14px; border-radius: 12px; color: #294577; background: #eff5ff; }
+.practice-link { display: block; margin-top: 20px; }
 @media (max-width: 980px) {
   .profile-grid {
     grid-template-columns: 1fr;

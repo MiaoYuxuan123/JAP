@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { isFullScore } from './reportNavigation'
 import { useAuthStore } from '../stores/auth'
 import client from '../api/client'
 import { isTeacher, useRequest, formatTime, messageRoute, modeLabels } from './shared'
@@ -9,9 +10,22 @@ import { isTeacher, useRequest, formatTime, messageRoute, modeLabels } from './s
 const auth = useAuthStore(), router = useRouter(), teacher = isTeacher(), data = ref({}), messages = ref([])
 const { busy, error, run } = useRequest()
 const loaded = ref(false)
-const leftTab = ref('todo')
+const panel = useRoute().query.panel
+const leftTab = ref(teacher
+  ? (panel === 'comments' ? 'comments' : 'recent')
+  : (panel === 'recent' ? 'recent' : 'todo'))
+const pendingComments = computed(() => {
+  const tasks = new Map((data.value.tasks || []).map(t => [String(t.id), t]))
+  return (data.value.pendingComments || []).map(row => {
+    const task = tasks.get(String(row.assignmentId))
+    const doc = row.caseId ? task?.cases?.find(c => String(c.id) === String(row.caseId)) : task?.cases?.[0]
+    return { ...row, context: [task?.className, doc?.title].filter(Boolean).join(' · ') }
+  })
+})
 const joinCode = ref('')
 const joinBusy = ref(false)
+const joinError = ref('')
+const joinCodeValid = computed(() => /^[a-z0-9]{4,32}$/i.test(joinCode.value.trim()))
 const joinDialog = ref(false)
 
 const trainModeMap = {
@@ -24,7 +38,27 @@ const trainModeMap = {
 const unreadCount = computed(() => messages.value.filter(m => !m.isRead && !m.read).length)
 const hasClasses = computed(() => (data.value.classes || []).length > 0)
 
-const topErrorsTotal = computed(() => (data.value.topErrors || []).reduce((acc, item) => acc + Number(item.count || 0), 0))
+const selectedError = ref(null)
+const sourceQuery = ref('')
+const errorSources = computed(() => {
+  const tasks = new Map((data.value.tasks || []).map(t => [String(t.id), t]))
+  return (selectedError.value?.sources || []).map(row => {
+    const task = tasks.get(String(row.assignmentId))
+    const doc = row.caseId ? task?.cases?.find(c => String(c.id) === String(row.caseId)) : task?.cases?.[0]
+    return { ...row, className: task?.className, taskTitle: task?.title, caseTitle: doc?.title }
+  })
+})
+const matchingSources = computed(() => {
+  const term = sourceQuery.value.trim().toLowerCase()
+  return errorSources.value.filter(r => [r.student, r.className, r.taskTitle, r.caseTitle]
+    .some(value => String(value || '').toLowerCase().includes(term)))
+})
+function showSources(item) {
+  sourceQuery.value = ''
+  selectedError.value = item
+}
+
+const topErrorsTotal = computed(() => data.value.errorTotal ?? (data.value.topErrors || []).reduce((acc, item) => acc + Number(item.count || 0), 0))
 
 const topErrorBars = computed(() => {
   const list = data.value.topErrors || []
@@ -40,6 +74,7 @@ const topErrorBars = computed(() => {
     const sharePct = total > 0 ? Math.round((count / total) * 100) : 0
     return {
       rank: idx + 1,
+      sources: e.sources || [],
       label: raw,
       category,
       reason,
@@ -51,12 +86,11 @@ const topErrorBars = computed(() => {
   })
 })
 
+const needsAnswer = c => c.status !== '已完成' && !isFullScore(c.score)
 const pendingTasks = computed(() => {
-  const list = (data.value.tasks || []).filter(t => t.status !== '已完成' && !t.archived)
-  return [...list].sort((a, b) => {
-    const aOver = a.overdue ? 1 : 0
-    const bOver = b.overdue ? 1 : 0
-    if (aOver !== bOver) return aOver - bOver
+  const list = (data.value.tasks || []).filter(t =>
+    t.status !== '已完成' && (!t.cases?.length || t.cases.some(needsAnswer)) && !t.archived && !t.overdue && (!t.deadline || Date.parse(t.deadline) > Date.now()))
+  return list.sort((a, b) => {
     const aTime = a.deadline ? new Date(a.deadline).getTime() : Number.MAX_SAFE_INTEGER
     const bTime = b.deadline ? new Date(b.deadline).getTime() : Number.MAX_SAFE_INTEGER
     return aTime - bTime
@@ -72,11 +106,11 @@ function deadlineBadge(t) {
 }
 
 function completedCaseCount(t) {
-  return (t.cases || []).filter(c => c.status === '已完成').length
+  return (t.cases || []).filter(c => !needsAnswer(c)).length
 }
 
 function openPendingTask(t) {
-  const nextCase = (t.cases || []).find(c => c.status !== '已完成') || (t.cases || [])[0]
+  const nextCase = t.cases?.find(needsAnswer)
   if (nextCase) {
     router.push({
       path: `/learn/assignment/${t.id}/cases/${nextCase.id}`,
@@ -101,7 +135,12 @@ async function load() {
 
 async function joinClass() {
   const code = joinCode.value.trim()
-  if (!code || joinBusy.value) return
+  if (joinBusy.value) return
+  if (!joinCodeValid.value) {
+    joinError.value = '加入码应为 4 至 32 位字母或数字，不区分大小写。'
+    return
+  }
+  joinError.value = ''
   joinBusy.value = true
   try {
     await client.post('/teaching/classes/join', { code })
@@ -110,7 +149,7 @@ async function joinClass() {
     ElMessage.success('已成功加入班级')
     await load()
   } catch (e) {
-    ElMessage.error(e.response?.data?.message || '加入失败，请检查班级加入码是否正确')
+    joinError.value = e.response?.data?.message || '加入失败，请检查班级加入码后重试。'
   } finally {
     joinBusy.value = false
   }
@@ -123,6 +162,7 @@ function taskOf(m) {
   return (data.value.tasks || []).find(t => String(t.id) === String(m.taskId)) || null
 }
 function messageAction(m) {
+  if (m.type === 'TEACHING_COMMENT' && m.dataId) return '查看本次评语'
   if (m.taskId) return m.isRead || m.read ? '打开任务' : '阅读并打开'
   return m.isRead || m.read ? '' : '标为已读'
 }
@@ -137,10 +177,10 @@ onMounted(load)
         <el-button type="primary" plain @click="joinDialog = true">加入新班级</el-button>
       </div>
     </header>
-    <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载</el-button></p>
 
     <div class="teaching-stats">
-      <div class="teaching-stat tone-blue"><span>{{ teacher ? '班级学生' : '我的任务' }}</span><strong>{{ teacher ? (data.totalStudents || 0) : (data.totalTasks || 0) }}</strong></div>
+      <div class="teaching-stat tone-blue"><span>{{ teacher ? '班级学生' : '教学任务' }}</span><strong>{{ teacher ? (data.totalStudents || 0) : (data.totalTasks || 0) }}</strong></div>
       <div class="teaching-stat tone-green"><span>任务完成率</span><strong>{{ data.completionRate || 0 }}%</strong></div>
       <div class="teaching-stat tone-amber"><span>{{ teacher ? '班级最新成绩均分' : '已学习案例' }}</span><strong>{{ teacher ? (data.avgScore || 0) : (data.learnedCases || 0) }}</strong></div>
       <div class="teaching-stat" :class="unreadCount ? 'tone-red' : 'tone-neutral'"><span>未读消息</span><strong>{{ unreadCount }}</strong></div>
@@ -153,9 +193,10 @@ onMounted(load)
         <span>输入教师提供的班级加入码，即可接收课堂任务并同步学习进度。</span>
       </div>
       <form class="join-ob-form" @submit.prevent="joinClass">
-        <el-input v-model="joinCode" placeholder="输入班级加入码" maxlength="32" clearable style="width: 220px" />
+        <el-input v-model="joinCode" aria-label="班级加入码" @input="joinError = ''" placeholder="输入班级加入码" maxlength="32" clearable style="width: 220px" />
         <el-button type="primary" native-type="submit" :loading="joinBusy" :disabled="!joinCode.trim()">立即加入</el-button>
       </form>
+      <span v-if="joinError" role="alert" class="join-error">{{ joinError }}</span>
     </section>
 
     <div class="teaching-two">
@@ -169,7 +210,12 @@ onMounted(load)
               近期记录 <span class="mf-lock-count">{{ (data.recent || []).length }}</span>
             </button>
           </div>
-          <h2 v-else>近期提交</h2>
+          <div v-else class="mf-lock-pills" role="group" aria-label="答卷筛选">
+            <button type="button" class="mf-lock-pill" :class="{ active: leftTab === 'recent' }" :aria-pressed="leftTab === 'recent'" @click="leftTab = 'recent'">近期提交</button>
+            <button type="button" class="mf-lock-pill" :class="{ active: leftTab === 'comments' }" :aria-pressed="leftTab === 'comments'" @click="leftTab = 'comments'">
+              待点评 <span class="mf-lock-count">{{ pendingComments.length }}</span>
+            </button>
+          </div>
           <RouterLink :to="teacher ? '/teaching/tasks' : '/learning/tasks'" class="home-all-link">全部任务 →</RouterLink>
         </div>
 
@@ -196,11 +242,20 @@ onMounted(load)
                 </p>
               </div>
               <button type="button" class="home-row-cta" @click="openPendingTask(t)">
-                {{ t.overdue ? '查看详情' : '去作答 →' }}
+                去作答 →
               </button>
             </div>
           </template>
 
+          <template v-else-if="teacher && leftTab === 'comments'">
+            <p class="muted">{{ pendingComments.length ? '每名学生每篇文书只列出尚无评语的最新答卷。' : '暂无待点评答卷。' }}</p>
+            <div v-for="a in pendingComments" :key="a.id" class="teaching-row">
+              <div><RouterLink :to="`/learning/submissions/${a.id}?from=comments`">{{ a.title }} · {{ a.realName }}</RouterLink>
+                <p class="muted">{{ a.context }} · V{{ a.version }} · {{ a.totalScore }} 分</p>
+              </div>
+              <RouterLink class="home-all-link" :to="`/learning/submissions/${a.id}?from=comments&focus=write`">写评语</RouterLink>
+            </div>
+          </template>
           <!-- 近期学习记录 / 教师近期提交 -->
           <template v-else>
             <div v-if="!data.recent?.length" class="home-empty">
@@ -208,10 +263,10 @@ onMounted(load)
                 <rect x="26" y="16" width="68" height="60" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
                 <path d="M42 36h36M42 48h36M42 60h22" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" />
               </svg>
-              <p class="home-empty-text">{{ teacher ? '发布任务后，学生提交会显示在这里' : '还没有提交记录，进入我的任务开始学习' }}</p>
+              <p class="home-empty-text">{{ teacher ? '发布任务后，学生提交会显示在这里' : '还没有提交记录，进入教学任务开始学习' }}</p>
             </div>
             <div v-for="a in data.recent" :key="a.id" class="teaching-row">
-              <div><RouterLink :to="`/learning/submissions/${a.id}`">{{ a.title }}</RouterLink><p class="muted">{{ a.realName || '我的作答' }} · V{{ a.version }} · {{ formatTime(a.submittedAt) }}</p></div>
+              <div><RouterLink :to="`/learning/submissions/${a.id}?from=home`">{{ a.title }}</RouterLink><p class="muted">{{ a.realName || '我的作答' }} · V{{ a.version }} · {{ formatTime(a.submittedAt) }}</p></div>
               <strong>{{ a.totalScore }} 分</strong>
             </div>
           </template>
@@ -264,31 +319,49 @@ onMounted(load)
           <h2 style="margin: 0">班级高频错因分布</h2>
         </div>
         <span v-if="topErrorBars.length" class="err-summary-pill">
-          共统计 {{ topErrorsTotal }} 次失误 · 高频 Top {{ topErrorBars.length }}
+          最新答卷共 {{ topErrorsTotal }} 条错误记录 · 展示前 {{ topErrorBars.length }} 类
         </span>
       </div>
-      <p v-if="!topErrorBars.length" class="muted" style="margin: 0">暂无错因记录，学生提交作业后将自动统计全班高频薄弱点。</p>
+      <p v-if="!topErrorBars.length && loaded" class="muted" style="margin: 0">{{ data.recent?.length ? '最新答卷中没有错误记录。' : '尚未收到答卷。学生提交后，这里会汇总常见错误。' }}</p>
       <div v-else class="err-bar-grid">
-        <div v-for="item in topErrorBars" :key="item.label" class="err-bar-item">
-          <div class="err-bar-top">
+        <button v-for="item in topErrorBars" :key="item.label" class="err-bar-item" type="button"
+          :disabled="!item.sources.length" @click="showSources(item)">
+          <span class="err-bar-top">
             <span class="err-rank">#{{ item.rank }}</span>
             <span class="err-cat" :class="`tone-${item.tone}`">{{ item.category }}</span>
             <span class="err-reason" :title="item.reason">{{ item.reason }}</span>
             <strong class="err-count">{{ item.count }} 次 <small>({{ item.sharePct }}%)</small></strong>
-          </div>
-          <div class="err-track">
+          </span>
+          <span class="err-track">
             <i class="err-fill" :class="`tone-${item.tone}`" :style="{ width: `${item.barPct}%` }" />
-          </div>
-        </div>
+          </span>
+          <span v-if="item.sources.length" class="err-open">查看 {{ item.sources.length }} 份答卷 →</span>
+        </button>
       </div>
     </section>
 
-    <el-dialog v-model="joinDialog" title="加入新班级" width="420px">
+    <el-drawer v-if="teacher" :model-value="!!selectedError" title="相关答卷" size="min(520px, 100vw)" @close="selectedError = null">
+      <template v-if="selectedError">
+        <h3 class="source-title">{{ selectedError.label }}</h3>
+        <p class="muted">{{ selectedError.count }} 次错误，涉及 {{ errorSources.length }} 份答卷。每名学生每篇文书取最新提交。</p>
+        <el-input v-model="sourceQuery" clearable placeholder="搜索学生、班级、任务或文书" aria-label="筛选相关答卷" />
+        <p role="status" class="muted">{{ matchingSources.length ? '找到 ' + matchingSources.length + ' 份答卷' : '没有匹配答卷，请更换关键词。' }}</p>
+        <RouterLink v-for="row in matchingSources" :key="row.submissionId"
+          :to="{ path: '/learning/submissions/' + row.submissionId, query: { from: 'home', issueKey: row.issueKey } }" class="source-row">
+          <strong>{{ row.student }} · {{ row.className }} · V{{ row.version }}</strong>
+          <span>{{ row.taskTitle }} · {{ row.caseTitle }}</span>
+          <span class="err-open">同类错误 {{ row.count }} 次 · 查看批改 →</span>
+        </RouterLink>
+      </template>
+    </el-drawer>
+
+    <el-dialog v-model="joinDialog" title="加入新班级" width="min(420px, 94vw)" @closed="joinError = ''">
       <p class="muted" style="margin-top: 0">输入教师提供的班级加入码即可加入对应课堂。</p>
       <form class="join-ob-form" @submit.prevent="joinClass">
-        <el-input v-model="joinCode" placeholder="输入班级加入码" maxlength="32" clearable style="flex: 1" />
+        <el-input v-model="joinCode" aria-label="班级加入码" @input="joinError = ''" placeholder="输入班级加入码" maxlength="32" clearable style="flex: 1" />
         <el-button type="primary" native-type="submit" :loading="joinBusy" :disabled="!joinCode.trim()">加入班级</el-button>
       </form>
+      <p v-if="joinError" role="alert" class="join-error">{{ joinError }}</p>
     </el-dialog>
   </div>
 </template>
@@ -371,6 +444,7 @@ onMounted(load)
   font-size: 13px;
   color: #3c4043;
 }
+.join-error { color: #a02920; font-size: 14px; }
 .join-ob-form {
   display: flex;
   align-items: center;
@@ -714,7 +788,7 @@ onMounted(load)
   overflow-y: auto;
   padding-right: 4px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 10px 20px;
   align-content: start;
 }
@@ -779,4 +853,31 @@ onMounted(load)
 .err-fill.tone-purple { background: linear-gradient(90deg, #a142f4, #7627bb); }
 .err-fill.tone-amber { background: linear-gradient(90deg, #fbbc04, #e37400); }
 .err-fill.tone-teal { background: linear-gradient(90deg, #24c1e0, #007b83); }
+.err-bar-item {
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font: inherit;
+}
+.err-bar-item:enabled { cursor: pointer; }
+.err-bar-item:enabled:hover, .source-row:hover { background: #f1f6ff; }
+.err-bar-item:focus-visible, .source-row:focus-visible { outline: 2px solid #0b57d0; outline-offset: -2px; }
+.err-open { color: #0b57d0; font-size: 13px; }
+.source-row { display: grid; gap: 6px; padding: 14px 8px; color: #334155; border-bottom: 1px solid #dde4ee; text-decoration: none; overflow-wrap: anywhere; }
+.source-title { margin: 0; line-height: 1.5; }
+@media (max-width: 900px) {
+  .top-errors-card { max-height: none; overflow: visible; }
+  .err-bar-grid { grid-template-columns: 1fr; overflow: visible; }
+}
+@media (max-height: 760px) {
+  .home-page { height: auto; overflow: visible; }
+  .home-page .teaching-two { min-height: 320px; }
+}
+@media (max-width: 600px) {
+  .join-ob-form, .join-onboarding-bar { flex-wrap: wrap; max-width: 100%; }
+  .join-ob-form .el-input { max-width: 100%; }
+}
 </style>

@@ -48,7 +48,7 @@
 </template>
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, ElTable, ElTableColumn } from 'element-plus'
 import client from '../api/client'
 import { useAuthStore } from '../stores/auth'
 const users = ref([]), visible = ref(false), form = reactive({})

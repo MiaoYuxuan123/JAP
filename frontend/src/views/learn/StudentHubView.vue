@@ -1,16 +1,20 @@
 <template>
   <main class="mf-page" v-loading="loading">
+    <div class="mf-section-header">
+      <h1 class="mf-page-title">历史实训记录</h1>
+      <RouterLink to="/learning/cases?tab=history">返回练习记录 →</RouterLink>
+    </div>
     <!-- 顶部主推实训横幅（吸收 HCI/JAP 原型视觉并注入真实法学院案例进度） -->
     <div class="hub-hero-grid">
       <section class="mf-card hero-main-card">
         <div class="hero-art-box">
           <CaseIllustration />
         </div>
-        <div class="hero-body">
+        <div v-if="heroCase" class="hero-body">
           <span class="hero-eyebrow">推荐下一步实训 · {{ heroCase?.category || '真实裁判文书解构' }}</span>
-          <h2>{{ heroCase?.title || '余某诉徐某劳务合同纠纷案' }}</h2>
+          <h2>{{ heroCase.title }}</h2>
           <p class="hero-goal">
-            <strong>训练目标：</strong>{{ heroCase?.learningGoal || '掌握事实与法条要件涵摄匹配(M)并推导给付结论(S)的三段论结构。' }}
+            <strong>训练目标：</strong>{{ heroCase.learningGoal }}
           </p>
           <div class="hero-meta-row">
             <span class="mf-badge" :class="diffClass(heroCase?.difficulty)">难度：{{ heroCase?.difficulty || '基础' }}</span>
@@ -18,13 +22,17 @@
             <span>预计约 {{ heroCase?.estimatedMinutes || 15 }} 分钟</span>
           </div>
           <div class="hero-actions">
-            <button type="button" class="mf-btn-outline" @click="openWorkbench(heroCase?.caseCode || 'CASE-01', 'XRAY')">
+            <button type="button" class="mf-btn-outline" @click="openWorkbench(heroCase.caseCode, 'XRAY')">
               <Eye :size="16" /> 先看说理透视范例
             </button>
-            <button type="button" class="mf-btn-primary" @click="openWorkbench(heroCase?.caseCode || 'CASE-01', recommendedMode(heroCase))">
+            <button type="button" class="mf-btn-primary" @click="openWorkbench(heroCase.caseCode, recommendedMode(heroCase))">
               开始阶梯闯关 <ArrowRight :size="16" />
             </button>
           </div>
+        </div>
+        <div v-else-if="!loading" class="hero-body">
+          <h2>{{ cases.length ? '已练习全部内置案例' : '暂无内置案例' }}</h2>
+          <RouterLink class="mf-btn-outline" to="/learning/cases">浏览其他案例</RouterLink>
         </div>
       </section>
 
@@ -47,7 +55,7 @@
           </blockquote>
           <div class="fb-footer">
             <span class="fb-time">{{ latestAttempt.submittedAt }}</span>
-            <button type="button" class="mf-btn-outline" @click="router.push(`/learn/report/${latestAttempt.attemptId}`)">
+            <button type="button" class="mf-btn-outline" @click="router.push(`/learn/report/${latestAttempt.attemptId}?from=history`)">
               查看四色对标报告 <ArrowRight :size="15" />
             </button>
           </div>
@@ -77,10 +85,10 @@
         </div>
       </div>
       <button type="button" class="mf-btn-outline" @click="router.push('/learn/profile')">
-        打开错题本与完整画像
+        查看素养画像
       </button>
       <button type="button" class="mf-btn-outline" @click="router.push('/learn/guide')">
-        查看说理指南
+        查看标注指南
       </button>
     </section>
 
@@ -109,7 +117,7 @@
           <div class="tt-top">
             <span class="mode-tag" :class="t.trainingMode.toLowerCase()">{{ modeLabel(t.trainingMode) }}</span>
             <span class="status-pill" :class="{ done: t.attemptCount > 0 }">
-              {{ t.attemptCount > 0 ? `最高 ${t.bestScore} 分 · 已练 ${t.attemptCount} 次` : '待完成' }}
+              {{ t.attemptCount > 0 ? `最新 ${t.latestScore} 分 · 已练 ${t.attemptCount} 次` : '待完成' }}
             </span>
           </div>
           <h3>{{ t.title }}</h3>
@@ -125,13 +133,14 @@
                 v-if="t.latestAttemptId"
                 type="button"
                 class="mf-btn-outline"
-                @click="router.push(`/learn/report/${t.latestAttemptId}`)"
+                @click="router.push(`/learn/report/${t.latestAttemptId}?from=history`)"
               >
-                上次诊断
+                查看最新报告
               </button>
               <button
                 type="button"
                 class="mf-btn-primary"
+                v-if="!t.attemptCount || (t.allowRetry && !isFullScore(t.latestScore))"
                 @click="openWorkbench(t.caseCode, t.trainingMode, t.id)"
               >
                 {{ t.attemptCount > 0 ? '再次挑战' : '进入实训' }}
@@ -146,7 +155,7 @@
     <section v-if="attempts.length" style="margin-top: 32px">
       <div class="mf-section-header">
         <div>
-          <h2 class="mf-section-title">最近解构与订正记录</h2>
+          <h2 class="mf-section-title">近期实训记录</h2>
         </div>
       </div>
       <div class="attempts-list mf-card">
@@ -164,7 +173,7 @@
             <span>结构 <b>{{ a.structureScore }}</b></span>
             <span class="total-badge" :class="{ high: a.totalScore >= 85 }">总评 {{ a.totalScore }} 分</span>
           </div>
-          <button type="button" class="mf-btn-outline" @click="router.push(`/learn/report/${a.attemptId}`)">
+          <button type="button" class="mf-btn-outline" @click="router.push(`/learn/report/${a.attemptId}?from=history`)">
             查看四色比对 →
           </button>
         </div>
@@ -178,6 +187,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, BookOpen, Eye, MessageSquareQuote } from 'lucide-vue-next'
 import client from '../../api/client'
+import { isFullScore } from '../../teaching/reportNavigation'
 import CaseIllustration from '../../mingfa-ui/CaseIllustration.vue'
 
 const router = useRouter()
@@ -188,10 +198,7 @@ const attempts = ref([])
 const profile = ref({})
 const taskFilter = ref('全部')
 
-const heroCase = computed(() => {
-  const unvisited = cases.value.find((c) => !c.userAttemptCount)
-  return unvisited || cases.value[0] || null
-})
+const heroCase = computed(() => cases.value.find(c => !c.userAttemptCount))
 
 const latestAttempt = computed(() => attempts.value[0] || null)
 
@@ -232,7 +239,7 @@ function recommendedMode(c) {
 }
 
 function openWorkbench(caseCode, mode, taskId = '') {
-  const query = { mode }
+  const query = { mode, from: 'history' }
   if (taskId) query.taskId = taskId
   router.push({ path: `/learn/workbench/${caseCode}`, query })
 }
@@ -244,7 +251,7 @@ onMounted(async () => {
     const data = res?.cases ? res : (res?.data?.data || res?.data || {})
     cases.value = data.cases || []
     tasks.value = data.tasks || []
-    attempts.value = data.myAttempts || []
+    attempts.value = (data.myAttempts || []).filter(row => row.source !== 'TEACHING')
     profile.value = data.capabilityProfile || {}
   } finally {
     loading.value = false

@@ -1,16 +1,41 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import PracticeHistory from './PracticeHistory.vue'
+import { libraryContext } from './reportNavigation'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
 import { isTeacher, useRequest } from './shared'
 
+const router = useRouter()
 const route = useRoute(), teacher = isTeacher(), { busy, error, run } = useRequest()
-const query = ref(String(route.query.q || '')), tag = ref(''), view = ref('list'), results = ref([]), graph = ref({ nodes: [], edges: [] }), materials = ref([]), selected = ref(null), page = ref(1)
+const libraryPath = route.path
+const historyTab = computed(() => !teacher && route.query.tab === 'history')
+function switchTab(history) {
+  if (history === historyTab.value) return
+  router.push({ path: libraryPath, query: { ...libraryContext(route.query), tab: history ? 'history' : undefined } })
+}
+const query = ref(''), tag = ref(''), results = ref([]), materials = ref([])
+const view = computed(() => route.query.view === 'graph' ? 'graph' : 'list')
+const graph = ref({ nodes: [], edges: [] })
+const selected = computed({
+  get: () => graph.value.nodes.find(n => String(n.id) === route.query.node)?.id ?? graph.value.nodes[0]?.id ?? null,
+  set: id => changeQuery({ node: id })
+})
 const pageSize = 12
+const page = computed({
+  get: () => Math.min(Math.max(1, parseInt(route.query.page, 10) || 1), Math.max(1, Math.ceil(results.value.length / pageSize))),
+  set: v => changeQuery({ page: v > 1 ? v : undefined })
+})
 const paged = computed(() => results.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 const hoveredNodeId = ref(null)
-const focusOnlyEdges = ref(false)
+const focusOnlyEdges = computed({
+  get: () => route.query.focusOnly === '1',
+  set: v => changeQuery({ focusOnly: v ? '1' : undefined })
+})
+function changeQuery(changes) {
+  return router.replace({ path: libraryPath, query: { ...libraryContext(route.query), ...changes } })
+}
 const searchBusy = ref(false)
 const graphBusy = ref(false)
 let searchSeq = 0
@@ -113,29 +138,57 @@ function showNodeLabel(n) {
   return selected.value === n.id || hoveredNodeId.value === n.id || neighborSet.value.has(n.id)
 }
 
-function path(id) { return `${teacher ? '/teaching/materials' : '/learning/cases'}/${id}` }
+function path(id) { return { path: `${libraryPath}/${id}`, query: libraryContext(route.query) } }
 function practiceRoute(m, mode = 'XRAY') {
-  if (m.seedCode) return { path: `/learn/workbench/${m.seedCode}`, query: { mode } }
-  return { path: `/learn/material/${m.id}`, query: { mode } }
+  if (m.seedCode) return { path: `/learn/workbench/${m.seedCode}`, query: { ...libraryContext(route.query), from: 'library', mode } }
+  return { path: `/learn/material/${m.id}`, query: { ...libraryContext(route.query), from: 'library', mode } }
 }
 
-async function search() {
-  page.value = 1
+const applied = ref('')
+function clearFilters() {
+  query.value = ''
+  tag.value = ''
+  search()
+}
+
+function search() {
+  const q = query.value.trim()
+  if (view.value === 'list' && q === (route.query.q || '') && tag.value === (route.query.tag || '') && !route.query.page) {
+    return fetchResults()
+  }
+  if (q === (route.query.q || '') && (tag.value || '') === (route.query.tag || '')) query.value = q
+  changeQuery({ q: q || undefined, tag: tag.value || undefined, page: undefined, view: undefined, node: undefined, focusOnly: undefined })
+}
+
+let lastSearch = null
+async function fetchResults() {
+  const params = { query: String(route.query.q || ''), tag: String(route.query.tag || '') }
+  query.value = params.query
+  tag.value = params.tag
+  lastSearch = JSON.stringify(params)
   const seq = ++searchSeq
   searchBusy.value = true
   error.value = ''
   try {
-    const res = await client.get('/teaching/search', { params: { query: query.value, tag: tag.value } })
-    if (seq === searchSeq) results.value = res
+    const res = await client.get('/teaching/search', { params })
+    if (seq === searchSeq) {
+      results.value = res
+      if (!historyTab.value && Number(route.query.page) > page.value && route.path === libraryPath) changeQuery({ page: page.value })
+      applied.value = [params.query, params.tag].filter(Boolean).join(' · ')
+    }
   } catch (e) {
+    if (seq === searchSeq) { results.value = []; lastSearch = null }
     if (seq === searchSeq) error.value = e.response?.data?.message || e.message || '搜索失败，请重试'
   } finally {
     if (seq === searchSeq) searchBusy.value = false
   }
 }
 
-async function showGraph() {
-  view.value = 'graph'
+function showGraph(id = null) {
+  if (view.value === 'graph' && id == null) return fetchGraph()
+  changeQuery({ view: 'graph', node: id || route.query.node })
+}
+async function fetchGraph() {
   const seq = ++graphSeq
   graphBusy.value = true
   error.value = ''
@@ -143,9 +196,6 @@ async function showGraph() {
     const res = await client.get('/teaching/graph')
     if (seq !== graphSeq) return
     graph.value = res
-    if (!res.nodes?.some(n => n.id === selected.value)) {
-      selected.value = res.nodes?.[0]?.id ?? null
-    }
   } catch (e) {
     if (seq === graphSeq) error.value = e.response?.data?.message || e.message || '图谱加载失败，请重试'
   } finally {
@@ -155,37 +205,71 @@ async function showGraph() {
 async function removeMaterial(m) {
   try { await ElMessageBox.confirm(`删除「${m.title}」后不可恢复。已被班级任务使用的案例不能删除。`, '删除案例', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }) } catch { return }
   await run(async () => { await client.delete(`/teaching/materials/${m.id}`); ElMessage.success('案例已删除') })
-  await run(async () => { materials.value = await client.get('/teaching/materials') }); await search()
+  if (!error.value) await loadLibrary()
 }
-onMounted(async () => { await run(async () => { materials.value = await client.get('/teaching/materials') }); await search() })
+async function loadLibrary() {
+  await run(async () => { materials.value = await client.get('/teaching/materials') })
+  if (!error.value) await syncView(true)
+}
+async function syncView(force = false) {
+  if (route.path !== libraryPath || historyTab.value) return
+  const key = JSON.stringify({ query: String(route.query.q || ''), tag: String(route.query.tag || '') })
+  if (force || key !== lastSearch) await fetchResults()
+  if (route.path !== libraryPath || historyTab.value || error.value) return
+  if (view.value === 'graph') {
+    if (force || !graph.value.nodes.length) await fetchGraph()
+  } else {
+    ++graphSeq
+    graphBusy.value = false
+  }
+}
+watch([() => route.query.q, () => route.query.tag, view, historyTab], () => {
+  if (route.path === libraryPath) {
+    error.value = ''
+    if (!historyTab.value && lastSearch === null) loadLibrary()
+    else syncView()
+  }
+})
+onMounted(() => { if (!historyTab.value) loadLibrary() })
 </script>
 
 <template>
-  <div class="teaching-page" v-loading="busy || (view === 'list' ? searchBusy : graphBusy)">
+  <div class="teaching-page" v-loading="!historyTab && (busy || searchBusy || graphBusy)">
     <header class="teaching-heading">
       <div>
-        <h1>案例库</h1>
+        <h1>{{ teacher ? '案例素材库' : '案例学习' }}</h1>
       </div>
-      <RouterLink v-if="teacher" to="/teaching/materials/new"><el-button type="primary">新建案例</el-button></RouterLink>
+      <RouterLink v-if="teacher" :to="path('new')"><el-button type="primary">新建案例</el-button></RouterLink>
+      <div v-else class="mf-lock-pills" role="group" aria-label="案例学习内容">
+        <button type="button" class="mf-lock-pill" :class="{ active: !historyTab }" :aria-pressed="!historyTab" @click="switchTab(false)">浏览案例</button>
+        <button type="button" class="mf-lock-pill" :class="{ active: historyTab }" :aria-pressed="historyTab" @click="switchTab(true)">练习记录</button>
+      </div>
     </header>
-    <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+    <PracticeHistory v-if="historyTab" @browse="switchTab(false)" />
+    <template v-else>
+    <p v-if="error" class="teaching-error" role="alert">{{ error }}
+      <el-button link type="primary" @click="view === 'graph' ? showGraph() : loadLibrary()">重新加载</el-button>
+    </p>
 
     <section class="teaching-card">
       <form class="teaching-actions" @submit.prevent="search">
-        <el-input v-model="query" clearable placeholder="案号、标题、正文关键词" aria-label="搜索案例" style="max-width:420px" />
-        <el-select v-model="tag" clearable placeholder="文书标签" style="width:180px">
+        <el-input v-model="query" clearable @clear="search" placeholder="案号、标题、正文关键词" aria-label="搜索案例" style="max-width:420px" />
+        <el-select v-model="tag" clearable filterable aria-label="按文书标签筛选" @change="search" placeholder="文书标签" style="width:180px">
           <el-option v-for="t in tags" :key="t" :label="t" :value="t" />
         </el-select>
-        <el-button type="primary" native-type="submit" @click="view = 'list'">搜索</el-button>
-        <div class="mf-lock-pills lib-view-switch" role="tablist" aria-label="切换案例列表与相似文书图谱">
-          <button type="button" class="mf-lock-pill" :class="{ active: view === 'list' }" @click="view = 'list'">
+        <el-button type="primary" native-type="submit">搜索</el-button>
+        <el-button v-if="query || tag || applied" text @click="clearFilters">重置</el-button>
+        <div class="mf-lock-pills lib-view-switch" role="group" aria-label="切换案例列表与相似文书图谱">
+          <button type="button" class="mf-lock-pill" :class="{ active: view === 'list' }" :aria-pressed="view === 'list'" @click="changeQuery({ view: undefined })">
             列表 <span class="mf-lock-count">{{ results.length }}</span>
           </button>
-          <button type="button" class="mf-lock-pill" :class="{ active: view === 'graph' }" @click="showGraph">
+          <button type="button" class="mf-lock-pill" :class="{ active: view === 'graph' }" :aria-pressed="view === 'graph'" @click="showGraph()">
             相似文书图谱
           </button>
         </div>
       </form>
+      <p v-if="view === 'list' && applied && !searchBusy && !error" class="lib-filter-note" role="status">“{{ applied }}” 匹配 {{ results.length }} 篇案例</p>
+      <p v-else-if="view === 'graph'" class="lib-filter-note">图谱包含全部可用案例。切回列表可继续查看筛选结果。</p>
     </section>
 
     <template v-if="view === 'list'">
@@ -194,8 +278,10 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
           <div>
             <div class="lib-card-top">
               <div class="teaching-tags" style="margin: 0">
-                <el-tag v-for="t in m.tags" :key="t" size="small">{{ t }}</el-tag>
+                <button v-for="t in m.tags" :key="t" type="button" class="case-tag" :aria-pressed="tag === t"
+                  @click="tag = tag === t ? '' : t; search()">{{ t }}</button>
               </div>
+              <span v-if="!teacher && m.studied" class="studied-label">已学习</span>
               <span v-if="m.hasStandard" class="lib-stat-chip">{{ m.propCount }} 命题 · {{ m.relCount }} 关系</span>
               <span v-else class="lib-stat-chip empty">待标答案</span>
             </div>
@@ -210,12 +296,16 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
             <RouterLink v-if="m.hasStandard" :to="practiceRoute(m, teacher ? 'XRAY' : 'ELEMENT_QUIZ')">
               <el-button size="small" :type="teacher ? '' : 'primary'">{{ teacher ? '透视预览' : '自选练习' }}</el-button>
             </RouterLink>
+            <el-button size="small" text type="primary" @click="showGraph(m.id)">相似案例</el-button>
             <el-button v-if="teacher && m.canEdit" size="small" type="danger" plain @click="removeMaterial(m)">删除</el-button>
           </div>
         </article>
       </div>
-      <p v-if="!busy && !searchBusy && !results.length" class="teaching-card teaching-empty">未找到匹配案例，请调整关键词或标签。</p>
-      <el-pagination v-if="results.length" v-model:current-page="page" :page-size="pageSize" :total="results.length" layout="prev, pager, next, jumper" background class="teaching-pager" />
+      <div v-if="!busy && !searchBusy && !error && !results.length" class="teaching-card teaching-empty">
+        <template v-if="applied">未找到匹配案例。<el-button link type="primary" @click="clearFilters">清除筛选</el-button></template>
+        <span v-else>{{ teacher ? '暂无可用案例，点击「新建案例」添加文书。' : '暂无公开案例，请稍后再来查看。' }}</span>
+      </div>
+      <el-pagination v-if="results.length > pageSize" v-model:current-page="page" :page-size="pageSize" :total="results.length" layout="prev, pager, next" :pager-count="5" background class="teaching-pager" />
       <section v-if="teacher && materials.some(m => m.archived)" class="teaching-card">
         <h2>已归档素材</h2>
         <div v-for="m in materials.filter(m => m.archived)" :key="m.id" class="teaching-row">
@@ -286,7 +376,7 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
             <text v-if="showNodeLabel(n)" :x="n.lx" :y="n.ly + 4" :text-anchor="n.anchor" class="sim-node-label">{{ n.shortTitle }}</text>
           </g>
         </svg>
-        <p v-else class="teaching-empty">暂无可建立关联的案例。</p>
+        <p v-else-if="!graphBusy && !error" class="teaching-empty">暂无可建立关联的案例。</p>
 
         <div class="sim-legend">
           <span><i class="lg-dot primary" /> 当前选中案例</span>
@@ -341,9 +431,10 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
           </div>
           <p v-else class="muted">当前案例暂无高相似关联文书。</p>
         </template>
-        <p v-else class="teaching-empty">点击左侧图谱中的任意节点查看相似文书分析。</p>
+        <p v-else-if="!graphBusy && !error" class="teaching-empty">点击左侧图谱中的任意节点查看相似文书分析。</p>
       </aside>
     </section>
+    </template>
   </div>
 </template>
 
@@ -604,4 +695,12 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
     grid-template-columns: 1fr;
   }
 }
+.lib-filter-note { margin: 10px 0 0; color: #475569; font-size: 13px; overflow-wrap: anywhere; }
+.case-tag { color: #174ea6; border: 1px solid #d5e3fa; border-radius: 6px; background: #f2f7ff; padding: 4px 8px; cursor: pointer; overflow-wrap: anywhere; }
+.case-tag:hover, .case-tag[aria-pressed=true] { background: #174ea6; color: white; }
+.lib-card { display: flex; flex-direction: column; justify-content: space-between; }
+.lib-card-top { flex-wrap: wrap; }
+.lib-title { overflow-wrap: anywhere; }
+.studied-label { color: #137333; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.lib-card-top { flex-wrap: wrap; }
 </style>

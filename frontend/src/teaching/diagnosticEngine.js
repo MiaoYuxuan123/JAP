@@ -1,4 +1,5 @@
 import { tagLabels, relationLabels } from './shared'
+import { isFullScore } from './reportNavigation'
 
 export const DIRECTED_RELATION_TYPES = new Set(['S', 'A', 'M'])
 
@@ -764,7 +765,9 @@ export function buildReviewDeck(cases = [], reviews = {}) {
   const caseGroups = []
 
   for (const c of cases) {
-    const mergedPending = buildSmartDiagnostics({
+    // 满分答卷即使携带旧版批改明细，也不再生成复习题或订正入口。
+    const complete = isFullScore(c.latestScore) || !c.latestIssues?.length
+    const mergedPending = complete ? [] : buildSmartDiagnostics({
       issues: c.latestIssues || [],
       body: c.body || '',
       standard: c.standard || {},
@@ -772,7 +775,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
       mode: c.mode || 'FULL_GRAPH'
     })
 
-    const canRevise = Boolean(c.allowRetry && !c.overdue && !c.archived)
+    const canRevise = Boolean(mergedPending.length && c.allowRetry && !c.overdue && !c.archived)
     const latestSubId = c.latestSubmissionId != null ? Number(c.latestSubmissionId) : 0
     const enrichedItems = mergedPending.map((diag) => {
       const reviewKey = `${c.assignmentId}:${c.assignmentCaseId || 0}:${diag.diagnosticKey}`
@@ -783,6 +786,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
       return {
         ...diag,
         reviewKey,
+        practice: c.practice,
         assignmentId: c.assignmentId,
         assignmentCaseId: c.assignmentCaseId || 0,
         assignmentTitle: c.assignmentTitle || '',
@@ -801,6 +805,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
 
     const fixedRawCount = (c.historicalMistakes || []).filter((h) => h.mastered).length
     caseGroups.push({
+      practice: c.practice,
       scopeKey: c.scopeKey || `${c.assignmentId}:${c.assignmentCaseId || 0}`,
       assignmentId: c.assignmentId,
       assignmentCaseId: c.assignmentCaseId || 0,
@@ -815,6 +820,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
       overdue: Boolean(c.overdue),
       pendingCount: enrichedItems.length,
       reviewPassedCount: enrichedItems.filter((i) => i.reviewPassed).length,
+      corrected: Boolean(latestSubId && complete && (fixedRawCount || c.previouslyIncorrect)),
       fixedInFormalCount: fixedRawCount,
       items: enrichedItems
     })
@@ -838,7 +844,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
   const totalPending = allPendingItems.length
   const totalReviewPassed = allPendingItems.filter((i) => i.reviewPassed).length
   const totalAttempted = allPendingItems.filter((i) => i.attemptCount > 0).length
-  const totalFixedCases = caseGroups.filter((g) => g.pendingCount === 0 && g.fixedInFormalCount > 0).length
+  const totalFixedCases = caseGroups.filter((g) => g.corrected).length
 
   return {
     items: allPendingItems,

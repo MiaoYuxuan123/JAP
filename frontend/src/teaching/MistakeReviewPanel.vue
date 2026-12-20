@@ -1,11 +1,15 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useAuthStore } from '../stores/auth'
+import { reviewCheckpoint } from './reviewCheckpoint'
+import { usePendingChanges } from './usePendingChanges'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
   ArrowRight,
   BookOpenCheck,
   CheckCircle2,
+  ChevronDown,
   GitBranch,
   Layers,
   RotateCcw,
@@ -16,6 +20,7 @@ import {
   XCircle
 } from 'lucide-vue-next'
 import client from '../api/client'
+import PracticeMistakes from './PracticeMistakes.vue'
 import MiniRelationGraph from './MiniRelationGraph.vue'
 import {
   ALL_RELATION_OPTIONS,
@@ -29,6 +34,9 @@ const props = defineProps({
   cases: { type: Array, default: () => [] },
   reviews: { type: Object, default: () => ({}) },
   initialAssignmentId: { type: [String, Number], default: '' },
+  initialView: String,
+  initialCase: String,
+  source: String,
   initialTopic: { type: String, default: '' }
 })
 
@@ -49,8 +57,9 @@ const topicIconMap = {
   segment: Scissors
 }
 
-const assignmentFilter = ref(props.initialAssignmentId ? String(props.initialAssignmentId) : 'ALL')
-const hubSubView = ref('topics') // 'topics' | 'cases'
+const assignmentFilter = ref(props.cases.some(c => String(c.assignmentId) === String(props.initialAssignmentId))
+  ? String(props.initialAssignmentId) : 'ALL')
+const hubSubView = ref(props.initialView === 'cases' ? 'cases' : 'topics') // 'topics' | 'cases'
 
 watch(() => props.initialAssignmentId, (val) => {
   assignmentFilter.value = val ? String(val) : 'ALL'
@@ -61,7 +70,7 @@ const assignmentOptions = computed(() => {
   for (const c of props.cases || []) {
     const id = String(c.assignmentId)
     if (!seen.has(id)) {
-      seen.set(id, { id, title: c.assignmentTitle || `任务 #${id}` })
+      seen.set(id, { id, title: c.practice ? c.caseTitle + ' · ' + c.assignmentTitle : c.assignmentTitle || `任务 #${id}` })
     }
   }
   return [...seen.values()]
@@ -75,14 +84,60 @@ const scopedCases = computed(() => {
 
 const deck = computed(() => buildReviewDeck(scopedCases.value, props.reviews || {}))
 
+const pendingGroups = computed(() => deck.value.caseGroups.filter(group => group.pendingCount > 0))
+const showCorrected = ref(false)
+watch(assignmentFilter, () => { showCorrected.value = false })
+const correctedGroups = computed(() => deck.value.caseGroups.filter(group => group.corrected))
+
 // ==================== 单题重练会话状态 ====================
+const recommended = computed(() => {
+  const topic = deck.value.topics.filter(t => t.unpassedCount)
+    .sort((a, b) => b.unpassedCount - a.unpassedCount)[0]
+  if (!topic) return null
+  const pending = topic.items.filter(i => !i.reviewPassed)
+  // 优先未练过的题，再轮到最近一次复习较早的题。
+  const reviewedAt = item => Date.parse(item.reviewRecord?.lastReviewedAt) || 0
+  const items = pending.sort((a, b) => reviewedAt(a) - reviewedAt(b)).slice(0, 5)
+  return { topic, items }
+})
+function startRecommended() {
+  const plan = recommended.value
+  if (plan) startSession(plan.topic.title + ' · 短练习', plan.items)
+}
+
+const availableTopics = computed(() => deck.value.topics.filter(topic => topic.totalCount > 0))
 const sessionActive = ref(false)
+const sessionTop = ref(null)
+const unsaved = ref(new Map())
+const retrying = ref(false)
+const staleReview = ref(false)
+async function retryReviews() {
+  if (savingReview.value || retrying.value) return
+  retrying.value = true
+  try {
+    for (const { item, passed } of [...unsaved.value.values()]) await persistReview(item, passed)
+    if (sessionActive.value) rememberRound()
+  } finally {
+    retrying.value = false
+  }
+}
+function focusSession() {
+  nextTick(() => {
+    sessionTop.value?.focus({ preventScroll: true })
+    sessionTop.value?.scrollIntoView({ block: 'start' })
+  })
+}
 const sessionTitle = ref('')
 const sessionQueue = ref([])
 const sessionIndex = ref(0)
 const sessionResults = ref([]) // { item, passed }
 const sessionDone = ref(false)
 const savingReview = ref(false)
+usePendingChanges(
+  computed(() => unsaved.value.size > 0),
+  computed(() => savingReview.value || retrying.value),
+  '离开后，未保存的复习记录会丢失。你可以留在此页重新保存。'
+)
 
 // 当前题交互态
 const selectedTagCode = ref('')
@@ -94,6 +149,27 @@ const submittedCurrent = ref(false)
 const currentPassed = ref(false)
 
 const currentItem = computed(() => sessionQueue.value[sessionIndex.value] || null)
+
+const checkpoint = reviewCheckpoint(useAuthStore().user?.id)
+const previousRound = ref(checkpoint.read())
+const resumable = computed(() => checkpoint.resolve(previousRound.value, deck.value.items))
+
+function resumeRound() {
+  const round = resumable.value
+  if (!round) return
+  startSession('继续上次复习', round.queue)
+  sessionResults.value = round.completed.map(item => ({ item, passed: item.reviewPassed }))
+  sessionIndex.value = round.completed.length
+}
+function dismissRound() {
+  checkpoint.clear()
+  previousRound.value = null
+}
+function rememberRound() {
+  if (unsaved.value.size || staleReview.value) return
+  checkpoint.save(sessionQueue.value, sessionResults.value.length)
+  previousRound.value = checkpoint.read()
+}
 
 const currentOptionLetters = 'ABCDEFGHIJ'
 
@@ -132,6 +208,7 @@ function startSession(title, rawItems, onlyUnpassed = false) {
   sessionDone.value = false
   sessionActive.value = true
   resetQuestionInput()
+  focusSession()
 }
 
 function startTopicSession(topic, onlyUnpassed = true) {
@@ -156,13 +233,16 @@ function exitSession() {
 async function persistReview(item, passed) {
   savingReview.value = true
   try {
-    const res = await client.post('/teaching/mistakes/review', {
+    const res = await client.post(item.practice ? '/teaching/practice/review' : '/teaching/mistakes/review', {
+      origin: item.practice?.origin,
+      attemptId: item.latestSubmissionId,
       assignmentId: item.assignmentId,
       assignmentCaseId: item.assignmentCaseId || 0,
       diagnosticKey: item.diagnosticKey,
       topic: item.topic || 'label',
       passed
     })
+    unsaved.value.delete(item.reviewKey)
     emit('review-recorded', {
       reviewKey: res.reviewKey || item.reviewKey,
       record: {
@@ -174,8 +254,13 @@ async function persistReview(item, passed) {
         lastReviewedAt: res.lastReviewedAt
       }
     })
-  } catch {
-    // 若网络抖动，不阻断学生本地复习流程
+  } catch (error) {
+    if (error.response?.status === 409 || error.message?.includes('答卷版本已变化')) {
+      staleReview.value = true
+      unsaved.value.delete(item.reviewKey)
+    } else {
+      unsaved.value.set(item.reviewKey, { item, passed })
+    }
   } finally {
     savingReview.value = false
   }
@@ -189,6 +274,7 @@ async function submitTagAnswer() {
   submittedCurrent.value = true
   sessionResults.value.push({ item, passed })
   await persistReview(item, passed)
+  rememberRound()
 }
 
 const isSelectedRelDirected = computed(() => {
@@ -220,6 +306,7 @@ async function submitRelationAnswer() {
   submittedCurrent.value = true
   sessionResults.value.push({ item, passed })
   await persistReview(item, passed)
+  rememberRound()
 }
 
 async function submitSelfCheck(passed) {
@@ -229,9 +316,12 @@ async function submitSelfCheck(passed) {
   submittedCurrent.value = true
   sessionResults.value.push({ item, passed })
   await persistReview(item, passed)
+  rememberRound()
 }
 
 function nextQuestion() {
+  if (savingReview.value) return
+  focusSession()
   if (sessionIndex.value + 1 < sessionQueue.value.length) {
     sessionIndex.value += 1
     resetQuestionInput()
@@ -247,30 +337,49 @@ const sessionStats = computed(() => {
   return { total, passed, missedCount: missed.length, missed }
 })
 
+const missedTopics = computed(() => deck.value.topics.map(topic => ({
+  key: topic.key,
+  title: topic.title,
+  items: sessionStats.value.missed.filter(item => item.topic === topic.key)
+})).filter(group => group.items.length))
+
 function retryMissedInSession() {
   if (!sessionStats.value.missed.length) return
   startSession(`${sessionTitle.value}（再练错题）`, sessionStats.value.missed, false)
 }
 
+const practiceReport = ref(null)
+function returnContext() {
+  return { from: 'mistakes', source: props.source, view: hubSubView.value, reviewTask: assignmentFilter.value }
+}
 function openOriginalCase(item) {
-  router.push({
-    path: `/learn/assignment/${item.assignmentId}/cases/${item.assignmentCaseId}`,
-    query: { mode: trainModeMap[item.mode] || 'FULL_GRAPH' }
-  })
+  if (!item.canRevise || staleReview.value) return
+  const p = item.practice
+  const path = !p ? `/learn/assignment/${item.assignmentId}/cases/${item.assignmentCaseId}`
+    : p.origin === 'TRAINING' ? '/learn/workbench/' + p.caseCode : '/learn/material/' + p.materialId
+  router.push({ path, query: {
+    ...returnContext(), mode: p?.mode || trainModeMap[item.mode] || 'FULL_GRAPH',
+    revise: p?.origin === 'TRAINING' ? item.latestSubmissionId : undefined
+  } })
 }
 
-function openSubmissionReport(subId) {
-  if (subId) router.push(`/learning/submissions/${subId}`)
+function openSubmissionReport(item) {
+  const id = item.latestSubmissionId
+  if (item.practice?.origin === 'MATERIAL') return practiceReport.value.open(id)
+  const path = item.practice ? '/learn/report/' : '/learning/submissions/'
+  router.push({ path: path + id, query: returnContext() })
 }
 
 // 若从外部（如素养画像）带 topic 参数进入，自动定位并展开对应主题
 watch(
-  () => [props.initialTopic, deck.value.topics.length],
+  () => [props.initialTopic, props.cases.length],
   ([topicKey]) => {
-    if (!topicKey || sessionActive.value) return
+    if (!topicKey || sessionActive.value || !deck.value.items.length) return
     const target = deck.value.topics.find((t) => t.key === topicKey && t.totalCount > 0)
     if (target) {
-      startTopicSession(target, true)
+      const items = target.items.filter(i => !i.reviewPassed &&
+        (!props.initialCase || String(i.assignmentCaseId) === props.initialCase))
+      if (items.length) startSession(target.title + '专项复习', items, true)
     }
   },
   { immediate: true }
@@ -278,11 +387,20 @@ watch(
 </script>
 
 <template>
+  <PracticeMistakes ref="practiceReport" />
   <div class="mr-root">
     <!-- ==================== 视图 B：专注单题重练工作台 ==================== -->
-    <section v-if="sessionActive" class="mr-session-shell">
+    <div v-if="unsaved.size" class="review-warning" role="alert">
+      <span>{{ unsaved.size }} 条复习记录未保存，离开本页后会丢失。请检查网络后重试。</span>
+      <el-button :loading="retrying" :disabled="savingReview" @click="retryReviews">重新保存</el-button>
+    </div>
+    <div v-if="staleReview" class="review-warning" role="alert">
+      <span>答卷已有新版本，本次复习结果未写入新答卷。</span>
+      <button class="mf-ghost-btn" type="button" :disabled="!!unsaved.size || savingReview" @click="router.go(0)">加载最新答卷</button>
+    </div>
+    <section v-else-if="sessionActive" ref="sessionTop" tabindex="-1" class="mr-session-shell">
       <div class="mr-session-top">
-        <button type="button" class="mf-ghost-btn mr-exit-btn" @click="exitSession">
+        <button type="button" class="mf-ghost-btn mr-exit-btn" :disabled="savingReview || retrying" @click="exitSession">
           <ArrowLeft :size="15" /> 返回错题复习
         </button>
         <div class="mr-session-meta">
@@ -294,6 +412,9 @@ watch(
         </div>
       </div>
 
+      <span v-if="submittedCurrent && !sessionDone" class="mr-save-state" role="status">
+        {{ savingReview ? '正在保存复习记录…' : unsaved.has(currentItem?.reviewKey) ? '本题记录未保存' : '本题复习记录已保存' }}
+      </span>
       <div v-if="!sessionDone" class="mr-progress-bar" aria-hidden="true">
         <div
           class="mr-progress-fill"
@@ -305,7 +426,7 @@ watch(
       <div v-if="sessionDone" class="mr-summary-card">
         <CheckCircle2 :size="44" color="#1e8e3e" />
         <h2>本轮复习完成</h2>
-        <p class="mr-summary-note">复习记录已独立保存，不影响正式作业成绩与截止状态。</p>
+        <p class="mr-summary-note">本轮复习不改变原答卷成绩。</p>
 
         <div class="mr-summary-grid">
           <div class="mr-stat-box">
@@ -314,7 +435,7 @@ watch(
           </div>
           <div class="mr-stat-box is-good">
             <strong>{{ sessionStats.passed }}</strong>
-            <span>独立答对</span>
+            <span>本轮通过</span>
           </div>
           <div class="mr-stat-box" :class="{ 'is-warn': sessionStats.missedCount > 0 }">
             <strong>{{ sessionStats.missedCount }}</strong>
@@ -322,9 +443,17 @@ watch(
           </div>
         </div>
 
+        <div v-if="sessionStats.missedCount" class="review-breakdown">
+          <strong>本轮待巩固</strong>
+          <button v-for="topic in missedTopics"
+            :key="topic.key" type="button" class="mf-ghost-btn mr-mini-btn"
+            @click="startSession(topic.title + ' · 再练', topic.items)">
+            {{ topic.title }} · 再练 {{ topic.items.length }} 题
+          </button>
+        </div>
         <div class="mr-summary-actions">
           <button
-            v-if="sessionStats.missedCount > 0"
+            v-if="missedTopics.length > 1"
             type="button"
             class="mf-cta-btn"
             @click="retryMissedInSession"
@@ -346,7 +475,7 @@ watch(
             v-if="currentItem.latestSubmissionId"
             type="button"
             class="mr-link-btn"
-            @click="openSubmissionReport(currentItem.latestSubmissionId)"
+            @click="openSubmissionReport(currentItem)"
           >
             查看原批改报告 ↗
           </button>
@@ -406,12 +535,12 @@ watch(
             <div class="mr-fb-head">
               <CheckCircle2 v-if="currentPassed" :size="20" color="#137333" />
               <XCircle v-else :size="20" color="#b3261e" />
-              <strong>{{ currentPassed ? '独立答对！已记录本次复习通过' : '本次仍需巩固，对照下方解析再理清概念' }}</strong>
+              <strong>{{ currentPassed ? '本题判断正确' : '本次仍需巩固，对照下方解析再理清概念' }}</strong>
             </div>
 
             <div class="mr-fb-compare">
               <span>本次选择：<b>{{ formatTagName(selectedTagCode) }}</b></span>
-              <span>上次作业：<b>{{ formatTagName(currentItem.drill.previousWrongCode) }}</b></span>
+              <span>上次作答：<b>{{ formatTagName(currentItem.drill.previousWrongCode) }}</b></span>
               <span class="is-gold">参考标准：<b>{{ formatTagName(currentItem.drill.expectedCode) }}</b></span>
             </div>
 
@@ -426,7 +555,7 @@ watch(
               >
                 去原案例订正
               </button>
-              <button type="button" class="mf-cta-btn" @click="nextQuestion">
+              <button type="button" class="mf-cta-btn" :disabled="savingReview" @click="nextQuestion">
                 {{ sessionIndex + 1 < sessionQueue.length ? '下一题' : '查看本轮结算' }} <ArrowRight :size="15" />
               </button>
             </div>
@@ -510,7 +639,7 @@ watch(
             <div class="mr-fb-head">
               <CheckCircle2 v-if="currentPassed" :size="20" color="#137333" />
               <XCircle v-else :size="20" color="#b3261e" />
-              <strong>{{ currentPassed ? '推理关系判断正确！已记录本次复习通过' : '判断与标准图谱有差异，请核对下方微图谱' }}</strong>
+              <strong>{{ currentPassed ? '推理关系判断正确' : '判断与标准图谱有差异，请核对下方微图谱' }}</strong>
             </div>
 
             <MiniRelationGraph v-if="currentItem.miniGraph" :mini-graph="currentItem.miniGraph" />
@@ -525,7 +654,7 @@ watch(
               >
                 去原案例补齐连线
               </button>
-              <button type="button" class="mf-cta-btn" @click="nextQuestion">
+              <button type="button" class="mf-cta-btn" :disabled="savingReview" @click="nextQuestion">
                 {{ sessionIndex + 1 < sessionQueue.length ? '下一题' : '查看本轮结算' }} <ArrowRight :size="15" />
               </button>
             </div>
@@ -577,7 +706,7 @@ watch(
                   仍需再看
                 </button>
                 <button type="button" class="mf-cta-btn" :disabled="savingReview" @click="submitSelfCheck(true)">
-                  已掌握，记为通过
+                  自评通过
                 </button>
               </div>
             </div>
@@ -591,7 +720,7 @@ watch(
               >
                 去原案例订正
               </button>
-              <button type="button" class="mf-cta-btn" @click="nextQuestion">
+              <button type="button" class="mf-cta-btn" :disabled="savingReview" @click="nextQuestion">
                 {{ sessionIndex + 1 < sessionQueue.length ? '下一题' : '查看本轮结算' }} <ArrowRight :size="15" />
               </button>
             </div>
@@ -602,43 +731,42 @@ watch(
 
     <!-- ==================== 视图 A：错题复习主页 ==================== -->
     <template v-else>
-      <section class="mf-quick-bar mr-hub-bar">
-        <div class="mr-summary-pills">
+      <section v-if="deck.items.length || assignmentFilter !== 'ALL'" class="mf-quick-bar mr-hub-bar">
+        <div v-if="deck.items.length" class="mr-summary-pills">
           <span class="mr-kpi-pill is-primary">待巩固 <b>{{ deck.summary.needReviewCount }}</b> 题</span>
           <span class="mr-kpi-pill is-pass">复习已通过 <b>{{ deck.summary.totalReviewPassed }}</b> 题</span>
-          <span v-if="deck.summary.totalFixedCases > 0" class="mr-kpi-pill is-fixed">
-            作业已订正 <b>{{ deck.summary.totalFixedCases }}</b> 案
-          </span>
         </div>
 
         <div class="mf-quick-controls">
-          <div class="mf-lock-pills">
+          <div v-if="deck.items.length" class="mf-lock-pills" role="group" aria-label="错题分组">
             <button
               type="button"
               class="mf-lock-pill"
               :class="{ active: hubSubView === 'topics' }"
+              :aria-pressed="hubSubView === 'topics'"
               @click="hubSubView = 'topics'"
             >
-              按能力主题
+              按错题类型
             </button>
             <button
               type="button"
               class="mf-lock-pill"
               :class="{ active: hubSubView === 'cases' }"
+              :aria-pressed="hubSubView === 'cases'"
               @click="hubSubView = 'cases'"
             >
-              按案例来源
-              <span class="mf-lock-count">{{ deck.caseGroups.length }}</span>
+              按案例
+              <span class="mf-lock-count">{{ pendingGroups.length }}</span>
             </button>
           </div>
 
           <el-select
-            v-if="assignmentOptions.length > 1"
+            v-if="assignmentOptions.length > 1 || assignmentFilter !== 'ALL'"
             v-model="assignmentFilter"
             style="width: 220px"
-            aria-label="按任务筛选"
+            aria-label="按任务或练习筛选"
           >
-            <el-option label="全部来源任务" value="ALL" />
+            <el-option label="全部任务与练习" value="ALL" />
             <el-option v-for="a in assignmentOptions" :key="a.id" :label="a.title" :value="a.id" />
           </el-select>
 
@@ -653,20 +781,50 @@ watch(
         </div>
       </section>
 
+      <section v-if="resumable" class="review-plan" aria-label="继续上次复习">
+        <div>
+          <h3>上次练到第 {{ resumable.completed.length }} 题，共 {{ resumable.queue.length }} 题</h3>
+          <p>下一题 · {{ resumable.queue[resumable.completed.length].caseTitle }}</p>
+        </div>
+        <div class="resume-actions">
+          <button type="button" class="mf-ghost-btn" @click="dismissRound">结束本轮</button>
+          <button type="button" class="mf-cta-btn" @click="resumeRound">继续复习 <ArrowRight :size="15" /></button>
+        </div>
+      </section>
+      <section v-else-if="recommended && hubSubView === 'topics'" class="review-plan" aria-label="推荐练习">
+        <div>
+          <h3>建议先练 · {{ recommended.topic.title }}</h3>
+          <p>当前范围内，这个主题待巩固的题最多，共 {{ recommended.topic.unpassedCount }} 题。优先安排未练过的题。</p>
+        </div>
+        <button type="button" class="mf-cta-btn" @click="startRecommended">
+          先练 {{ recommended.items.length }} 题 <ArrowRight :size="15" />
+        </button>
+      </section>
+      <div v-else-if="deck.items.length && !deck.summary.needReviewCount" class="review-plan">
+        <strong>当前范围的错题都已复习通过。</strong>
+        <span>复习记录与作业成绩分开保存。</span>
+      </div>
       <!-- 空状态 -->
-      <div v-if="!deck.caseGroups.length" class="mf-empty-state">
-        <BookOpenCheck :size="36" color="#1e8e3e" />
-        <strong>暂无待复习错题</strong>
-        <span>完成作业提交后，系统会自动归并你的薄弱点并生成针对性单题练习。</span>
+      <div v-if="!deck.items.length" class="mr-completion" :class="{ 'with-records': correctedGroups.length }">
+        <div class="mr-status">
+          <CheckCircle2 v-if="correctedGroups.length" :size="26" aria-hidden="true" />
+          <BookOpenCheck v-else :size="26" aria-hidden="true" />
+          <div>
+            <h2>{{ correctedGroups.length ? '错题已全部订正' : '暂无待复习错题' }}</h2>
+            <p>{{ correctedGroups.length ? `以下 ${correctedGroups.length} 个案例的最新作答均无错题。` : '提交后有错题时，会自动收录到这里。' }}</p>
+          </div>
+        </div>
+        <RouterLink class="mf-cta-btn" :to="source === 'teaching' ? '/learning/tasks' : '/learning/cases'">
+          {{ source === 'teaching' ? '查看教学任务' : '前往案例学习' }}
+        </RouterLink>
       </div>
 
-      <!-- 子视图 1：按 4 大能力主题组织 -->
       <section v-else-if="hubSubView === 'topics'" class="mr-topic-grid">
         <article
-          v-for="t in deck.topics"
+          v-for="t in availableTopics"
           :key="t.key"
           class="mr-topic-card"
-          :class="{ 'is-empty': t.totalCount === 0, 'is-cleared': t.totalCount > 0 && t.unpassedCount === 0 }"
+          :class="{ 'is-cleared': t.unpassedCount === 0 }"
         >
           <div class="mr-tc-top">
             <div class="mr-tc-icon" :class="`icon-${t.key}`">
@@ -707,65 +865,79 @@ watch(
               <button
                 type="button"
                 class="mf-cta-btn mr-mini-btn"
-                :disabled="t.totalCount === 0"
                 @click="startTopicSession(t, t.unpassedCount > 0)"
               >
-                {{ t.unpassedCount > 0 ? '开始复习' : '再练一次' }} →
+                {{ t.unpassedCount > 0 ? '开始复习 →' : '再练一次 →' }}
               </button>
             </div>
           </div>
         </article>
       </section>
 
-      <!-- 子视图 2：按案例来源查看（数量与批改报告完全一致） -->
+      <!-- 子视图 2：按案例查看（数量与批改报告完全一致） -->
       <section v-else class="mr-case-list">
-        <article v-for="cg in deck.caseGroups" :key="cg.scopeKey" class="mr-case-card">
+        <article v-for="cg in pendingGroups" :key="cg.scopeKey" class="mr-case-card">
           <div class="mr-case-info">
             <div class="mr-case-meta">
               <span class="mr-case-task">{{ cg.assignmentTitle }}</span>
               <span v-if="cg.latestVersion" class="mr-ver-pill">V{{ cg.latestVersion }}</span>
               <span v-if="cg.latestScore != null" class="mr-score-chip">{{ cg.latestScore }} 分</span>
-              <span v-if="cg.pendingCount === 0" class="mr-fixed-badge">作业已全部订正</span>
-              <span v-else-if="cg.reviewPassedCount === cg.pendingCount" class="mr-pass-badge">本案复习已通过</span>
+              <span v-if="cg.reviewPassedCount === cg.pendingCount" class="mr-pass-badge">本案复习已通过</span>
             </div>
             <h4>{{ cg.caseTitle }}</h4>
             <p class="mr-case-sub">
-              <template v-if="cg.pendingCount > 0">
-                当前待改项 <b>{{ cg.pendingCount }}</b> 项（与批改报告一致）· 复习已通过 <b>{{ cg.reviewPassedCount }}</b> / {{ cg.pendingCount }}
-              </template>
-              <template v-else>
-                历史曾出错 {{ cg.fixedInFormalCount }} 项，已在最新正式提交中订正完成
-              </template>
+              最新作答有 <b>{{ cg.pendingCount }}</b> 项错题 · 复习已通过 <b>{{ cg.reviewPassedCount }}</b> / {{ cg.pendingCount }}
             </p>
           </div>
 
           <div class="mr-case-actions">
             <button
-              v-if="cg.pendingCount > 0"
               type="button"
               class="mf-cta-btn mr-mini-btn"
               @click="startCaseSession(cg)"
             >
-              单题复习（{{ cg.pendingCount }}） →
+              逐题复习（{{ cg.pendingCount }}） →
             </button>
             <button
               v-if="cg.latestSubmissionId"
               type="button"
               class="mf-ghost-btn mr-mini-btn"
-              @click="openSubmissionReport(cg.latestSubmissionId)"
+              @click="openSubmissionReport(cg)"
             >
               批改报告
             </button>
             <button
-              v-if="cg.canRevise && cg.pendingCount > 0"
+              v-if="cg.canRevise"
               type="button"
               class="mf-ghost-btn mr-mini-btn"
               @click="openOriginalCase(cg)"
             >
-              原案例订正
+              {{ cg.practice ? '重新练习' : '原案例订正' }}
             </button>
           </div>
         </article>
+      </section>
+
+      <section v-if="correctedGroups.length" class="mr-corrected" :class="{ joined: !deck.items.length }" aria-label="已订正案例">
+        <button v-if="deck.items.length" type="button" class="mr-disclosure"
+          :aria-expanded="showCorrected" aria-controls="corrected-cases" @click="showCorrected = !showCorrected">
+          <CheckCircle2 :size="20" aria-hidden="true" />
+          已订正案例（{{ correctedGroups.length }}）
+          <ChevronDown :size="18" aria-hidden="true" />
+        </button>
+        <ul v-show="!deck.items.length || showCorrected" id="corrected-cases">
+          <li v-for="cg in correctedGroups" :key="cg.scopeKey">
+            <div class="mr-record-name">
+              <h3>{{ cg.caseTitle }}</h3>
+              <p>{{ cg.assignmentTitle }}<span v-if="cg.latestVersion"> · 第 {{ cg.latestVersion }} 次提交</span></p>
+            </div>
+            <div v-if="cg.latestScore != null" class="mr-record-score"><b>{{ cg.latestScore }}</b> 分</div>
+            <button type="button" class="mr-report-link" @click="openSubmissionReport(cg)"
+              :aria-label="'查看最新批改报告，' + cg.caseTitle + '，' + cg.assignmentTitle">
+              查看批改报告 <ArrowRight :size="16" aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
       </section>
     </template>
   </div>
@@ -778,7 +950,68 @@ watch(
   gap: 16px;
 }
 
-/* 复习主页顶栏 */
+/* 订正完成时，状态和记录共用一块内容区。 */
+.mr-root { container-type: inline-size; }
+.mr-completion, .mr-corrected {
+  background: #fff;
+  border: 1px solid #dce3ec;
+  border-radius: 16px;
+}
+.mr-completion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+}
+.mr-completion.with-records { border-radius: 16px 16px 0 0; background: #f4fbf7; }
+.mr-corrected.joined { margin-top: -16px; border-radius: 0 0 16px 16px; border-top: 0; }
+.mr-status { display: flex; align-items: center; gap: 14px; }
+.mr-status svg, .mr-disclosure svg:first-child { color: #147444; flex-shrink: 0; }
+.mr-status h2, .mr-record-name h3 { margin: 0; color: var(--ink-900, #142844); line-height: 1.5; font-size: 17px; }
+.mr-status p, .mr-record-name p { margin: 4px 0 0; color: #526378; font-size: 14px; line-height: 1.6; }
+.mr-completion a { flex-shrink: 0; }
+.mr-corrected ul { list-style: none; margin: 0; padding: 0 24px; }
+.mr-corrected li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px 32px;
+  align-items: center;
+  padding: 20px 0;
+}
+.mr-corrected li + li, .mr-disclosure + ul { border-top: 1px solid #e5eaf0; }
+.mr-record-name { overflow-wrap: anywhere; }
+.mr-record-name h3 { font-size: 16px; }
+.mr-record-score { color: #334863; font-size: 14px; font-variant-numeric: tabular-nums; }
+.mr-record-score b { color: var(--ink-900, #142844); font-size: 20px; }
+.mr-disclosure, .mr-report-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.mr-disclosure { width: 100%; padding: 18px 24px; border-radius: 16px; color: #203750; }
+.mr-disclosure svg:last-child { margin-left: auto; }
+.mr-disclosure[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.mr-report-link { grid-column: 3; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #1558bd; font-size: 14px; }
+.mr-disclosure:hover, .mr-report-link:hover { background: #f0f5fe; }
+.mr-disclosure:active, .mr-report-link:active { background: #e3edfe; }
+.mr-root .mr-disclosure:focus-visible { outline-offset: -3px; }
+@container (max-width: 620px) {
+  .mr-completion { flex-direction: column; align-items: stretch; padding: 16px; }
+  .mr-completion a { justify-content: center; }
+  .mr-status { align-items: flex-start; gap: 10px; }
+  .mr-corrected ul { padding: 0 16px; }
+  .mr-disclosure { padding: 16px; }
+  .mr-corrected li { grid-template-columns: 1fr auto; gap: 6px 12px; padding: 16px 0 10px; }
+  .mr-record-name { grid-column: 1 / -1; }
+  .mr-report-link { grid-column: 2; grid-row: 2; }
+}
+
 .mr-hub-bar {
   display: flex;
   align-items: center;
@@ -937,7 +1170,7 @@ watch(
   font-size: 13px;
 }
 
-/* 按案例来源列表 */
+/* 按案例列表 */
 .mr-case-list {
   display: flex;
   flex-direction: column;
@@ -1573,4 +1806,25 @@ watch(
     grid-template-columns: 1fr;
   }
 }
+.mr-save-state { color: #475569; font-size: 13px; }
+.mr-session-shell { scroll-margin-top: 80px; }
+.review-plan, .review-warning, .review-breakdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  flex-wrap: wrap;
+  border-radius: 14px;
+  background: #edf4ff;
+  color: #174680;
+  font-size: 14px;
+}
+.resume-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.review-plan > div { min-width: 0; overflow-wrap: anywhere; }
+.review-plan h3 { margin: 0; font-size: 17px; }
+.review-plan p { margin: 6px 0 0; line-height: 1.6; }
+.review-warning { color: #804300; background: #fff4d8; }
+.review-breakdown { justify-content: center; margin: 12px auto; }
+.mr-root button:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
 </style>

@@ -2,14 +2,14 @@
   <main class="mf-page" v-loading="loading">
     <div class="mf-section-header">
       <div>
-        <h2 class="mf-section-title">教师课堂实训与班级高频错因看板</h2>
+        <h2 class="mf-section-title">历史实训记录</h2>
         <p class="mf-section-sub">
-          对应法学院《能力训练模块开发需求》第七章统计规范：一键发布分层训练任务，实时洞察班级法源混淆热点并开展匿名课堂讲评。
+          均分和错因按每名学生在同一案例、同一模式下的最新作答统计。
         </p>
       </div>
       <div style="display: flex; gap: 10px">
         <button type="button" class="mf-btn-outline" @click="router.push('/tasks')">
-          多人协同标注 →
+          协同标注 →
         </button>
         <button type="button" class="mf-btn-primary" @click="router.push('/teaching/tasks')">
           发布班级任务
@@ -24,7 +24,7 @@
         <strong>{{ stats.activeStudents || 0 }} <small>/ {{ stats.totalStudents || 0 }} 人</small></strong>
       </div>
       <div class="mf-card kpi-card">
-        <span>班级实训平均总分</span>
+        <span>最新答卷平均分</span>
         <strong class="blue">{{ stats.avgScore || 0 }} <small>分</small></strong>
       </div>
       <div class="mf-card kpi-card">
@@ -44,10 +44,10 @@
         <div v-if="stats.topErrors?.length" class="error-bars">
           <div v-for="(err, idx) in stats.topErrors" :key="idx" class="err-row">
             <span>{{ err.label }}</span>
-            <b>{{ err.count }} 人次</b>
+            <b>{{ err.count }} 次</b>
           </div>
         </div>
-        <p v-else class="muted-note">暂无错因统计记录</p>
+        <p v-else class="muted-note">最新答卷中暂无概念混淆记录</p>
       </section>
 
       <section class="mf-card">
@@ -60,7 +60,7 @@
             </div>
             <div class="pub-task-right">
               <span>已完成 <b>{{ t.completedStudents || 0 }}</b> 人 · 均分 <b>{{ t.avgScore || 0 }}</b></span>
-              <button type="button" class="mf-btn-outline" @click="router.push({ path: `/learn/workbench/${t.caseCode}`, query: { mode: 'XRAY' } })">
+              <button type="button" class="mf-btn-outline" @click="router.push({ path: `/learn/workbench/${t.caseCode}`, query: { mode: 'XRAY', from: 'history' } })">
                 标准图讲评
               </button>
             </div>
@@ -72,7 +72,7 @@
     <!-- 学生最近提交队列（支持匿名讲评开关与快捷评语） -->
     <section class="mf-card" style="margin-top: 22px">
       <div class="sub-header-inline">
-        <h3 class="sub-h3" style="margin: 0">学生实训提交与课堂讲评台</h3>
+        <h3 class="sub-h3" style="margin: 0">近期提交与课堂讲评（含历史版本）</h3>
         <el-switch v-model="anonymousMode" active-text="课堂投屏匿名模式" />
       </div>
       <el-table :data="stats.recentSubmissions || []" stripe style="width: 100%; margin-top: 12px">
@@ -89,7 +89,7 @@
         <el-table-column prop="teacherComment" label="教师指导评语" min-width="220" show-overflow-tooltip />
         <el-table-column label="讲评与批阅" width="210">
           <template #default="{ row }">
-            <el-button link type="primary" @click="router.push(`/learn/report/${row.attemptId}`)">双图差异讲评</el-button>
+            <el-button link type="primary" @click="router.push(`/learn/report/${row.attemptId}?from=history`)">双图差异讲评</el-button>
             <el-button link type="success" @click="openCommentDialog(row)">写评语</el-button>
           </template>
         </el-table-column>
@@ -144,7 +144,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElTable, ElTableColumn } from 'element-plus'
 import client from '../../api/client'
 
 const router = useRouter()

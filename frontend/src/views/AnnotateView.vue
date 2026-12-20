@@ -6,7 +6,7 @@
           <el-button class="annotate-back-btn" @click="goBack">
             ← {{ route.query.goldMaterial ? '返回案例' : (isArbitration ? '返回裁定台' : '返回文书列表') }}
           </el-button>
-          <el-button v-if="route.query.goldMaterial" type="primary" @click="adoptGold">写入案例标准答案</el-button>
+          <el-button v-if="route.query.goldMaterial" type="primary" :loading="adopting" @click="adoptGold">写入案例标准答案</el-button>
           <span class="mf-wb-badge">{{ route.query.goldMaterial ? '标准答案编写' : (isArbitration ? '裁定修订' : '协同标注') }}</span>
           <div class="annotate-title-group">
             <strong>{{ data.document.title }}</strong>
@@ -359,6 +359,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { libraryContext } from '../teaching/reportNavigation'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
@@ -503,7 +504,7 @@ async function goBack() {
   const taskId = route.params.taskId
   const dataId = route.params.dataId
   const target = route.query.goldMaterial
-      ? `/teaching/materials/${route.query.goldMaterial}`
+      ? { path: `/teaching/materials/${route.query.goldMaterial}`, query: libraryContext(route.query) }
       : isArbitration.value
       ? (route.query.returnTo || `/review/${taskId}?docId=${dataId}&select=final`)
       : `/tasks/${taskId}/data`
@@ -512,14 +513,26 @@ async function goBack() {
   router.push(target)
 }
 
+const adopting = ref(false)
 async function adoptGold() {
   const materialId = route.query.goldMaterial
-  if (!materialId) return
-  await submit(true)
-  await client.post(`/teaching/materials/${materialId}/gold/adopt`)
-  skipLeaveGuard.value = true
-  ElMessage.success('标准答案已写回案例库')
-  router.push(`/teaching/materials/${materialId}`)
+  if (!materialId || adopting.value) return
+  if (!propositions.value.length) return ElMessage.warning('请先标注至少一个要素')
+  adopting.value = true
+  try {
+    await ElMessageBox.confirm('将用当前标注替换案例中的标准答案。已发布任务使用的版本保持不变。', '写入案例标准答案', {
+      type: 'warning', confirmButtonText: '确认写入', cancelButtonText: '继续编辑'
+    })
+    await submit(true)
+    await client.post(`/teaching/materials/${materialId}/gold/adopt`, {
+      taskId: route.params.taskId, dataId: route.params.dataId, revision: route.query.goldRevision
+    })
+    skipLeaveGuard.value = true
+    ElMessage.success('标准答案已写回案例库')
+    router.push({ path: `/teaching/materials/${materialId}`, query: libraryContext(route.query) })
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') ElMessage.error(e.response?.data?.message || e.message || '写入失败，请重试')
+  } finally { adopting.value = false }
 }
 
 onBeforeRouteLeave(async (_to, _from, next) => {
