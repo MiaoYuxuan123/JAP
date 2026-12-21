@@ -1695,12 +1695,6 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--terracotta);
 }
 
-/* ── 12. TAG COLOR CODING ── */
-.tag-GM { background: #fef3c7; }
-.tag-SM { background: #dbeafe; }
-.tag-SF { background: #dcfce7; }
-.tag-GF { background: #f3e8ff; }
-
 .tag-popup {
   width: 86px;
   border: 1px solid var(--ink-700);

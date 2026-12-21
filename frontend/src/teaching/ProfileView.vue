@@ -36,6 +36,33 @@ const classSummary = computed(() => {
   return classes.value.map(c => c.name).join('、')
 })
 
+const profile = ref({})
+const studentCoords = computed(() => {
+  const e = (Math.max(profile.value.elementCapability || 0, 8) / 100) * 90
+  const rel = (Math.max(profile.value.relationCapability || 0, 8) / 100) * 90
+  const s = (Math.max(profile.value.structureCapability || 0, 8) / 100) * 90
+  const ev = (Math.max(profile.value.evaluationCapability || 0, 8) / 100) * 90
+  return [
+    { x: 140, y: 125 - e },
+    { x: 140 + rel, y: 125 },
+    { x: 140, y: 125 + s },
+    { x: 140 - ev, y: 125 }
+  ]
+})
+const studentPolygon = computed(() => studentCoords.value.map(p => `${p.x},${p.y}`).join(' '))
+function diamondPoints(r) {
+  return `140,${125 - r} ${140 + r},125 140,${125 + r} ${140 - r},125`
+}
+async function loadProfile() {
+  try {
+    const res = await client.get('/training/dashboard')
+    const data = res?.capabilityProfile ? res : (res?.data?.data || res?.data || {})
+    profile.value = data.capabilityProfile || {}
+  } catch {
+    profile.value = {}
+  }
+}
+
 function cancelEdit() {
   form.realName = auth.user?.realName || ''
   form.password = ''
@@ -111,6 +138,7 @@ async function joinClass() {
 }
 onMounted(() => {
   loadClasses()
+  if (!teacher) loadProfile()
 })
 </script>
 
@@ -235,6 +263,31 @@ onMounted(() => {
           autocomplete="new-password"
         />
         <span v-else class="g-info-val" style="color: #80868b;">••••••••</span>
+      </div>
+    </section>
+
+    <section v-if="!teacher" class="g-radar-card">
+      <h2 class="g-radar-title">四维法律思维能力雷达</h2>
+      <div class="g-radar-inner">
+        <div class="g-radar-wrap">
+          <svg viewBox="0 0 280 260" class="g-radar-svg" aria-label="四维能力雷达图">
+            <polygon v-for="scale in [0.25, 0.5, 0.75, 1]" :key="scale" :points="diamondPoints(scale * 90)" class="radar-grid-poly" />
+            <line x1="140" y1="35" x2="140" y2="215" class="radar-axis" />
+            <line x1="50" y1="125" x2="230" y2="125" class="radar-axis" />
+            <polygon :points="studentPolygon" class="radar-data-poly" />
+            <circle v-for="(pt, idx) in studentCoords" :key="idx" :cx="pt.x" :cy="pt.y" r="4.5" class="radar-dot" />
+            <text x="140" y="20" text-anchor="middle" class="radar-label">要素与法源辨析 {{ profile.elementCapability || 0 }}%</text>
+            <text x="234" y="118" text-anchor="start" class="radar-label">涵摄判断</text>
+            <text x="234" y="132" text-anchor="start" class="radar-label">{{ profile.relationCapability || 0 }}%</text>
+            <text x="140" y="242" text-anchor="middle" class="radar-label">图谱建构 {{ profile.structureCapability || 0 }}%</text>
+            <text x="46" y="118" text-anchor="end" class="radar-label">抗辩审视</text>
+            <text x="46" y="132" text-anchor="end" class="radar-label">{{ profile.evaluationCapability || 0 }}%</text>
+          </svg>
+        </div>
+        <div class="g-radar-summary">
+          <div><span>已解构权威文书</span><strong>{{ profile.completedCases || 0 }} / {{ profile.totalCases || 8 }} 篇</strong></div>
+          <div><span>累计提交与订正</span><strong>{{ profile.attemptCount || 0 }} 轮</strong></div>
+        </div>
       </div>
     </section>
 
@@ -404,6 +457,85 @@ onMounted(() => {
 .g-class-join :deep(.el-button) {
   flex: none;
   border-radius: 999px;
+}
+
+.g-radar-card {
+  background: #ffffff;
+  border: 1px solid #dadce0;
+  border-radius: 16px;
+  padding: 20px 24px 22px;
+}
+
+.g-radar-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f1f1f;
+}
+
+.g-radar-inner {
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.g-radar-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 8px;
+}
+
+.g-radar-svg {
+  width: 100%;
+  max-width: 320px;
+}
+
+.radar-grid-poly {
+  fill: none;
+  stroke: #e0e3e7;
+  stroke-width: 1;
+}
+
+.radar-axis {
+  stroke: #dadce0;
+  stroke-dasharray: 3 3;
+}
+
+.radar-data-poly {
+  fill: rgba(26, 115, 232, 0.16);
+  stroke: #1a73e8;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.radar-dot {
+  fill: #1a73e8;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.radar-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: #3c4043;
+}
+
+.g-radar-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #eceef0;
+}
+
+.g-radar-summary span {
+  display: block;
+  font-size: 12.5px;
+  color: #5f6368;
+}
+
+.g-radar-summary strong {
+  font-size: 18px;
+  color: #1f1f1f;
 }
 
 :global(.g-class-dialog .el-input__wrapper) {

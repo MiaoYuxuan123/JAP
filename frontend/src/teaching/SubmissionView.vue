@@ -1672,9 +1672,9 @@ onMounted(load)
   border-radius: 999px;
 }
 
-.member-tag.tone-gm { background: #e8f0fe; color: #174ea6; }
-.member-tag.tone-sf { background: #e6f4ea; color: #137333; }
-.member-tag.tone-gf { background: #e4f7fb; color: #007b83; }
+.member-tag.tone-gm { background: #e8f0fe; color: #1967d2; }
+.member-tag.tone-sf { background: #e6f4ea; color: #1e8e3e; }
+.member-tag.tone-gf { background: #e0f2f1; color: #00695c; }
 .member-tag.tone-sm { background: #fef7e0; color: #b06000; }
 .member-tag.tone-empty { background: #f1f3f4; color: #5f6368; }
 
@@ -1922,11 +1922,11 @@ onMounted(load)
   border-radius: 6px;
 }
 
-.paper-mark.tone-gm { background: #e8f0fe; color: #174ea6; }
-.paper-mark.tone-sf { background: #e6f4ea; color: #137333; }
-.paper-mark.tone-gf { background: #e4f7fb; color: #007b83; }
+.paper-mark.tone-gm { background: #e8f0fe; color: #1967d2; }
+.paper-mark.tone-sf { background: #e6f4ea; color: #1e8e3e; }
+.paper-mark.tone-gf { background: #e0f2f1; color: #00695c; }
 .paper-mark.tone-sm { background: #fef7e0; color: #b06000; }
-.paper-mark.tone-empty { background: #f1f3f4; color: #3c4043; }
+.paper-mark.tone-empty { background: #f1f3f4; color: #5f6368; }
 
 .paper-mark.is-focused {
   box-shadow: 0 0 0 2.5px #1a73e8;

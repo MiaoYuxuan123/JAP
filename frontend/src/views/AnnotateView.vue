@@ -57,7 +57,7 @@
       >
         <div v-if="showPropositionList" class="section-title">
           <h3>要素列表</h3>
-          <el-tag size="small">{{ propositions.length }}</el-tag>
+          <span class="tonal-tag tone-neutral">{{ propositions.length }}</span>
         </div>
         <div v-if="showPropositionList" class="list-box proposition-box proposition-table-list" :style="propositionBoxStyle">
           <div v-if="propositions.length" class="proposition-table-head">
@@ -89,8 +89,8 @@
               <span class="prop-col prop-text">{{ p.text }}</span>
             </el-tooltip>
             <span class="prop-col prop-tag">
-              <el-tag v-if="p.tag" size="small" effect="plain">{{ p.tag }}</el-tag>
-              <el-tag v-else size="small" type="info" effect="plain">未标注</el-tag>
+              <span v-if="p.tag" class="tonal-tag" :class="tagTone(p.tag)">{{ p.tag }}</span>
+              <span v-else class="tonal-tag tone-neutral">未标注</span>
             </span>
             <span class="item-actions proposition-row-actions">
               <el-button link type="primary" @click.stop="editProposition(p, $event)">标注</el-button>
@@ -108,7 +108,7 @@
 
         <div v-if="showRelationList" class="section-title">
           <h3>关系列表</h3>
-          <el-tag size="small">{{ relations.length }}</el-tag>
+          <span class="tonal-tag tone-neutral">{{ relations.length }}</span>
         </div>
         <div v-if="showRelationList" class="list-box relation-box" :style="relationBoxStyle">
           <div v-if="relationRows.length" class="relation-table-head">
@@ -132,7 +132,7 @@
             >
               <code class="relation-cell relation-expression">{{ r.formula }}</code>
             </el-tooltip>
-            <span class="relation-cell relation-type">{{ r.typeText }}</span>
+            <span class="relation-cell relation-type"><span class="tonal-tag" :class="relationTone(r.type)">{{ r.typeText }}</span></span>
             <span class="item-actions">
               <el-button link type="primary" @click.stop="editRelation(r.relation || r)">修改</el-button>
               <el-button link type="danger" @click.stop="deleteRelation(r.relation || r)">删除</el-button>
@@ -182,7 +182,7 @@
           </div>
           <div class="relation-input-card modern-builder">
             <div class="relation-builder-head">
-              <div class="relation-type-preview">{{ relationForm.type }}</div>
+              <div class="relation-type-preview" :class="relationTone(relationForm.type)">{{ relationForm.type }}</div>
               <div>
                 <strong>{{ relationTypeName }}</strong>
                 <span>{{ supportsMultiMember ? '支持多个要素/关系成员' : '请选择两个要素/关系成员' }}</span>
@@ -369,6 +369,7 @@ import GraphCanvas from '../components/GraphCanvas.vue'
 import GraphEditorView from './GraphEditorView.vue'
 import MessageCenter from './MessageCenter.vue'
 import ProfileDialog from '../components/ProfileDialog.vue'
+import { tagTone, relationTone } from '../teaching/shared'
 import {
   compareRelationsForDisplay,
   findDuplicateRelation,
@@ -823,8 +824,9 @@ const markedHtml = computed(() => {
       .forEach((p) => {
         if (p.startPos < cursor) return
         html += escapeHtml(text.slice(cursor, p.startPos))
-        const markClass = p.kind === 'pending' ? 'annotation-mark pending' : 'annotation-mark'
-        const textClass = p.kind === 'pending' ? 'annotation-text pending' : 'annotation-text'
+        const tone = p.kind === 'pending' ? 'tone-neutral' : tagTone(p.tag)
+        const markClass = p.kind === 'pending' ? `annotation-mark ${tone} pending` : `annotation-mark ${tone}`
+        const textClass = p.kind === 'pending' ? `annotation-text ${tone} pending` : `annotation-text ${tone}`
         const propId = escapeHtml(p.propId)
         html += `<mark class="${markClass}" data-prop-id="${propId}">${propId}</mark><span class="${textClass}" data-prop-id="${propId}">${escapeHtml(text.slice(p.startPos, p.endPos))}</span>`
         cursor = p.endPos
@@ -1761,24 +1763,14 @@ onUnmounted(() => {
 }
 
 .annotate-page .source-text :deep(.annotation-mark) {
-  background: #1a73e8;
+  background: var(--tone-fg, #1967d2);
   border-radius: 6px;
   box-shadow: none;
 }
 
-.annotate-page .source-text :deep(.annotation-mark.pending) {
-  background: #b06000;
-  box-shadow: none;
-}
-
 .annotate-page .source-text :deep(.annotation-text) {
-  background: #e8f0fe;
-  box-shadow: inset 0 -2px 0 #1a73e8;
-}
-
-.annotate-page .source-text :deep(.annotation-text.pending) {
-  background: #fef7e0;
-  box-shadow: inset 0 -2px 0 #f9ab00;
+  background: var(--tone-bg, #e8f0fe);
+  box-shadow: inset 0 -2px 0 var(--tone-fg, #1967d2);
 }
 
 /* 关系组装 */
@@ -1823,7 +1815,7 @@ onUnmounted(() => {
 }
 
 .annotate-page .relation-type-preview {
-  color: #1a73e8;
+  color: var(--tone-fg, #1967d2);
   font-family: var(--font-body);
   font-weight: 700;
 }

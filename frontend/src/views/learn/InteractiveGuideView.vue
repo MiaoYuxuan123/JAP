@@ -54,7 +54,7 @@
               @click="toggleTag(row.code)"
               @keydown.enter.prevent="toggleTag(row.code)"
             >
-              <span><span class="tag-pill" :class="tagTone(row.code)">{{ row.code }} · {{ row.name }}</span></span>
+              <span><span class="tonal-tag" :class="tagTone(row.code)">{{ row.code }} · {{ row.name }}</span></span>
               <span class="tag-level">{{ row.level }}</span>
               <span>{{ row.roleLabel }}</span>
               <span class="tag-cue-cell">{{ row.cueWords }}</span>
@@ -78,7 +78,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import client from '../../api/client'
-import { tagLabels } from '../../teaching/shared'
+import { tagLabels, tagTone } from '../../teaching/shared'
 
 const loading = ref(false)
 const exemplars = ref([])
@@ -112,13 +112,6 @@ const relationCards = [
   { code: 'A', symbol: '○ →', name: '反对关系', desc: '为当事人主张或某一推理不成立提供反驳否定理由。', cues: '不能成立、本院不予采信、于法无据' },
   { code: 'I', symbol: 'P1/P2', name: '同一关系', desc: '前后两个命题在语义上表达同一法律判断的重述。', cues: '亦即、换言之、综上重申' }
 ]
-
-function tagTone(code) {
-  if (code.startsWith('GM')) return 'tag-gm'
-  if (code === 'SF') return 'tag-sf'
-  if (code === 'GF') return 'tag-gf'
-  return 'tag-sm'
-}
 
 onMounted(async () => {
   loading.value = true

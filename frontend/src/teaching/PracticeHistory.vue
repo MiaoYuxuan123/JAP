@@ -78,7 +78,6 @@ function open(row) {
       暂无练习记录。提交自主练习后，可以在这里查看每次的批改报告。
       <el-button type="primary" link @click="$emit('browse')">浏览案例</el-button>
     </div>
-    <RouterLink v-if="result && !error" class="legacy-link" to="/learn/history">查看旧版实训汇总 →</RouterLink>
   </section>
   <PracticeMistakes ref="report" />
 </template>

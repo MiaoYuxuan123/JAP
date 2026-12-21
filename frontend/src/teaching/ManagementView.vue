@@ -275,7 +275,7 @@ onMounted(load)
         <template v-else>
           <div class="class-card-head">
             <h2>{{ c.name }}</h2>
-            <el-tag v-if="c.archived" size="small" type="info">已归档</el-tag>
+            <span v-if="c.archived" class="tonal-tag tone-neutral">已归档</span>
           </div>
           <p class="class-count">{{ c.studentCount }} 名学生</p>
           <div class="class-code">
