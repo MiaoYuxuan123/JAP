@@ -155,7 +155,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElTable, ElTableColumn, ElUpload } from 'element-plus'
 import client from '../../api/client'
 import {
   documentKey,

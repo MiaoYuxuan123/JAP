@@ -41,6 +41,9 @@ export function generateRequestKey() {
   return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
 }
 export function messageRoute(message) {
+  if (message.type === 'TEACHING_COMMENT' && message.dataId) {
+    return `/learning/submissions/${message.dataId}?focus=comment`
+  }
   if (!message.taskId) return null
   if (message.type?.startsWith('TEACHING_')) return `${isTeacher() ? '/teaching' : '/learning'}/tasks/${message.taskId}`
   if (message.dataId) return `/tasks/${message.taskId}/data`

@@ -70,7 +70,28 @@ public class TeachingClassService {
     @Transactional public Map<String,Object> resetCode(User u,long id){owned(u,id);s.db.update("UPDATE teaching_class SET join_code=? WHERE id=?",code(),id);return s.one("SELECT join_code FROM teaching_class WHERE id=?",id);}
     public List<Map<String,Object>> members(User u,long id){
         owned(u,id);
-        return s.list("SELECT u.id,u.username,u.real_name, (SELECT COUNT(*) FROM teaching_assignee aa JOIN teaching_assignment a ON aa.assignment_id=a.id WHERE a.class_id=? AND aa.user_id=u.id) task_count, (SELECT COUNT(DISTINCT sub.assignment_id) FROM teaching_submission sub JOIN teaching_assignment a ON sub.assignment_id=a.id WHERE a.class_id=? AND sub.user_id=u.id) completed_count FROM teaching_member m JOIN sys_user u ON m.user_id=u.id WHERE m.class_id=? AND u.is_deleted=0 ORDER BY u.id",id,id,id);
+        // 每个受派任务只计一次。每篇文书均有提交才完成，旧版无案例编号的答卷归到首篇。
+        return s.list("""
+            SELECT u.id,u.username,u.real_name,COUNT(p.assignment_id) task_count,
+                   COALESCE(SUM(p.completed),0) completed_count
+              FROM teaching_member m JOIN sys_user u ON u.id=m.user_id
+              LEFT JOIN (
+                  SELECT aa.user_id,aa.assignment_id,
+                         MIN(CASE WHEN sub.id IS NULL THEN 0 ELSE 1 END) completed
+                    FROM teaching_assignment a JOIN teaching_assignee aa ON aa.assignment_id=a.id
+                    LEFT JOIN teaching_assignment_case ac ON ac.assignment_id=a.id
+                    LEFT JOIN teaching_submission sub
+                      ON sub.assignment_id=aa.assignment_id AND sub.user_id=aa.user_id
+                     AND COALESCE(sub.assignment_case_id,(
+                         SELECT first_case.id FROM teaching_assignment_case first_case
+                          WHERE first_case.assignment_id=a.id ORDER BY first_case.sort_order,first_case.id LIMIT 1
+                     ),0)=COALESCE(ac.id,0)
+                   WHERE a.class_id=?
+                   GROUP BY aa.user_id,aa.assignment_id
+              ) p ON p.user_id=m.user_id
+             WHERE m.class_id=? AND u.is_deleted=0
+             GROUP BY u.id,u.username,u.real_name ORDER BY u.id
+            """,id,id);
     }
     @Transactional public void member(User u,long id,long student,boolean remove){
         var c=lockOwned(u,id);if(yes(c.get("archived")))throw error(400,"班级已归档");

@@ -1,21 +1,26 @@
 <template>
-  <main class="mf-page" v-loading="loading">
+  <div class="mf-page" v-loading="loading">
+    <RouterLink class="mf-ghost-btn" :to="origin.to">← {{ origin.label }}</RouterLink>
+    <div v-if="loadError" role="alert" class="teaching-error">
+      {{ loadError }} <el-button link type="primary" @click="loadReport">重新加载</el-button>
+    </div>
+    <template v-else-if="report.attemptId">
     <!-- 顶部成绩与版本切换横幅 -->
     <section class="mf-card report-hero">
       <div class="score-ring-box">
         <div class="score-circle" :class="{ high: report.totalScore >= 85 }">
           <strong>{{ report.totalScore ?? 0 }}</strong>
-          <span>综合契合度</span>
+          <span>综合得分</span>
         </div>
       </div>
 
       <div class="report-hero-info">
         <div class="rh-badges">
-          <span class="ver-badge">第 V{{ report.attemptNo }} 次提交</span>
+          <span class="ver-badge">V{{ report.attemptNo }}</span>
           <span class="mode-chip">{{ modeLabel(report.trainingMode) }}</span>
-          <span class="time-text">提交时间：{{ report.submittedAt }}</span>
+          <span class="time-text">{{ report.submittedAt }}</span>
         </div>
-        <h2>《{{ report.caseTitle }}》专家标准图谱四色诊断报告</h2>
+        <h1>{{ report.caseTitle }} · 练习报告</h1>
         <p class="rh-sub">{{ report.subtitle }}</p>
 
         <div class="dim-pills">
@@ -25,15 +30,15 @@
         </div>
 
         <!-- 多版本切换条（直观体现初稿 V1 → 订正稿 V2 迭代提升！） -->
-        <div v-if="report.versionHistory?.length > 1" class="version-switcher">
-          <span>回看历次演进版本：</span>
+        <div v-if="versions.length > 1" class="version-switcher">
+          <span>历史版本</span>
           <button
-            v-for="v in report.versionHistory"
+            v-for="v in versions"
             :key="v.attemptId"
             type="button"
             class="ver-btn"
-            :class="{ active: v.attemptId === report.attemptId }"
-            @click="router.push(`/learn/report/${v.attemptId}`)"
+            :class="{ active: v.attemptId === report.attemptId }" :aria-pressed="v.attemptId === report.attemptId"
+            @click="switchVersion(v)"
           >
             V{{ v.attemptNo }}（{{ v.totalScore }}分）
           </button>
@@ -41,14 +46,16 @@
       </div>
 
       <div class="report-hero-actions">
-        <button type="button" class="mf-btn-outline" @click="router.push({ path: `/learn/workbench/${report.caseCode}`, query: { mode: 'XRAY' } })">
-          进入说理透视镜精读
+        <button type="button" class="mf-btn-outline" @click="router.push({ path: `/learn/workbench/${report.caseCode}`, query: { ...reportContext(route.query), mode: 'XRAY' } })">
+          查看说理透视镜
         </button>
-        <button type="button" class="mf-btn-primary" @click="reviseWithDraft">
-          带当前草稿二次订正 →
-        </button>
+        <button v-if="state.history" type="button" class="mf-btn-primary" @click="switchVersion(latest)">查看最新版本</button>
+        <button v-else-if="state.canRevise" type="button" class="mf-btn-primary" @click="reviseWithDraft">订正错题</button>
+        <button v-else-if="!teacher && state.complete" type="button" class="mf-btn-primary" @click="router.push('/learning/cases')">练习其他案例</button>
       </div>
     </section>
+
+    <p v-if="state.history" class="version-note" role="status">{{ state.notice }}</p>
 
     <!-- 法学方法论智能纠偏卡 + 教师人工指导评语 -->
     <section class="diag-cards-grid" style="margin-top: 20px">
@@ -64,23 +71,23 @@
       </article>
 
       <article v-if="report.teacherComment" class="mf-card diag-card teacher">
-        <span class="diag-cat">👩‍🏫 授课教师针对性批注</span>
+        <span class="diag-cat">教师批注</span>
         <h3>教师评语与修订指引</h3>
         <p>{{ report.teacherComment }}</p>
       </article>
     </section>
 
     <!-- 双论证图并排对比（我的论证图 vs 法学院标准论证图） -->
-    <section v-if="report.trainingMode !== 'ELEMENT_QUIZ'" class="mf-card" style="margin-top: 22px">
+    <section ref="graphPanel" tabindex="-1" v-if="report.trainingMode !== 'ELEMENT_QUIZ'" class="mf-card" style="margin-top: 22px">
       <div class="dual-graph-head">
         <div>
-          <h3 style="margin: 0; color: var(--mf-navy)">双论证拓扑图并排直观对比</h3>
-          <span style="font-size: 12.5px; color: var(--mf-muted)">左侧为你构建的推理结构，右侧为南京大学法学院标准基准图谱（点击下方关系差异项可联动聚光）</span>
+          <h3 style="margin: 0; color: var(--mf-navy)">论证图对比</h3>
+          <span style="font-size: 12.5px; color: var(--mf-muted)">选择下方的关系差异，查看图中对应的连线。</span>
         </div>
       </div>
       <div class="dual-graph-grid">
         <div class="graph-col">
-          <header class="graph-col-head student">我的提交论证图（{{ (report.studentRelations || []).length }} 条关系）</header>
+          <header class="graph-col-head student">我的论证图（{{ (report.studentRelations || []).length }} 条关系）</header>
           <div class="dual-canvas-wrap">
             <GraphCanvas
               :propositions="report.studentPropositions || []"
@@ -90,7 +97,7 @@
           </div>
         </div>
         <div class="graph-col">
-          <header class="graph-col-head gold">法学院专家标准论证图（{{ (report.goldRelations || []).length }} 条关系）</header>
+          <header class="graph-col-head gold">参考论证图（{{ (report.goldRelations || []).length }} 条关系）</header>
           <div class="dual-canvas-wrap">
             <GraphCanvas
               :propositions="report.goldPropositions || []"
@@ -107,7 +114,7 @@
       <div class="diff-toolbar">
         <div class="diff-tabs">
           <button type="button" class="pill-tab" :class="{ active: diffTab === 'props' }" @click="diffTab = 'props'">
-            命题要素四色比对（{{ (diff.propositionDiffs || []).length }}）
+            命题要素（{{ (diff.propositionDiffs || []).length }}）
           </button>
           <button
             v-if="report.trainingMode !== 'ELEMENT_QUIZ'"
@@ -116,28 +123,23 @@
             :class="{ active: diffTab === 'rels' }"
             @click="diffTab = 'rels'"
           >
-            论证关系四色比对（{{ (diff.relationDiffs || []).length }}）
+            论证关系（{{ (diff.relationDiffs || []).length }}）
           </button>
         </div>
 
         <div class="four-color-legend">
-          <button type="button" class="legend-chip green" :class="{ active: colorFilter === 'correct' }" @click="toggleColor('correct')">
-            🟢 正确项 {{ currentStats.correct || 0 }}
-          </button>
-          <button type="button" class="legend-chip red" :class="{ active: colorFilter === 'wrong' }" @click="toggleColor('wrong')">
-            🔴 错误项 {{ currentStats.wrong || 0 }}
-          </button>
-          <button type="button" class="legend-chip yellow" :class="{ active: colorFilter === 'missing' }" @click="toggleColor('missing')">
-            🟡 遗漏项 {{ currentStats.missing || 0 }}
-          </button>
-          <button type="button" class="legend-chip gray" :class="{ active: colorFilter === 'extra' }" @click="toggleColor('extra')">
-            ⚪ 多余项 {{ currentStats.extra || 0 }}
-          </button>
+          <button v-for="[key, label, tone] in statusOptions" :key="key" type="button" class="legend-chip"
+            :class="[tone, { active: colorFilter === key }]" :aria-pressed="colorFilter === key"
+            @click="toggleColor(key)">{{ label }} {{ key === 'ALL' ? currentItems.length : currentStats[key] || 0 }}</button>
         </div>
       </div>
 
       <!-- 要素四色比对列表 -->
-      <div v-if="diffTab === 'props'" class="diff-items-list">
+      <p v-if="!(diffTab === 'props' ? visiblePropDiffs : visibleRelDiffs).length" role="status">
+        {{ currentItems.length ? '当前筛选条件下没有记录。' : '本次练习没有此类记录。' }}
+        <el-button v-if="currentItems.length" link type="primary" @click="colorFilter = 'ALL'">查看全部</el-button>
+      </p>
+      <div v-else-if="diffTab === 'props'" class="diff-items-list">
         <div
           v-for="(item, i) in visiblePropDiffs"
           :key="i"
@@ -149,11 +151,11 @@
             <strong>{{ item.goldPropId || item.studentPropId }}</strong>
             <span class="compare-tags">
               你的判断：<b>{{ item.studentTagName || '未提取/未标' }}</b>
-              <template v-if="item.goldTag"> &nbsp;｜&nbsp; 专家基准：<b>{{ item.goldTagName }}</b></template>
+              <template v-if="item.goldTag"> &nbsp;｜&nbsp; 参考标签：<b>{{ item.goldTagName }}</b></template>
             </span>
           </div>
           <p class="diff-quote">“{{ item.text }}”</p>
-          <p class="diff-reason">💡 诊断说明：{{ item.reason }}</p>
+          <p class="diff-reason">{{ item.reason }}</p>
         </div>
       </div>
 
@@ -164,31 +166,39 @@
           :key="i"
           class="diff-row"
           :class="item.status"
-          style="cursor: pointer"
+          role="button" tabindex="0" style="cursor: pointer"
+          @keydown.enter.prevent="focusRelRow(item)"
+          @keydown.space.prevent="focusRelRow(item)"
           @click="focusRelRow(item)"
         >
           <div class="diff-row-top">
             <span class="status-badge" :class="item.status">{{ statusLabel(item.status) }}</span>
             <code v-if="item.studentFormula">我的连线：{{ item.studentRelId }} {{ item.studentFormula }}</code>
-            <code v-if="item.goldFormula">专家标准：{{ item.goldRelId }} {{ item.goldFormula }}</code>
+            <code v-if="item.goldFormula">参考连线：{{ item.goldRelId }} {{ item.goldFormula }}</code>
           </div>
-          <p class="diff-reason">💡 诊断说明：{{ item.reason }}（点击可在上方双图中高亮对应连接）</p>
+          <p class="diff-reason">{{ item.reason }}</p>
         </div>
       </div>
     </section>
-  </main>
+    </template>
+  </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { reportOrigin, reportContext, reportState } from '../../teaching/reportNavigation'
+import { isTeacher } from '../../teaching/shared'
+import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import client from '../../api/client'
 import GraphCanvas from '../../components/GraphCanvas.vue'
 
 const route = useRoute()
+const teacher = isTeacher()
+const origin = computed(() => reportOrigin(route, teacher))
 const router = useRouter()
 
 const loading = ref(false)
+const loadError = ref('')
 const report = ref({})
 const diffTab = ref('props')
 const colorFilter = ref('ALL')
@@ -197,6 +207,29 @@ const focusGoldRelId = ref('')
 
 const diff = computed(() => report.value.diffReport || {})
 
+const versions = computed(() => (report.value.versionHistory || [])
+  .filter(v => v.trainingMode === report.value.trainingMode)
+  .sort((a, b) => a.attemptNo - b.attemptNo))
+const latest = computed(() => versions.value.at(-1) || report.value)
+const state = computed(() => {
+  const mode = report.value.trainingMode
+  const hasErrors = rows => rows?.some(row => ['wrong', 'missing', 'extra'].includes(row.status))
+  return reportState({
+    version: report.value.attemptNo, latestVersion: latest.value.attemptNo,
+    score: report.value.totalScore, latestScore: latest.value.totalScore, canRetry: !teacher,
+    hasIssues: (mode !== 'RELATION_PUZZLE' && hasErrors(diff.value.propositionDiffs)) ||
+      (mode !== 'ELEMENT_QUIZ' && hasErrors(diff.value.relationDiffs))
+  })
+})
+function switchVersion(version) {
+  router.push({ path: `/learn/report/${version.attemptId}`, query: reportContext(route.query) })
+}
+
+const statusOptions = [
+  ['ALL', '全部', ''], ['wrong', '错误', 'red'], ['missing', '遗漏', 'yellow'],
+  ['extra', '多余', 'gray'], ['correct', '正确', 'green']
+]
+const currentItems = computed(() => (diffTab.value === 'props' ? diff.value.propositionDiffs : diff.value.relationDiffs) || [])
 const currentStats = computed(() =>
   diffTab.value === 'props' ? diff.value.propStats || {} : diff.value.relStats || {}
 )
@@ -232,43 +265,45 @@ function modeLabel(mode) {
   }[mode] || mode
 }
 
+const graphPanel = ref(null)
 function focusRelRow(item) {
+  graphPanel.value?.focus({ preventScroll: true })
+  graphPanel.value?.scrollIntoView({ block: 'center' })
   focusStudentRelId.value = item.studentRelId || ''
   focusGoldRelId.value = item.goldRelId || ''
 }
 
 function reviseWithDraft() {
+  if (!state.value.canRevise) return
   const code = report.value.caseCode
-  sessionStorage.setItem(
-    `mingfa-revise-${code}`,
-    JSON.stringify({
-      propositions: report.value.studentPropositions || [],
-      relations: report.value.studentRelations || []
-    })
-  )
   router.push({
     path: `/learn/workbench/${code}`,
-    query: { mode: report.value.trainingMode || 'FULL_GRAPH' }
+    query: { ...reportContext(route.query), revise: report.value.attemptId, mode: report.value.trainingMode || 'FULL_GRAPH' }
   })
 }
 
 async function loadReport() {
+  loadError.value = ''
   loading.value = true
   try {
     const res = await client.get(`/training/attempts/${route.params.attemptId}`)
     report.value = res?.attemptId ? res : (res?.data?.data || res?.data || {})
     diffTab.value = report.value.trainingMode === 'RELATION_PUZZLE' ? 'rels' : 'props'
     colorFilter.value = 'ALL'
+  } catch (e) {
+    loadError.value = e.response?.data?.message || e.message || '加载报告失败'
   } finally {
     loading.value = false
   }
 }
 
-watch(() => route.params.attemptId, loadReport, { immediate: true })
+watch(diffTab, () => { colorFilter.value = 'ALL' })
+onMounted(loadReport)
 </script>
 
 <style scoped>
 .report-hero {
+  margin-top: 14px;
   display: flex;
   align-items: center;
   gap: 26px;
@@ -306,6 +341,7 @@ watch(() => route.params.attemptId, loadReport, { immediate: true })
 }
 .rh-badges {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-bottom: 6px;
@@ -330,7 +366,7 @@ watch(() => route.params.attemptId, loadReport, { immediate: true })
   font-size: 12px;
   color: var(--mf-muted);
 }
-.report-hero-info h2 {
+.report-hero-info h1 {
   margin: 0 0 4px;
   font-family: "Mingfa Serif", "Songti SC", serif;
   font-size: 23px;
@@ -348,6 +384,7 @@ watch(() => route.params.attemptId, loadReport, { immediate: true })
   font-size: 13px;
   color: #334155;
 }
+.version-note { margin: 16px 0 0; padding: 12px 16px; background: #edf4ff; color: #214a80; border-radius: 12px; line-height: 1.6; }
 .version-switcher {
   margin-top: 10px;
   display: flex;
@@ -535,5 +572,19 @@ watch(() => route.params.attemptId, loadReport, { immediate: true })
   .dual-graph-grid {
     grid-template-columns: 1fr;
   }
+}
+.diff-row, .rh-sub, .report-hero-info { overflow-wrap: anywhere; }
+.legend-chip[aria-pressed="true"] { outline: 2px solid #1967d2; outline-offset: 1px; }
+@media (max-width: 980px) {
+  .report-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .report-hero-info { display: contents; }
+  .score-circle { width: 74px; height: 74px; border-width: 4px; }
+  .score-circle strong { font-size: 24px; }
+  .rh-badges { gap: 6px; align-self: center; margin: 0; }
+  .report-hero-info h1, .rh-sub, .dim-pills, .version-switcher, .report-hero-actions { grid-column: 1 / -1; margin: 0; }
+  .report-hero-info h1 { font-size: 18px; line-height: 1.5; }
+  .dim-pills { gap: 6px 16px; }
+  .report-hero-actions, .diff-tabs, .four-color-legend { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .report-hero-actions button { flex: 1 1 auto; padding-inline: 8px; }
 }
 </style>

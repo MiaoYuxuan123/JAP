@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { isFullScore, reportContext, reportOrigin, reportState, taskContext } from './reportNavigation'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -17,6 +18,8 @@ import {
 } from 'lucide-vue-next'
 import client from '../api/client'
 import GraphCanvas from '../components/GraphCanvas.vue'
+import CommentEditor from './CommentEditor.vue'
+import VersionChanges from './VersionChanges.vue'
 import MiniRelationGraph from './MiniRelationGraph.vue'
 import { isTeacher, useRequest, formatTime, modeLabels } from './shared'
 import {
@@ -28,12 +31,12 @@ import {
 } from './diagnosticEngine'
 
 const route = useRoute()
+const origin = computed(() => reportOrigin(route, teacher))
 const router = useRouter()
 const teacher = isTeacher()
 const { busy, error, run } = useRequest()
 
 const data = ref(null)
-const comment = ref('')
 const activeTab = ref('issues') // 'issues' | 'standard' | 'graph'
 const graphLayout = ref('split')
 const categoryFilter = ref('ALL')
@@ -45,8 +48,19 @@ const paperDrawer = ref(false)
 const paperSource = ref('standard')
 const paperBodyRef = ref(null)
 const highlightedPropId = ref('')
-const commentDrawer = ref(false)
 const commentExpanded = ref(false)
+const commentBanner = ref(null)
+const previousVersion = computed(() => {
+  const list = sortedVersions.value
+  return list[list.findIndex(v => String(v.id) === String(data.value?.id)) - 1]
+})
+async function locateChange(item) {
+  categoryFilter.value = 'ALL'
+  activeTab.value = 'issues'
+  selectedUid.value = item.uid
+  await nextTick()
+  detailPane.value?.scrollIntoView({ block: 'nearest' })
+}
 
 const trainModeMap = {
   LABEL: 'ELEMENT_QUIZ',
@@ -101,12 +115,12 @@ const currentVersionDelta = computed(() => {
 
 function switchVersion(subId) {
   if (!subId || String(subId) === String(data.value?.id)) return
-  router.push(`/learning/submissions/${subId}`)
+  router.push({ path: `/learning/submissions/${subId}`, query: reportContext(route.query) })
 }
 
 // 统一诊断归并引擎（与「错题复习」共用，保证错题口径与数量 100% 一致）
 const smartIssues = computed(() => {
-  if (!data.value) return []
+  if (!data.value || isFullScore(data.value.totalScore)) return []
   return buildSmartDiagnostics({
     issues: data.value.report?.issues || [],
     body: data.value.body || '',
@@ -248,31 +262,80 @@ const relationIssues = computed(() =>
   smartIssues.value.filter((i) => i.isRel)
 )
 
-const canRevise = computed(() =>
-  Boolean(data.value && !teacher && data.value.allowRetry && !data.value.overdue && !data.value.archived)
-)
+const latest = computed(() => sortedVersions.value.at(-1))
+const state = computed(() => reportState({
+  version: data.value?.version, latestVersion: latest.value?.version,
+  score: data.value?.totalScore, latestScore: latest.value?.totalScore,
+  hasIssues: smartIssues.value.length > 0,
+  canRetry: Boolean(!teacher && data.value?.allowRetry && !data.value.overdue && !data.value.archived)
+}))
+const isHistory = computed(() => state.value.history)
+const revisionReason = computed(() => {
+  if (data.value?.archived) return '班级已归档，可查看历史答卷。'
+  if (data.value?.overdue) return '任务已截止，可继续复习错题。'
+  if (!data.value?.allowRetry) return '本任务不允许重交，可在错题复习中练习。'
+  return ''
+})
 
-function goRevise() {
-  if (!data.value) return
+const detailPane = ref(null)
+const issueList = ref(null)
+watch(selectedItem, async () => {
+  await nextTick()
+  if (detailPane.value) detailPane.value.scrollTop = 0
+  const list = issueList.value
+  const row = list?.querySelector('.active')
+  if (!row) return
+  const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top
+  if (top < 0 || top + row.offsetHeight > list.clientHeight) list.scrollTop += top
+})
+
+function selectIssue(item) {
+  selectedUid.value = item.uid
+  if (window.matchMedia('(max-width: 980px)').matches) {
+    nextTick(() => detailPane.value?.scrollIntoView({ block: 'start' }))
+  }
+}
+
+function goRevise(item = null) {
+  if (!state.value.canRevise) return
   if (data.value.assignmentCaseId) {
+    const props = item?.sourceKind === 'answer' ? studentProps.value : standardProps.value
+    const anchor = props.find(p => p.propId === item?.targetPropId)
+    const query = { ...reportContext(route.query), mode: trainModeMap[data.value.mode] || 'FULL_GRAPH', report: data.value.id }
+    if (item) {
+      query.issue = item.category
+      query.index = smartIssues.value.indexOf(item) + 1
+      if (anchor) {
+        query.start = anchor.startPos
+        query.end = anchor.endPos
+      }
+      if (data.value.mode === 'RELATION') query.rel = item.relId
+    }
     router.push({
       path: `/learn/assignment/${data.value.assignmentId}/cases/${data.value.assignmentCaseId}`,
-      query: { mode: trainModeMap[data.value.mode] || 'FULL_GRAPH' }
+      query
     })
   } else {
-    router.push(`/learning/tasks/${data.value.assignmentId}`)
+    router.push({ path: `/learning/tasks/${data.value.assignmentId}`, query: taskContext(route.query) })
   }
 }
 
 function goBack() {
+  if (origin.value.to) return router.push(origin.value.to)
   if (!data.value) {
     router.back()
     return
   }
-  router.push(teacher ? `/teaching/tasks/${data.value.assignmentId}` : `/learning/tasks/${data.value.assignmentId}`)
+  router.push({
+    path: teacher ? `/teaching/tasks/${data.value.assignmentId}` : `/learning/tasks/${data.value.assignmentId}`,
+    query: taskContext(route.query)
+  })
 }
 
+const focusRequest = ref(0)
 function jumpToGraphForIssue(item) {
+  graphLayout.value = 'split'
+  focusRequest.value++
   if (item?.relId) {
     if (item.isExtra) {
       focusStudentRelId.value = item.relId
@@ -286,16 +349,39 @@ function jumpToGraphForIssue(item) {
   activeTab.value = 'graph'
 }
 
-async function locateInFullPaper(propId, preferredSource = 'standard') {
-  paperSource.value = preferredSource
+const paperAnchor = ref(null)
+function locateInFullPaper(propId, source = 'standard') {
+  paperSource.value = source
   highlightedPropId.value = propId || ''
+  paperAnchor.value = activePaperProps.value.find(p => p.propId === propId)
   paperDrawer.value = true
+}
+
+function scrollPaper() {
+  const body = paperBodyRef.value
+  if (!body) return
+  const target = body.querySelector('.is-focused')
+  if (target) target.scrollIntoView({ block: 'center' })
+  else if (!paperAnchor.value) body.scrollTop = 0
+}
+
+async function switchPaper(source) {
+  if (source === paperSource.value) return
+  paperSource.value = source
+  const anchor = paperAnchor.value
+  if (!anchor) return
+  // 两份标注的编号可能不同，按原文重叠范围定位。
+  let overlap = 0
+  highlightedPropId.value = ''
+  for (const p of activePaperProps.value) {
+    const size = Math.min(p.endPos, anchor.endPos) - Math.max(p.startPos, anchor.startPos)
+    if (size > overlap) {
+      overlap = size
+      highlightedPropId.value = p.propId
+    }
+  }
   await nextTick()
-  setTimeout(() => {
-    if (!paperBodyRef.value || !propId) return
-    const el = paperBodyRef.value.querySelector(`[data-prop-id="${propId}"]`)
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, 160)
+  scrollPaper()
 }
 
 const activePaperProps = computed(() => (paperSource.value === 'answer' ? studentProps.value : standardProps.value))
@@ -326,30 +412,31 @@ async function load() {
   categoryFilter.value = 'ALL'
   await run(async () => {
     data.value = await client.get(`/teaching/submissions/${route.params.id}`)
-    comment.value = data.value.teacherComment || ''
     activeTab.value = 'issues'
   })
+  if (data.value?.teacherComment && route.query.focus === 'comment') {
+    commentExpanded.value = true
+    await nextTick()
+    commentBanner.value?.focus()
+  }
   if (smartIssues.value.length) {
-    selectedUid.value = smartIssues.value[0].uid
+    const key = route.query.issueKey
+    const match = key && smartIssues.value.find(item => item.rawKeys?.includes(key))
+    // 标签问题有时合并到同一命题的切分诊断。
+    const merged = typeof key === 'string' && key.startsWith('LABEL-')
+      ? smartIssues.value.find(item => item.targetPropId === key.slice(6) && item.sourceKind === 'standard')
+      : null
+    selectedUid.value = (match || merged || smartIssues.value[Number(route.query.index) - 1] || smartIssues.value[0]).uid
+    if (key && !match && !merged) ElMessage.info('该记录没有单独的诊断项，已打开完整报告。')
   }
 }
 
-async function saveComment() {
-  await run(async () => {
-    await client.post(`/teaching/submissions/${data.value.id}/comment`, { comment: comment.value })
-    data.value.teacherComment = comment.value
-    commentDrawer.value = false
-    ElMessage.success('评语已保存并通知学生')
-  })
-}
-
 onMounted(load)
-watch(() => route.params.id, load)
 </script>
 
 <template>
   <div class="mf-task-hub sub-shell" v-loading="busy">
-    <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="teaching-error" role="alert">{{ error }} <el-button v-if="!data" link type="primary" @click="load">重新加载</el-button></p>
 
     <template v-if="data">
       <!-- 1. 顶部双行结构化成绩与版本进步栏 -->
@@ -357,23 +444,25 @@ watch(() => route.params.id, load)
         <div class="sub-header-row-top">
           <div class="sub-top-left">
             <button type="button" class="mf-ghost-btn sub-back-pill" @click="goBack">
-              <ArrowLeft :size="15" /> {{ teacher ? '返回答卷统计' : '返回任务详情' }}
+              <ArrowLeft :size="15" /> {{ origin.label }}
             </button>
+            <RouterLink v-if="teacher && !origin.to && route.query.issueKey" to="/teaching" class="report-home">返回教学概览</RouterLink>
             <h1 class="sub-case-title">{{ data.title || '批改报告' }}</h1>
           </div>
 
           <div class="sub-top-actions">
-            <button v-if="teacher" type="button" class="mf-ghost-btn sub-action-pill" @click="commentDrawer = true">
-              <MessageSquareText :size="15" /> {{ data.teacherComment ? '编辑评语' : '写评语' }}
-            </button>
-            <button v-if="canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise">
-              <RotateCcw :size="15" /> 立即订正
+            <CommentEditor v-if="teacher" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
+            <button v-else-if="isHistory" type="button" class="mf-cta-btn sub-action-pill" @click="switchVersion(latest.id)">查看最新版本</button>
+            <button v-else-if="state.complete" type="button" class="mf-cta-btn sub-action-pill" @click="router.push('/learning/cases')">练习其他案例</button>
+            <button v-else-if="state.canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise()">
+              <RotateCcw :size="15" /> 订正错题
             </button>
           </div>
         </div>
 
         <div class="sub-header-row-meta">
           <div class="sub-meta-left">
+            <strong v-if="teacher">{{ data.studentName || '学生 #' + data.userId }} · {{ data.className }}</strong>
             <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeLabels[data.mode] || data.mode }}</span>
             <span class="mf-wb-badge">V{{ data.version }}</span>
             <span class="sub-time">{{ formatTime(data.submittedAt) }}</span>
@@ -431,8 +520,14 @@ watch(() => route.params.id, load)
         </div>
       </header>
 
+      <div v-if="isHistory" class="report-notice" role="status">
+        {{ state.notice }}
+        <el-button v-if="teacher" link type="primary" @click="switchVersion(latest.id)">查看最新版本</el-button>
+      </div>
+      <div v-else-if="!teacher && !state.complete && revisionReason" class="report-notice">{{ revisionReason }}</div>
+
       <!-- 教师评语横幅（有评语才展示） -->
-      <div v-if="data.teacherComment" class="teacher-banner">
+      <div v-if="data.teacherComment" ref="commentBanner" tabindex="-1" class="teacher-banner">
         <div class="tb-main">
           <span class="tb-label"><MessageSquareText :size="14" /> 教师评语</span>
           <p class="tb-text" :class="{ clamped: !commentExpanded }">{{ data.teacherComment }}</p>
@@ -447,14 +542,16 @@ watch(() => route.params.id, load)
         </button>
       </div>
 
+      <VersionChanges v-if="previousVersion" :previous="previousVersion" :current="data" :issues="smartIssues" @locate="locateChange" />
+
       <!-- 2. 三大清晰阅卷视角切换栏 -->
       <div class="mf-quick-bar sub-nav-bar">
-        <div class="mf-lock-pills" role="tablist">
+        <div class="mf-lock-pills" role="group" aria-label="报告视图">
           <button
             type="button"
             class="mf-lock-pill"
             :class="{ active: activeTab === 'issues', 'is-urgent': smartIssues.length > 0 }"
-            @click="activeTab = 'issues'"
+            :aria-pressed="activeTab === 'issues'" @click="activeTab = 'issues'"
           >
             <Sparkles :size="14" /> 错题诊断
             <span class="mf-lock-count">{{ smartIssues.length }}</span>
@@ -463,7 +560,7 @@ watch(() => route.params.id, load)
             type="button"
             class="mf-lock-pill"
             :class="{ active: activeTab === 'standard' }"
-            @click="activeTab = 'standard'"
+            :aria-pressed="activeTab === 'standard'" @click="activeTab = 'standard'"
           >
             <ListChecks :size="14" /> 标注对照
             <span class="mf-lock-count">{{ standardProps.length }}</span>
@@ -473,7 +570,7 @@ watch(() => route.params.id, load)
             type="button"
             class="mf-lock-pill"
             :class="{ active: activeTab === 'graph' }"
-            @click="activeTab = 'graph'"
+            :aria-pressed="activeTab === 'graph'" @click="activeTab = 'graph'"
           >
             <GitBranch :size="14" /> 图谱对比
           </button>
@@ -481,10 +578,10 @@ watch(() => route.params.id, load)
 
         <div class="sub-nav-right">
           <button
-            v-if="!teacher"
+            v-if="!teacher && !isHistory && !state.complete"
             type="button"
             class="mf-ghost-btn sub-nav-btn"
-            @click="router.push(`/learning/tasks?tab=mistakes&assignmentId=${data.assignmentId}`)"
+            @click="router.push(`/learning/mistakes?assignmentId=${data.assignmentId}`)"
           >
             错题复习
           </button>
@@ -502,11 +599,11 @@ watch(() => route.params.id, load)
       <section v-if="activeTab === 'issues'" class="sub-workspace">
         <div v-if="!smartIssues.length" class="hub-card perfect-state">
           <CheckCircle2 :size="46" color="#1e8e3e" />
-          <h2>本次作答全部准确！</h2>
+          <h2>本次批改未发现错漏</h2>
           <p class="muted">{{ data.report?.rule }}</p>
           <div class="perfect-actions">
-            <button type="button" class="mf-ghost-btn" @click="activeTab = 'standard'">查看标准标注对照</button>
-            <button v-if="showGraphTab" type="button" class="mf-cta-btn" @click="activeTab = 'graph'">查看标准论证图谱 →</button>
+            <button type="button" class="mf-ghost-btn" :aria-pressed="activeTab === 'standard'" @click="activeTab = 'standard'">查看标准标注对照</button>
+            <button v-if="showGraphTab" type="button" class="mf-cta-btn" :aria-pressed="activeTab === 'graph'" @click="activeTab = 'graph'">查看标准论证图谱 →</button>
           </div>
         </div>
 
@@ -532,14 +629,15 @@ watch(() => route.params.id, load)
               </div>
             </div>
 
-            <div class="diag-list-scroll">
+            <div ref="issueList" class="diag-list-scroll">
               <button
                 v-for="item in filteredSmartIssues"
                 :key="item.uid"
                 type="button"
                 class="diag-list-item"
                 :class="{ active: selectedItem && selectedItem.uid === item.uid }"
-                @click="selectedUid = item.uid"
+                :aria-current="selectedItem?.uid === item.uid ? 'step' : undefined"
+                @click="selectIssue(item)"
               >
                 <div class="dli-top">
                   <span class="cat-badge" :class="`cat-${item.tagType}`">{{ item.categoryLabel }}</span>
@@ -551,12 +649,12 @@ watch(() => route.params.id, load)
           </aside>
 
           <!-- 右栏：所见即所得阅卷显微镜 -->
-          <article v-if="selectedItem" class="hub-card diag-detail-pane">
-            <div class="detail-scroll">
+          <article v-if="selectedItem" ref="detailPane" class="hub-card diag-detail-pane">
+            <div :key="selectedItem.uid" class="detail-scroll">
               <div class="detail-head">
                 <div class="detail-head-left">
                   <span class="cat-badge" :class="`cat-${selectedItem.tagType}`">{{ selectedItem.categoryLabel }}</span>
-                  <h2 class="detail-headline">{{ selectedItem.headline }}</h2>
+                  <h2 class="detail-headline" aria-live="polite">{{ selectedItem.headline }}</h2>
                 </div>
                 <div class="detail-nav">
                   <button type="button" class="mf-ghost-btn step-btn" :disabled="filteredSmartIssues.length <= 1" @click="stepIssue(-1)">
@@ -597,8 +695,8 @@ watch(() => route.params.id, load)
                   >
                     <MapPin :size="14" /> 定位原文
                   </button>
-                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
-                    <RotateCcw :size="14" /> 前往订正
+                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
+                    <RotateCcw :size="14" /> 订正这一项
                   </button>
                 </div>
 
@@ -646,8 +744,8 @@ watch(() => route.params.id, load)
                   >
                     <MapPin :size="14" /> 定位原文
                   </button>
-                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
-                    <RotateCcw :size="14" /> 前往订正
+                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
+                    <RotateCcw :size="14" /> 订正这一项
                   </button>
                 </div>
                 <details v-if="selectedItem.excerpt" class="extra-details">
@@ -678,8 +776,8 @@ watch(() => route.params.id, load)
                   >
                     <MapPin :size="14" /> 定位原文
                   </button>
-                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
-                    <RotateCcw :size="14" /> 前往订正
+                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
+                    <RotateCcw :size="14" /> 订正这一项
                   </button>
                 </div>
               </template>
@@ -715,8 +813,8 @@ watch(() => route.params.id, load)
                   >
                     <MapPin :size="14" /> 定位原文
                   </button>
-                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
-                    <RotateCcw :size="14" /> 前往订正
+                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
+                    <RotateCcw :size="14" /> 订正这一项
                   </button>
                 </div>
 
@@ -760,8 +858,8 @@ watch(() => route.params.id, load)
                   >
                     <MapPin :size="14" /> 定位原文
                   </button>
-                  <button v-if="canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise">
-                    <RotateCcw :size="14" /> 前往订正
+                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
+                    <RotateCcw :size="14" /> 订正这一项
                   </button>
                 </div>
               </template>
@@ -878,6 +976,7 @@ watch(() => route.params.id, load)
                 :propositions="studentProps"
                 :relations="studentRels"
                 :active-relation-id="focusStudentRelId"
+                :focus-relation-request="focusStudentRelId ? focusRequest : 0"
               />
             </div>
           </div>
@@ -891,6 +990,7 @@ watch(() => route.params.id, load)
                 :propositions="standardProps"
                 :relations="standardRels"
                 :active-relation-id="focusGoldRelId"
+                :focus-relation-request="focusGoldRelId ? focusRequest : 0"
               />
             </div>
           </div>
@@ -898,18 +998,19 @@ watch(() => route.params.id, load)
       </section>
 
       <!-- 按需抽屉 1：完整裁判文书标注卷宗 -->
-      <el-drawer v-model="paperDrawer" title="完整裁判文书标注卷宗" size="min(740px, 92vw)">
+      <el-drawer v-model="paperDrawer" @opened="scrollPaper" title="完整裁判文书标注卷宗" size="min(740px, 92vw)">
         <div class="drawer-paper-top">
           <div class="mf-lock-pills">
-            <button type="button" class="mf-lock-pill" :class="{ active: paperSource === 'standard' }" @click="paperSource = 'standard'">
+            <button type="button" class="mf-lock-pill" :class="{ active: paperSource === 'standard' }" @click="switchPaper('standard')">
               标准标注 <span class="mf-lock-count">{{ standardProps.length }}</span>
             </button>
-            <button type="button" class="mf-lock-pill" :class="{ active: paperSource === 'answer' }" @click="paperSource = 'answer'">
+            <button type="button" class="mf-lock-pill" :class="{ active: paperSource === 'answer' }" @click="switchPaper('answer')">
               {{ teacher ? '学生标注' : '我的标注' }} <span class="mf-lock-count">{{ studentProps.length }}</span>
             </button>
           </div>
           <span class="muted">共 {{ (data.body || '').length }} 字</span>
         </div>
+        <p v-if="paperAnchor && !highlightedPropId" class="report-notice" role="status">此处没有对应标注。原句为“{{ paperAnchor.text }}”</p>
         <article ref="paperBodyRef" class="drawer-paper-body">
           <template v-for="(seg, i) in paperSegments" :key="i">
             <span v-if="seg.type === 'plain'">{{ seg.text }}</span>
@@ -926,23 +1027,6 @@ watch(() => route.params.id, load)
       </el-drawer>
 
       <!-- 按需抽屉 2：教师评语抽屉 -->
-      <el-drawer v-if="teacher" v-model="commentDrawer" title="教师批注与评语" size="min(460px, 92vw)">
-        <div class="comment-drawer-body">
-          <p class="muted" style="margin-top: 0">保存后将实时发送站内消息通知学生，并置顶展示在其批改报告页。</p>
-          <el-input
-            v-model="comment"
-            type="textarea"
-            :rows="7"
-            maxlength="5000"
-            show-word-limit
-            placeholder="请输入有针对性的法学说理评价、订正提示或鼓励评语…"
-          />
-          <div class="comment-drawer-footer">
-            <el-button @click="commentDrawer = false">取消</el-button>
-            <el-button type="primary" :loading="busy" :disabled="!comment.trim()" @click="saveComment">保存并通知学生</el-button>
-          </div>
-        </div>
-      </el-drawer>
     </template>
   </div>
 </template>
@@ -1135,6 +1219,7 @@ watch(() => route.params.id, load)
   min-width: 0;
 }
 
+.teacher-banner:focus { outline: 2px solid #1558bd; outline-offset: 3px; }
 .tb-label {
   flex: none;
   display: inline-flex;
@@ -1805,7 +1890,8 @@ watch(() => route.params.id, load)
 .graph-col-head small { font-weight: 500; color: #5f6368; }
 
 .graph-stage {
-  height: 520px;
+  display: flex;
+  height: clamp(340px, 55vh, 620px);
   background: #fff;
 }
 
@@ -1854,18 +1940,6 @@ watch(() => route.params.id, load)
   padding: 1px 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.88);
-}
-
-.comment-drawer-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.comment-drawer-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
 }
 
 .diff-summary-line {
@@ -1979,7 +2053,23 @@ watch(() => route.params.id, load)
   padding: 10px 12px;
 }
 
+.report-home { white-space: nowrap; color: #174ea6; font-size: 14px; }
+.report-notice { background: #eef4ff; color: #174ea6; padding: 10px 16px; border-radius: 10px; font-size: 14px; line-height: 1.6; }
+.sub-shell :is(button,a):focus-visible { outline: 2px solid #0b57d0; outline-offset: -2px; }
+.diag-detail-pane, .diag-list-pane { min-width: 0; min-height: min(320px, 60vh); }
+.diag-detail-pane { scroll-margin-top: 76px; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .sub-top-left { display: contents; }
+  .sub-header-row-top { gap: 10px 6px; }
+  .sub-case-title { order: 1; flex-basis: 100%; overflow-wrap: anywhere; font-size: 17px; }
+  .sub-meta-left, .sub-header-row-meta { overflow-wrap: anywhere; }
+  .sub-back-pill, .sub-top-actions :deep(.sub-action-pill) { padding: 0 10px; }
+}
 @media (max-width: 980px) {
+  .diag-list-scroll { max-height: 26vh; }
+  .diag-list-pane { min-height: 0; }
+  .sub-nav-bar .mf-lock-pills { border-radius: 16px; }
+  .detail-nav { flex-wrap: wrap; }
   .diag-split,
   .compare-grid,
   .std-compare-row,

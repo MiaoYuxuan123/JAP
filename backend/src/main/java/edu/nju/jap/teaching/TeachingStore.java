@@ -38,6 +38,12 @@ public class TeachingStore {
         if(v instanceof Map<?,?> m)return json.convertValue(m,new TypeReference<LinkedHashMap<String,Object>>(){});
         try{return json.readValue(String.valueOf(v),new TypeReference<LinkedHashMap<String,Object>>(){});}catch(Exception ex){throw error(400,"对象格式错误");}
     }
+    // 统计使用提交表中的最终成绩。满分时忽略旧报告中残留的差异项。
+    List<Map<String,Object>> countedIssues(Object score, Object report) {
+        if (num(score) == 100) return List.of();
+        var issues = report instanceof Map<?,?> parsed ? parsed.get("issues") : map(report).get("issues");
+        return TeachingGrader.rows(issues);
+    }
     List<String> strings(Object v){
         try{List<String> list=v instanceof List<?>?json.convertValue(v,new TypeReference<List<String>>(){}):json.readValue(String.valueOf(v),new TypeReference<List<String>>(){});
             if(list.size()>30||list.stream().anyMatch(x->x==null||x.isBlank()||x.length()>64))throw error(400,"标签最多30个，每个1—64字");return list.stream().map(String::trim).distinct().toList();

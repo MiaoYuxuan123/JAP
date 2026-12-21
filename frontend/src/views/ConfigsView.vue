@@ -175,7 +175,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, ElTable, ElTableColumn, ElUpload } from 'element-plus'
 import client from '../api/client'
 import { getToken } from '../utils/authStorage'
 

@@ -1,11 +1,14 @@
 <script setup>
+import PracticeHistory from './PracticeHistory.vue'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
 import { isTeacher, tagTone, useRequest } from './shared'
 
 const route = useRoute(), teacher = isTeacher(), { busy, error, run } = useRequest()
+const router = useRouter()
+const historyTab = computed(() => !teacher && route.query.tab === 'history')
 const query = ref(String(route.query.q || '')), tag = ref(''), view = ref('list'), results = ref([]), graph = ref({ nodes: [], edges: [] }), materials = ref([]), selected = ref(null), page = ref(1)
 const pageSize = 12
 const paged = computed(() => results.value.slice((page.value - 1) * pageSize, page.value * pageSize))
@@ -167,7 +170,13 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
         <h1>案例库</h1>
       </div>
       <RouterLink v-if="teacher" to="/teaching/materials/new"><el-button type="primary">新建案例</el-button></RouterLink>
+      <div v-if="!teacher" class="mf-lock-pills" role="group" aria-label="案例学习内容">
+        <button class="mf-lock-pill" :class="{ active: !historyTab }" @click="router.push('/learning/cases')">浏览案例</button>
+        <button class="mf-lock-pill" :class="{ active: historyTab }" @click="router.push('/learning/cases?tab=history')">练习记录</button>
+      </div>
     </header>
+    <PracticeHistory v-if="historyTab" @browse="router.push('/learning/cases')" />
+    <template v-else>
     <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
 
     <section class="teaching-card">
@@ -343,6 +352,7 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
         <p v-else class="teaching-empty">点击左侧图谱中的任意节点查看相似文书分析。</p>
       </aside>
     </section>
+    </template>
   </div>
 </template>
 
