@@ -516,7 +516,8 @@
         </div>
       </template>
       <template #footer>
-        <el-button @click="practiceResultVisible = false">返回继续修改</el-button>
+        <el-button v-if="practiceResult?.issues?.length && practiceResult.totalScore < 100" @click="practiceResultVisible = false">订正错题</el-button>
+        <el-button v-else @click="router.push('/learning/cases')">练习其他案例</el-button>
         <el-button type="primary" @click="practiceResultVisible = false; switchMode('XRAY')">进入说理透视镜对照标准 →</el-button>
       </template>
     </el-dialog>

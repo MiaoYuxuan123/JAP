@@ -1,7 +1,10 @@
 <template>
   <div class="mf-task-hub">
     <header class="mf-hub-header">
-      <h1 class="mf-page-title">全校协同标注任务总览</h1>
+      <div>
+        <h1 class="mf-page-title">协同标注</h1>
+        <p class="muted" style="margin: 6px 0 0">查看和管理全校的协同标注任务。</p>
+      </div>
     </header>
 
     <section class="mf-quick-bar">

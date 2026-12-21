@@ -6,13 +6,17 @@ import edu.nju.jap.model.po.Task;
 import edu.nju.jap.model.po.TaskMember;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 
 @Component
 public class DeadlineReminderScheduler {
+    private final TaskScheduler scheduler;
     private static final Logger log = LoggerFactory.getLogger(DeadlineReminderScheduler.class);
 
     private final TaskMapper taskMapper;
@@ -20,13 +24,19 @@ public class DeadlineReminderScheduler {
     private final MessageService messageService;
 
     public DeadlineReminderScheduler(TaskMapper taskMapper, TaskMemberMapper taskMemberMapper,
-                                     MessageService messageService) {
+                                     MessageService messageService, TaskScheduler scheduler) {
+        this.scheduler = scheduler;
         this.taskMapper = taskMapper;
         this.taskMemberMapper = taskMemberMapper;
         this.messageService = messageService;
     }
 
-    @Scheduled(initialDelay = 0, fixedDelay = 30 * 60 * 1000)
+    // ApplicationRunner 完成建表后再启动周期检查。
+    @EventListener(ApplicationReadyEvent.class)
+    public void start() {
+        scheduler.scheduleWithFixedDelay(this::sendDeadlineReminders, Duration.ofMinutes(30));
+    }
+
     public void sendDeadlineReminders() {
         sendSegDeadlineReminders();
         sendAnnotDeadlineReminders();

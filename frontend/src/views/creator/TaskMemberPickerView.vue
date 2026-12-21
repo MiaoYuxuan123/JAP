@@ -71,7 +71,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElTable, ElTableColumn } from 'element-plus'
 import client from '../../api/client'
 import { loadTaskCreateDraft, saveTaskCreateDraft } from '../../utils/taskCreateDraft'
 import { loadTaskUpdateDraft, saveTaskUpdateDraft } from '../../utils/taskUpdateDraft'

@@ -53,6 +53,7 @@
 </template>
 
 <script setup>
+import { ElTable, ElTableColumn } from 'element-plus'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { navigateBackFromGuide } from '../utils/navigationReturn'

@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox, ElTable, ElTableColumn } from 'element-plus'
 import client from '../api/client'
 import { useRequest } from './shared'
 
@@ -10,8 +10,15 @@ const membersLoading = ref(false), loadedClassId = ref(null), memberBusy = ref(f
 let memberRequestSeq = 0
 const creating = ref(false), editingId = ref(null)
 const memberPage = ref(1), memberPageSize = 10
-const pagedMembers = computed(() => members.value.slice((memberPage.value - 1) * memberPageSize, memberPage.value * memberPageSize))
-watch(() => members.value.length, n => { const max = Math.max(1, Math.ceil(n / memberPageSize)); if (memberPage.value > max) memberPage.value = max })
+const roster = ref(null)
+const rosterSearch = ref('')
+const filteredMembers = computed(() => {
+  const term = rosterSearch.value.trim().toLowerCase()
+  return members.value.filter(m => `${m.realName} ${m.username}`.toLowerCase().includes(term))
+})
+watch(rosterSearch, () => { memberPage.value = 1 })
+const pagedMembers = computed(() => filteredMembers.value.slice((memberPage.value - 1) * memberPageSize, memberPage.value * memberPageSize))
+watch(() => filteredMembers.value.length, n => { const max = Math.max(1, Math.ceil(n / memberPageSize)); if (memberPage.value > max) memberPage.value = max })
 const form = reactive({ name: '', joinCode: '', id: null })
 const codePattern = /^[A-Za-z0-9]{4,32}$/
 
@@ -68,6 +75,9 @@ async function load() {
 }
 async function select(c) {
   selected.value = c
+  keyword.value = ''
+  rosterSearch.value = ''
+  nextTick(() => roster.value?.scrollIntoView({ block: 'start' }))
   studentId.value = null
   memberPage.value = 1
   await loadClassMembers(c.id)
@@ -106,7 +116,7 @@ async function save() {
     cancelEdit()
     ElMessage.success(created ? '班级已创建，加入码显示在班级卡片上' : '班级已保存')
   })
-  await load()
+  if (!error.value) await load()
 }
 
 async function toggleArchive(c) {
@@ -124,7 +134,7 @@ async function toggleArchive(c) {
     await client.put(`/teaching/classes/${c.id}`, { name: c.name, joinCode: c.joinCode || '', archived: nextArchived })
     ElMessage.success(nextArchived ? '班级已归档（历史记录已保留）' : '班级已恢复')
   })
-  await load()
+  if (!error.value) await load()
 }
 
 async function removeClass(c) {
@@ -137,7 +147,7 @@ async function removeClass(c) {
     if (editingId.value === c.id) cancelEdit()
     ElMessage.success('班级已删除')
   })
-  await load()
+  if (!error.value) await load()
 }
 
 async function copyCode(value) {
@@ -165,6 +175,7 @@ async function copyCode(value) {
 
 async function find() {
   if (!selected.value) return
+  studentId.value = null
   await loadClassMembers(selected.value.id)
 }
 
@@ -177,7 +188,7 @@ async function add() {
   try {
     await client.post(`/teaching/classes/${targetClassId}/members`, { userId: targetStudentId })
     if (selected.value?.id === targetClassId) studentId.value = null
-    ElMessage.success('学生已添加；已发布任务可在任务管理中补发')
+    ElMessage.success('学生已添加；已发布任务可在教学任务中补发')
     await load()
   } catch (e) {
     memberError.value = e.response?.data?.message || '添加学生失败，请重试'
@@ -186,9 +197,15 @@ async function add() {
   }
 }
 
-async function remove(id) {
+async function remove(row) {
   if (!rosterReady.value || memberBusy.value) return
   const targetClassId = selected.value.id
+  const id = row.id
+  try {
+    await ElMessageBox.confirm(`将“${row.realName || row.username}”移出“${selected.value.name}”？已发布的任务和提交记录会保留。`,
+      '移出学生', { type: 'warning', confirmButtonText: '移出班级', cancelButtonText: '取消' })
+  } catch { return }
+  if (selected.value?.id !== targetClassId) return
   memberBusy.value = true
   memberError.value = ''
   try {
@@ -212,7 +229,7 @@ onMounted(load)
       </div>
       <el-button type="primary" @click="startCreate">创建班级</el-button>
     </header>
-    <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载</el-button></p>
 
     <div class="class-manage-grid">
       <article v-if="creating" class="teaching-card class-editor">
@@ -235,7 +252,7 @@ onMounted(load)
         </el-form>
       </article>
 
-      <article v-for="c in classes" :key="c.id" class="teaching-card class-manage-card" :class="{ 'is-archived': c.archived }">
+      <article v-for="c in classes" :key="c.id" class="teaching-card class-manage-card" :class="{ 'is-archived': c.archived, 'is-selected': selected?.id === c.id }">
         <template v-if="editingId === c.id">
           <h2>编辑班级</h2>
           <el-form label-position="top" @submit.prevent="save">
@@ -276,27 +293,34 @@ onMounted(load)
           </div>
         </template>
       </article>
-      <div v-if="!classes.length && !creating" class="teaching-card teaching-empty">先创建一个班级，再把加入码发给学生。</div>
+      <div v-if="!busy && !error && !classes.length && !creating" class="teaching-card teaching-empty">先创建一个班级，再把加入码发给学生。</div>
     </div>
 
-    <section v-if="selected" class="teaching-card" v-loading="membersLoading || memberBusy">
+    <section v-if="selected" ref="roster" class="teaching-card roster" v-loading="membersLoading || memberBusy">
       <div class="teaching-heading">
         <div>
-          <h2>{{ selected.name }} · 学生名单（{{ rosterReady ? members.length : '加载中' }}）</h2>
+          <h2>{{ selected.name }} · 学生名单（{{ rosterReady ? members.length : memberError ? '加载失败' : '加载中' }}）</h2>
           <p v-if="selected.archived" class="muted">该班级已归档，当前仅可查看名单；恢复班级后可继续增删学生。</p>
         </div>
       </div>
-      <p v-if="memberError" class="teaching-error" role="alert">{{ memberError }}</p>
+      <p v-if="memberError" class="teaching-error" role="alert">{{ memberError }}
+        <el-button link type="primary" @click="find">刷新名单</el-button>
+      </p>
+      <p v-if="!selected.archived" class="roster-note">新成员需要补发以前的任务。<RouterLink :to="{ path: '/teaching/tasks', query: { classId: selected.id, status: 'active' } }">查看进行中的任务</RouterLink>，在「管理」中选择「补发给新成员」。</p>
 
       <form v-if="!selected.archived" class="teaching-actions" @submit.prevent="find">
-        <el-input v-model="keyword" clearable placeholder="按姓名或账号过滤学生" aria-label="学生姓名或账号" style="max-width:240px" />
-        <el-button native-type="submit" :disabled="membersLoading">刷新列表</el-button>
-        <el-select v-model="studentId" filterable clearable :disabled="!rosterReady" placeholder="直接选择待添加的学生" style="width:260px">
+        <el-input v-model="keyword" clearable @clear="find" @input="studentId = null" placeholder="按姓名或账号查找新成员" aria-label="学生姓名或账号" style="max-width:240px" />
+        <el-button native-type="submit" :disabled="membersLoading">查找学生</el-button>
+        <el-select v-model="studentId" filterable clearable :disabled="!rosterReady" placeholder="选择待添加的学生" no-data-text="没有可添加的学生，请更换关键词" style="width:260px">
           <el-option v-for="u in availableStudents" :key="u.id" :label="`${u.realName}（${u.username}）`" :value="u.id" />
         </el-select>
         <el-button type="primary" :disabled="!rosterReady || !studentId || memberBusy" @click="add">添加到班级</el-button>
       </form>
-      <el-table :data="rosterReady ? pagedMembers : []" style="margin-top:20px">
+      <div class="roster-filter">
+        <el-input v-model="rosterSearch" clearable placeholder="在班内查找姓名或账号" aria-label="筛选班内学生" style="max-width:260px" />
+        <span v-if="rosterReady" role="status">显示 {{ filteredMembers.length }} / {{ members.length }} 人</span>
+      </div>
+      <el-table :empty-text="rosterSearch ? '没有匹配的班内学生' : '暂无班级成员'" :data="rosterReady ? pagedMembers : []" style="margin-top:20px">
         <el-table-column prop="realName" label="姓名" />
         <el-table-column prop="username" label="账号" />
         <el-table-column label="任务完成">
@@ -304,11 +328,11 @@ onMounted(load)
         </el-table-column>
         <el-table-column label="操作" width="120">
           <template #default="{ row }">
-            <el-button text type="danger" :disabled="selected.archived || !rosterReady || memberBusy" @click="remove(row.id)">移出班级</el-button>
+            <el-button text type="danger" :disabled="selected.archived || !rosterReady || memberBusy" @click="remove(row)">移出班级</el-button>
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination v-if="members.length" v-model:current-page="memberPage" :page-size="memberPageSize" :total="members.length" layout="prev, pager, next, jumper" background class="teaching-pager" style="margin-top:14px" />
+      <el-pagination v-if="filteredMembers.length > memberPageSize" v-model:current-page="memberPage" :page-size="memberPageSize" :total="filteredMembers.length" layout="prev, pager, next" :pager-count="5" background class="teaching-pager" style="margin-top:14px" />
     </section>
   </div>
 </template>
@@ -327,4 +351,9 @@ onMounted(load)
   background: #f8f9fa;
   border-style: dashed;
 }
+.class-manage-card.is-selected { border-color: #2465c2; box-shadow: inset 0 0 0 1px #2465c2; }
+.roster { scroll-margin-top: 84px; }
+.roster-note { color: #475569; font-size: 14px; }
+.roster-note a { color: #174ea6; }
+.roster-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 18px; border-top: 1px solid #e2e8f0; margin-top: 18px; color: #475569; font-size: 13px; }
 </style>

@@ -18,7 +18,7 @@ const links = computed(() => admin.value ? [
 ] : teacher.value ? [
   ['/teaching', '首页', Home], ['/tasks', '协同标注', MessagesSquare], ['/teaching/materials', '案例库', Library], ['/teaching/tasks', '任务管理', ClipboardList], ['/teaching/classes', '班级与学生', Users], guideLink, ['/account', '个人中心', UserRound]
 ] : [
-  ['/learning', '首页', Home], ['/tasks', '协同标注', MessagesSquare], ['/learning/cases', '案例库', Library], ['/learning/tasks', '我的任务', ClipboardList], guideLink, ['/account', '个人中心', UserRound]
+  ['/learning', '首页', Home], ['/tasks', '协同标注', MessagesSquare], ['/learning/cases', '案例库', Library], ['/learning/tasks', '我的任务', ClipboardList], ['/learning/mistakes', '错题复习', BookOpen], guideLink, ['/account', '个人中心', UserRound]
 ])
 const exactNav = new Set(['/learning', '/teaching', '/learn', '/teach'])
 const focused = computed(() => Boolean(route.meta.fullscreen || route.meta.immersive))

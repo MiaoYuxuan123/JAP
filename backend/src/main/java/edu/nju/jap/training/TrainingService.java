@@ -21,6 +21,10 @@ import java.util.stream.Collectors;
 @Profile("!test")
 public class TrainingService implements ApplicationRunner {
 
+    // 新旧表的案例编号排序规则可能不同。两侧按连接字符集转换，长度与 case_code 定义一致。
+    public static final String ATTEMPT_CASE_JOIN =
+            " JOIN training_case_meta m ON CAST(m.case_code AS CHAR(32)) = CAST(a.case_code AS CHAR(32)) ";
+
     private final DataSource dataSource;
     private final ObjectMapper objectMapper;
 
@@ -173,6 +177,11 @@ public class TrainingService implements ApplicationRunner {
         return data;
     }
 
+    public Map<String,Object> reviewStandard(String caseCode) {
+        var detail = getCaseDetailInternal(caseCode, "XRAY");
+        return Map.of("propositions",detail.get("propositions"), "relations",detail.get("relations"));
+    }
+
     private Map<String, Object> getCaseDetailInternal(String caseCode, String mode) {
         String sql = "SELECT m.*, g.title, g.extracted_text " +
                 "FROM training_case_meta m " +
@@ -234,7 +243,9 @@ public class TrainingService implements ApplicationRunner {
             out.put("tasks", tasks);
             out.put("myAttempts", myAttempts);
             out.put("capabilityProfile", buildCapabilityProfile(conn, user.id));
-            out.put("teacherStats", buildTeacherStats(conn));
+            if ("admin".equals(user.role) || user.canCreateTask) {
+                out.put("teacherStats", buildTeacherStats(conn));
+            }
         } catch (SQLException ex) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "加载实训总览失败: " + ex.getMessage());
         }
@@ -307,7 +318,7 @@ public class TrainingService implements ApplicationRunner {
         String sql = "SELECT a.*, u.real_name, u.username, m.subtitle, m.category, m.difficulty, m.dispute_focus, m.learning_goal, m.teacher_note, m.gold_annotation_id, g.title AS case_title, g.extracted_text " +
                 "FROM training_attempt a " +
                 "JOIN sys_user u ON u.id = a.user_id " +
-                "JOIN training_case_meta m ON m.case_code = a.case_code " +
+                ATTEMPT_CASE_JOIN +
                 "JOIN global_document g ON g.id = m.global_doc_id " +
                 "WHERE a.id = ?";
         try (Connection conn = dataSource.getConnection();
@@ -1019,7 +1030,7 @@ public class TrainingService implements ApplicationRunner {
         List<Map<String, Object>> out = new ArrayList<>();
         String sql = "SELECT t.*, g.title AS case_title, m.category, m.difficulty, m.estimated_minutes, m.proposition_count, m.relation_count " +
                 "FROM training_assignment_task t " +
-                "JOIN training_case_meta m ON m.case_code = t.case_code " +
+                "JOIN training_case_meta m ON CAST(m.case_code AS CHAR(32)) = CAST(t.case_code AS CHAR(32)) " +
                 "JOIN global_document g ON g.id = m.global_doc_id " +
                 "ORDER BY t.id ASC";
         try (PreparedStatement ps = conn.prepareStatement(sql);
@@ -1042,23 +1053,30 @@ public class TrainingService implements ApplicationRunner {
                 item.put("propositionCount", rs.getInt("proposition_count"));
                 item.put("relationCount", rs.getInt("relation_count"));
 
-                try (PreparedStatement ups = conn.prepareStatement(
-                        "SELECT COUNT(*), COALESCE(MAX(total_score), 0), MAX(id) FROM training_attempt WHERE user_id = ? AND case_code = ?")) {
+                // 同一案例的练习模式各自独立，是否需要再练取决于最新一次作答。
+                item.put("allowRetry", rs.getBoolean("allow_retry"));
+                try (PreparedStatement ups = conn.prepareStatement("""
+                        SELECT id,total_score,COUNT(*) OVER () AS attempts,MAX(total_score) OVER () AS best_score
+                        FROM training_attempt WHERE user_id=? AND case_code=? AND training_mode=?
+                        ORDER BY id DESC LIMIT 1
+                        """)) {
                     ups.setLong(1, userId);
                     ups.setString(2, caseCode);
+                    ups.setString(3, rs.getString("training_mode"));
                     try (ResultSet urs = ups.executeQuery()) {
-                        if (urs.next()) {
-                            int cnt = urs.getInt(1);
-                            item.put("attemptCount", cnt);
-                            item.put("bestScore", urs.getInt(2));
-                            item.put("latestAttemptId", urs.getObject(3));
-                            item.put("status", cnt > 0 ? "已完成" : "待实训");
-                        }
+                        boolean submitted = urs.next();
+                        item.put("attemptCount", submitted ? urs.getInt("attempts") : 0);
+                        item.put("bestScore", submitted ? urs.getInt("best_score") : 0);
+                        item.put("latestAttemptId", submitted ? urs.getLong("id") : null);
+                        item.put("latestScore", submitted ? urs.getInt("total_score") : null);
+                        item.put("status", submitted ? "已完成" : "待实训");
                     }
                 }
                 try (PreparedStatement cps = conn.prepareStatement(
-                        "SELECT COUNT(DISTINCT user_id), COALESCE(AVG(total_score), 0) FROM training_attempt WHERE case_code = ?")) {
+                        "SELECT COUNT(*), COALESCE(AVG(total_score), 0) FROM training_attempt WHERE id IN " +
+                        "(SELECT MAX(id) FROM training_attempt WHERE case_code=? AND training_mode=? GROUP BY user_id)")) {
                     cps.setString(1, caseCode);
+                    cps.setString(2, rs.getString("training_mode"));
                     try (ResultSet crs = cps.executeQuery()) {
                         if (crs.next()) {
                             item.put("completedStudents", crs.getInt(1));
@@ -1104,7 +1122,7 @@ public class TrainingService implements ApplicationRunner {
         List<Map<String, Object>> list = new ArrayList<>();
         String sql = "SELECT a.id, a.case_code, a.attempt_no, a.training_mode, a.total_score, a.element_score, a.relation_score, a.structure_score, a.reflection_note, a.teacher_comment, a.submitted_at, g.title AS case_title " +
                 "FROM training_attempt a " +
-                "JOIN training_case_meta m ON m.case_code = a.case_code " +
+                ATTEMPT_CASE_JOIN +
                 "JOIN global_document g ON g.id = m.global_doc_id " +
                 "WHERE a.user_id = ? ORDER BY a.id DESC LIMIT ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -1197,9 +1215,9 @@ public class TrainingService implements ApplicationRunner {
             }
         }
 
-        String sql = "SELECT a.id, a.case_code, a.element_score, a.relation_score, a.structure_score, a.diff_report_json, g.title AS case_title " +
+        String sql = "SELECT a.id, a.case_code, a.training_mode, a.element_score, a.relation_score, a.structure_score, a.diff_report_json, g.title AS case_title " +
                 "FROM training_attempt a " +
-                "JOIN training_case_meta m ON m.case_code = a.case_code " +
+                ATTEMPT_CASE_JOIN +
                 "JOIN global_document g ON g.id = m.global_doc_id " +
                 "WHERE a.user_id = ? ORDER BY a.id DESC";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -1207,9 +1225,14 @@ public class TrainingService implements ApplicationRunner {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     attemptCount++;
-                    elemSum += rs.getInt("element_score"); elemCount++;
-                    relSum += rs.getInt("relation_score"); relCount++;
-                    structSum += rs.getInt("structure_score"); structCount++;
+                    String mode = rs.getString("training_mode");
+                    if (!"RELATION_PUZZLE".equals(mode)) {
+                        elemSum += rs.getInt("element_score"); elemCount++;
+                    }
+                    if (!"ELEMENT_QUIZ".equals(mode)) {
+                        relSum += rs.getInt("relation_score"); relCount++;
+                        structSum += rs.getInt("structure_score"); structCount++;
+                    }
                     if (mistakes.size() < 8) {
                         try {
                             Map<String, Object> diff = objectMapper.readValue(rs.getString("diff_report_json"), new TypeReference<>() {});
@@ -1308,6 +1331,32 @@ public class TrainingService implements ApplicationRunner {
             // Teaching tables may not exist in minimal unit-test profiles.
         }
 
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT p.mode,p.material_id,m.seed_code,p.label_score,p.relation_score,p.segment_score
+                FROM practice_attempt p LEFT JOIN teaching_material m ON m.id=p.material_id WHERE p.user_id=?
+                """)) {
+            ps.setLong(1,userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    attemptCount++;
+                    String seed = rs.getString("seed_code");
+                    completedCaseKeys.add(seed == null ? "MAT:" + rs.getLong("material_id") : "SEED:" + seed);
+                    String mode = rs.getString("mode");
+                    if ("ELEMENT_QUIZ".equals(mode) || "FULL_GRAPH".equals(mode)) {
+                        elemSum += rs.getInt("label_score"); elemCount++;
+                    }
+                    if ("RELATION_PUZZLE".equals(mode) || "FULL_GRAPH".equals(mode)) {
+                        relSum += rs.getInt("relation_score"); relCount++;
+                    }
+                    if ("SEGMENTATION".equals(mode) || "FULL_GRAPH".equals(mode)) {
+                        structSum += rs.getInt("segment_score"); structCount++;
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            if (!"42S02".equals(ex.getSQLState()) && !"42S04".equals(ex.getSQLState())) throw ex;
+        }
+
         int elemAvg = elemCount == 0 ? 0 : (int) Math.round(elemSum / elemCount);
         int relAvg = relCount == 0 ? 0 : (int) Math.round(relSum / relCount);
         int structAvg = structCount == 0 ? 0 : (int) Math.round(structSum / structCount);
@@ -1318,6 +1367,9 @@ public class TrainingService implements ApplicationRunner {
         profile.put("attemptCount", attemptCount);
         profile.put("completedCases", completedCaseKeys.size());
         profile.put("totalCases", totalCases);
+        profile.put("elementSamples", elemCount);
+        profile.put("relationSamples", relCount);
+        profile.put("structureSamples", structCount);
         profile.put("elementCapability", elemAvg);
         profile.put("relationCapability", relAvg);
         profile.put("structureCapability", structAvg);
@@ -1326,7 +1378,13 @@ public class TrainingService implements ApplicationRunner {
         return profile;
     }
 
-    @SuppressWarnings("unchecked")
+    private static final String LATEST_TRAINING = """
+        FROM training_attempt a JOIN (
+            SELECT MAX(id) latest_id, COUNT(*) attempts FROM training_attempt
+            GROUP BY user_id, case_code, training_mode
+        ) latest ON latest.latest_id=a.id
+        """;
+
     private Map<String, Object> buildTeacherStats(Connection conn) throws SQLException {
         Map<String, Object> stats = new LinkedHashMap<>();
         int totalStudents = 0;
@@ -1340,7 +1398,7 @@ public class TrainingService implements ApplicationRunner {
         double avgScore = 0, avgElem = 0, avgRel = 0;
         try (Statement st = conn.createStatement();
              ResultSet rs = st.executeQuery(
-                     "SELECT COUNT(DISTINCT user_id), COUNT(*), COALESCE(AVG(total_score),0), COALESCE(AVG(element_score),0), COALESCE(AVG(relation_score),0) FROM training_attempt")) {
+                     "SELECT COUNT(DISTINCT user_id), SUM(latest.attempts), COALESCE(AVG(total_score),0), COALESCE(AVG(element_score),0), COALESCE(AVG(relation_score),0) " + LATEST_TRAINING)) {
             if (rs.next()) {
                 activeStudents = rs.getInt(1);
                 totalAttempts = rs.getInt(2);
@@ -1351,11 +1409,32 @@ public class TrainingService implements ApplicationRunner {
         }
 
         Map<String, Integer> confusionCounter = new LinkedHashMap<>();
+        // 先确定最新答卷，再排除满分。先排除会把订正前的旧错误重新算进来。
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT a.diff_report_json " + LATEST_TRAINING +
+                     " WHERE a.total_score < 100 AND a.training_mode <> 'RELATION_PUZZLE' ORDER BY a.id DESC")) {
+            while (rs.next()) {
+                String json = rs.getString("diff_report_json");
+                if (json == null || json.isBlank()) continue;
+                try {
+                    var diff = objectMapper.readTree(json);
+                    if (diff == null || !diff.path("confusions").isArray()) continue;
+                    for (var c : diff.path("confusions")) {
+                        if (!c.hasNonNull("studentTag") || !c.hasNonNull("goldTag")) continue;
+                        String key = c.get("studentTag").asText() + " 误判为 → 标准 " + c.get("goldTag").asText();
+                        confusionCounter.merge(key, 1, Integer::sum);
+                    }
+                } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+                    // 跳过无法解析的旧报告，保留其提交记录。
+                }
+            }
+        }
+
         List<Map<String, Object>> recentSubmissions = new ArrayList<>();
-        String sql = "SELECT a.id, a.case_code, a.training_mode, a.attempt_no, a.total_score, a.element_score, a.relation_score, a.teacher_comment, a.submitted_at, a.diff_report_json, u.real_name, g.title AS case_title " +
+        String sql = "SELECT a.id, a.case_code, a.training_mode, a.attempt_no, a.total_score, a.element_score, a.relation_score, a.teacher_comment, a.submitted_at, u.real_name, g.title AS case_title " +
                 "FROM training_attempt a " +
                 "JOIN sys_user u ON u.id = a.user_id " +
-                "JOIN training_case_meta m ON m.case_code = a.case_code " +
+                ATTEMPT_CASE_JOIN +
                 "JOIN global_document g ON g.id = m.global_doc_id " +
                 "ORDER BY a.id DESC LIMIT 20";
         try (PreparedStatement ps = conn.prepareStatement(sql);
@@ -1374,16 +1453,6 @@ public class TrainingService implements ApplicationRunner {
                 row.put("teacherComment", rs.getString("teacher_comment"));
                 row.put("submittedAt", rs.getTimestamp("submitted_at") == null ? "" : rs.getTimestamp("submitted_at").toString().substring(0, 16));
                 recentSubmissions.add(row);
-
-                try {
-                    Map<String, Object> diff = objectMapper.readValue(rs.getString("diff_report_json"), new TypeReference<>() {});
-                    List<Map<String, Object>> confs = (List<Map<String, Object>>) diff.getOrDefault("confusions", List.of());
-                    for (Map<String, Object> c : confs) {
-                        String key = c.get("studentTag") + " 误判为 → 标准 " + c.get("goldTag");
-                        confusionCounter.merge(key, 1, Integer::sum);
-                    }
-                } catch (Exception ignored) {
-                }
             }
         }
 

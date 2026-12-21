@@ -11,9 +11,34 @@ public class TeachingMaterialService {
     final TeachingStore s;
     public TeachingMaterialService(TeachingStore s){this.s=s;}
     public List<Map<String,Object>> list(User u){
-        String access=admin(u)?"1=1":teacher(u)?"(published=1 OR owner_id="+u.id+")":"published=1";
-        var rows=s.list("SELECT id,owner_id,title,case_no,tags_json,published,archived,revision,seed_code FROM teaching_material WHERE "+access+" ORDER BY id");
-        for(var r:rows){r.put("tags",s.strings(r.remove("tagsJson")));r.put("published",yes(r.get("published")));r.put("archived",yes(r.get("archived")));r.put("canEdit",admin(u)||teacher(u)&&num(r.get("ownerId"))==u.id);r.put("studied",hasStudied(u,num(r.get("id"))));}return rows;
+        return list(u, false);
+    }
+    // 目录只返回题型所需的数量。检索和图谱在同一次查询内额外读取正文。
+    List<Map<String,Object>> list(User u, boolean corpus) {
+        String access = admin(u) ? "1=1" : teacher(u)
+            ? "(m.owner_id="+u.id+" OR (m.published=1 AND m.archived=0))"
+            : "m.published=1 AND m.archived=0";
+        boolean includeCounts = corpus || teacher(u);
+        var rows=s.list("SELECT m.id,m.owner_id,m.title,m.case_no,m.tags_json,m.published,m.archived,m.revision,m.seed_code," +
+            "CASE WHEN study.material_id IS NULL THEN 0 ELSE 1 END studied" +
+            (corpus ? ",m.body" : "") + (includeCounts ? ",m.standard_json" : "") +
+            " FROM teaching_material m LEFT JOIN teaching_study study ON study.material_id=m.id AND study.user_id=?" +
+            " WHERE "+access+(corpus ? " AND m.archived=0" : "")+" ORDER BY m.id",u.id);
+        for (var row : rows) {
+            row.put("tags",s.strings(row.remove("tagsJson")));
+            row.put("published",yes(row.get("published")));
+            row.put("archived",yes(row.get("archived")));
+            row.put("studied",yes(row.get("studied")));
+            row.put("canEdit",admin(u)||teacher(u)&&num(row.get("ownerId"))==u.id);
+            if (includeCounts) {
+                var standard=s.map(row.remove("standardJson"));
+                int count=TeachingGrader.rows(standard.get("propositions")).size();
+                row.put("propCount",count);
+                row.put("relCount",TeachingGrader.rows(standard.get("relations")).size());
+                row.put("hasStandard",count>0);
+            }
+        }
+        return rows;
     }
     public Map<String,Object> detail(User u,long id){
         var r=s.one("SELECT * FROM teaching_material WHERE id=?",id);
@@ -30,12 +55,16 @@ public class TeachingMaterialService {
     }
     boolean hasStudied(User u,long id){return s.db.queryForObject("SELECT COUNT(*) FROM teaching_study WHERE user_id=? AND material_id=?",Integer.class,u.id,id)>0;}
     @Transactional public Map<String,Object> practice(User u,long id,Map<String,Object> b){
+        s.one("SELECT id FROM teaching_material WHERE id=? FOR UPDATE",id);
         var m=detail(u,id);
         var standard=s.map(m.get("standard"));
         if(TeachingGrader.rows(standard.get("propositions")).isEmpty())throw error(400,"该案例尚未配置标准答案，暂不支持自动对标");
         String rawMode=str(b,"trainingMode").toUpperCase(Locale.ROOT);
         if("RELATION_PUZZLE".equals(rawMode)&&TeachingGrader.rows(standard.get("relations")).isEmpty())
             throw error(400,"该案例尚未配置标准论证关系，暂不支持关系拼图练习");
+        if (!Set.of("ELEMENT_QUIZ","LABEL","FULL_GRAPH","RELATION_PUZZLE","SEGMENTATION").contains(rawMode))
+            throw error(400,"无效的练习模式");
+        if ("LABEL".equals(rawMode)) rawMode="ELEMENT_QUIZ";
         String gradeMode=switch(rawMode){
             case "ELEMENT_QUIZ","LABEL"->"LABEL";
             case "SEGMENTATION"->"SEGMENTATION";
@@ -56,6 +85,14 @@ public class TeachingMaterialService {
             report.put("rule","关系拼图自选练习：按论证关系拓扑匹配度评分");
         }
         if(!teacher(u)){
+            int version=s.db.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM practice_attempt WHERE user_id=? AND material_id=? AND mode=?",Integer.class,u.id,id,rawMode);
+            long attempt=s.insert("""
+                INSERT INTO practice_attempt(user_id,material_id,mode,title,version,body,standard_json,answer_json,
+                    report_json,total_score,label_score,relation_score,segment_score) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """,u.id,id,rawMode,m.get("title"),version,m.get("body"),s.write(standard),s.write(answer),
+                s.write(report),report.get("totalScore"),report.get("labelScore"),report.get("relationScore"),report.get("segmentScore"));
+            report.put("practiceId",attempt);
+            report.put("version",version);
             if(s.db.queryForObject("SELECT COUNT(*) FROM teaching_study WHERE user_id=? AND material_id=?",Integer.class,u.id,id)==0)
                 s.db.update("INSERT INTO teaching_study(user_id,material_id) VALUES(?,?)",u.id,id);
         }
@@ -68,10 +105,13 @@ public class TeachingMaterialService {
         var tags=s.strings(b.getOrDefault("tags",List.of()));var standard=s.map(b.getOrDefault("standard",Map.of()));
         TeachingGrader.validateStandard(body,standard);
         if(yes(b.get("published"))&&TeachingGrader.rows(standard.get("propositions")).isEmpty())throw error(400,"发布示范案例前请设置标准命题");
-        if(id==null)id=s.insert("INSERT INTO teaching_material(owner_id,title,case_no,body,tags_json,standard_json,published) VALUES(?,?,?,?,?,?,?)",u.id,title,caseNo,body,s.write(tags),s.write(standard),yes(b.get("published"))?1:0);
+        if(id==null)id=s.insert("INSERT INTO teaching_material(owner_id,title,case_no,body,tags_json,standard_json,published,archived) VALUES(?,?,?,?,?,?,?,?)",u.id,title,caseNo,body,s.write(tags),s.write(standard),yes(b.get("published"))?1:0,yes(b.get("archived"))?1:0);
         else {
             var old=s.one("SELECT * FROM teaching_material WHERE id=? FOR UPDATE",id);owner(u,old.get("ownerId"));
             if(b.containsKey("revision")&&num(b.get("revision"))!=num(old.get("revision")))throw error(409,"素材已被更新，请刷新后重试");
+            if (!body.equals(old.get("body"))) {
+                s.db.update("UPDATE teaching_material SET gold_task_id=NULL,gold_document_id=NULL WHERE id=?",id);
+            }
             s.db.update("UPDATE teaching_material SET title=?,case_no=?,body=?,tags_json=?,standard_json=?,published=?,archived=?,revision=revision+1 WHERE id=?",title,caseNo,body,s.write(tags),s.write(standard),yes(b.get("published"))?1:0,yes(b.get("archived"))?1:0,id);
         }
         return detail(u,id);
@@ -91,8 +131,8 @@ public class TeachingMaterialService {
         owner(u,row.get("ownerId"));
         if(str(row,"body").isBlank())throw error(400,"请先保存案例正文，再编写标准答案");
         if(row.get("goldTaskId")!=null && row.get("goldDocumentId")!=null){
-            int existing=s.db.queryForObject("SELECT COUNT(*) FROM task_document WHERE id=? AND task_id=?",Integer.class,row.get("goldDocumentId"),row.get("goldTaskId"));
-            if(existing>0)return Map.of("taskId",num(row.get("goldTaskId")),"dataId",num(row.get("goldDocumentId")));
+            if (matchesDocument(row)) return Map.of("taskId",num(row.get("goldTaskId")),
+                "dataId",num(row.get("goldDocumentId")), "revision",num(row.get("revision")));
         }
         String goldTitle="标准答案："+str(row,"title"); if(goldTitle.length()>100) goldTitle=goldTitle.substring(0,100);
         String fileName=str(row,"title"); if(fileName.isBlank()) fileName="案例正文"; if(fileName.length()>255) fileName=fileName.substring(0,255);
@@ -100,14 +140,25 @@ public class TeachingMaterialService {
         s.db.update("INSERT INTO task_member(task_id,user_id,role_in_task) VALUES(?,?,'标注员')",taskId,u.id);
         long dataId=s.insert("INSERT INTO task_document(task_id,source_type,file_name,extracted_text,status) VALUES(?,'UPLOAD',?,?,'标注中')",taskId,fileName,str(row,"body"));
         s.db.update("UPDATE teaching_material SET gold_task_id=?,gold_document_id=? WHERE id=?",taskId,dataId,id);
-        return Map.of("taskId",taskId,"dataId",dataId);
+        return Map.of("taskId",taskId,"dataId",dataId,"revision",num(row.get("revision")));
     }
-    @Transactional public Map<String,Object> adoptGold(User u,long id){
+    private boolean matchesDocument(Map<String,Object> row) {
+        var documents=s.list("SELECT extracted_text FROM task_document WHERE id=? AND task_id=?",
+            row.get("goldDocumentId"),row.get("goldTaskId"));
+        return !documents.isEmpty() && str(row,"body").equals(documents.get(0).get("extractedText"));
+    }
+    @Transactional public Map<String,Object> adoptGold(User u,long id,Map<String,Object> expected){
         requireTeacher(u);
         var row=s.one("SELECT * FROM teaching_material WHERE id=? FOR UPDATE",id);
         owner(u,row.get("ownerId"));
         if(row.get("goldTaskId")==null||row.get("goldDocumentId")==null)throw error(400,"请先打开标注工作台编写标准答案");
         long taskId=num(row.get("goldTaskId")), docId=num(row.get("goldDocumentId"));
+        if (!matchesDocument(row) || (expected!=null && (
+                (expected.containsKey("dataId") && num(expected.get("dataId"))!=docId) ||
+                (expected.containsKey("taskId") && num(expected.get("taskId"))!=taskId) ||
+                (expected.containsKey("revision") && num(expected.get("revision"))!=num(row.get("revision")))))) {
+            throw error(409,"案例已更新，草稿已保留。请返回案例核对最新版本后再写入。");
+        }
         var annotations=s.list("SELECT id FROM annotation WHERE task_id=? AND document_id=? AND user_id=? AND record_type='ANNOTATION' ORDER BY (status='DRAFT'), id DESC",taskId,docId,u.id);
         if(annotations.isEmpty())throw error(400,"标注工作台还没有可写回的要素，请先划选并保存");
         long annotationId=num(annotations.get(0).get("id"));

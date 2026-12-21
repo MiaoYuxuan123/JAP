@@ -69,3 +69,18 @@ CREATE TABLE IF NOT EXISTS teaching_mistake_review (
  last_reviewed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  UNIQUE(user_id,assignment_id,assignment_case_id,diagnostic_key)
 );
+
+CREATE TABLE IF NOT EXISTS practice_attempt (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL, material_id BIGINT NOT NULL,
+ mode VARCHAR(32) NOT NULL, title VARCHAR(255) NOT NULL, version INT NOT NULL,
+ body LONGTEXT NOT NULL, standard_json LONGTEXT NOT NULL, answer_json LONGTEXT NOT NULL,
+ report_json LONGTEXT NOT NULL, total_score INT NOT NULL, label_score INT NOT NULL,
+ relation_score INT NOT NULL, segment_score INT NOT NULL, submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(user_id,material_id,mode,version)
+);
+CREATE TABLE IF NOT EXISTS practice_review (
+ user_id BIGINT NOT NULL, origin VARCHAR(16) NOT NULL, attempt_id BIGINT NOT NULL,
+ diagnostic_key VARCHAR(128) NOT NULL, topic VARCHAR(32) NOT NULL, attempt_count INT NOT NULL,
+ pass_count INT NOT NULL, last_passed INT NOT NULL, last_reviewed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(user_id,origin,attempt_id,diagnostic_key)
+);

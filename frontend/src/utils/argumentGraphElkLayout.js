@@ -469,10 +469,10 @@ function boundsFromNodes(nodes) {
   }
 }
 
-function buildManualGraph(propositions = [], relations = []) {
+function buildManualGraph(propositions = [], relations = [], includeUnlinked = false) {
   const rels = filterGraphRelations(propositions || [], relations || [])
   const visiblePropIds = collectVisiblePropIds(propositions || [], relations || [])
-  const visibleProps = (propositions || []).filter((p) => visiblePropIds.has(p.propId))
+  const visibleProps = (propositions || []).filter((p) => includeUnlinked || visiblePropIds.has(p.propId))
   if (!visibleProps.length && !rels.length) {
     return { nodes: [], edges: [], bounds: { width: 400, height: 220 } }
   }
@@ -726,7 +726,7 @@ function buildManualGraph(propositions = [], relations = []) {
 
   const represented = new Set(units.flatMap(unit => unit.nodes.filter(n => n.type === 'prop').map(n => n.data.stableId)))
   for (const [root, members] of groupedProps) {
-    if (members.length < 2 || represented.has(root)) continue
+    if ((!includeUnlinked && members.length < 2) || represented.has(root)) continue
     const unit = makePropUnit(members[0].propId)
     units.push(translateUnit(unit, GAP.padding, y))
     y += unit.height + GAP.component
@@ -1399,8 +1399,8 @@ function sectionToPoints(section) {
 /**
  * @returns {Promise<{ nodes: Array, edges: Array, bounds: object }>}
  */
-export async function layoutArgumentGraphWithElk(propositions, relations) {
-  return buildManualGraph(propositions, relations)
+export async function layoutArgumentGraphWithElk(propositions, relations, includeUnlinked = false) {
+  return buildManualGraph(propositions, relations, includeUnlinked)
 }
 
 export { buildManualGraph as buildElkGraph, pointsToSvgPath, sectionToPoints }

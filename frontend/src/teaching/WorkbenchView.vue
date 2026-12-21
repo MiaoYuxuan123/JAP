@@ -1,5 +1,7 @@
 <script setup>
+import { ElTable, ElTableColumn } from 'element-plus'
 import { computed, onMounted, ref, watch } from 'vue'
+import { isFullScore, taskContext } from './reportNavigation'
 import { useRoute, useRouter } from 'vue-router'
 import client from '../api/client'
 import GraphCanvas from '../components/GraphCanvas.vue'
@@ -42,14 +44,19 @@ const indexedCases = computed(() =>
 const pendingCaseCount = computed(() => allCases.value.filter((c) => c.status !== '已完成').length)
 const doneCaseCount = computed(() => allCases.value.filter((c) => c.status === '已完成').length)
 const allCasesSubmitted = computed(() => allCases.value.length > 0 && allCases.value.every((c) => c.status === '已完成'))
+const allFullScore = computed(() => allCasesSubmitted.value && allCases.value.every(c => isFullScore(c.score)))
 const someCaseSubmitted = computed(() => allCases.value.some((c) => c.status === '已完成'))
 
 const taskListPath = computed(() => {
+  if (['status', 'sort', 'q', 'page', 'classId'].some(key => route.query[key])) {
+    return { path: teacher ? '/teaching/tasks' : '/learning/tasks', query: route.query }
+  }
   if (teacher) return '/teaching/tasks'
   const t = task.value
   if (!t) return '/learning/tasks'
   if (t.status === '已完成' || allCasesSubmitted.value) return '/learning/tasks?status=completed'
-  if (t.archived || t.overdue) return '/learning/tasks?status=ended'
+  if (t.archived) return '/learning/tasks?status=archived'
+  if (t.overdue) return '/learning/tasks?status=ended'
   return '/learning/tasks?status=pending'
 })
 
@@ -58,6 +65,7 @@ const studentNoticeText = computed(() => {
   if (!t || teacher) return ''
   if (t.archived) return '所属班级已归档，当前仅可查看历史答卷'
   if (t.overdue) return '任务已截止，当前仅可查看历史答卷'
+  if (allFullScore.value) return ''
   if (!t.allowRetry && allCasesSubmitted.value) return '本任务不允许重复作答，可查看已提交的批改报告'
   if (!t.allowRetry && someCaseSubmitted.value) return '本任务不允许重复作答：已提交的文书仅可查看批改，未提交文书仍可作答'
   return ''
@@ -67,6 +75,7 @@ const studentPolicyHint = computed(() => {
   const t = task.value
   if (!t || teacher) return ''
   if (t.archived || t.overdue) return '仅可查看历史记录'
+  if (allFullScore.value) return '全部案例已获满分'
   if (t.allowRetry) return '允许多次提交'
   return allCasesSubmitted.value ? '已提交且不可重复作答' : '每份文书限提交一次'
 })
@@ -117,13 +126,17 @@ function goCaseWorkbench(c) {
   if (!t) return
   router.push({
     path: `/learn/assignment/${t.id}/cases/${c.id}`,
-    query: { mode: trainModeMap[t.mode] || 'FULL_GRAPH' }
+    query: { ...taskContext(route.query), mode: trainModeMap[t.mode] || 'FULL_GRAPH' }
   })
+}
+
+function reportLink(id) {
+  return { path: `/learning/submissions/${id}`, query: taskContext(route.query) }
 }
 
 function goCaseReport(c) {
   if (c.submissionId) {
-    router.push(`/learning/submissions/${c.submissionId}`)
+    router.push(reportLink(c.submissionId))
     return
   }
   goCaseWorkbench(c)
@@ -135,7 +148,8 @@ function caseStateMeta(c) {
   const hasScore = submitted && c.score != null
   const score = hasScore ? Math.max(0, Math.min(100, Number(c.score))) : 0
   const open = !t.archived && !t.overdue
-  const canRetry = open && Boolean(t.allowRetry)
+  const perfect = hasScore && isFullScore(score)
+  const canRetry = open && Boolean(t.allowRetry) && !perfect
 
   if (!submitted) {
     return {
@@ -156,13 +170,13 @@ function caseStateMeta(c) {
 
   if (hasScore && score >= 85) {
     return {
-      statusLabel: '已达标',
+      statusLabel: perfect ? '已完成' : '已达标',
       statusClass: 'status-done',
       scoreSubmitted: true,
       score,
       pct: score,
       tone: 'high',
-      hint: '已达标',
+      hint: perfect ? '已满分' : '已达标',
       primaryLabel: c.submissionId ? '查看批改' : '查看文书',
       primaryKind: c.submissionId ? 'report' : 'work',
       primaryExport: true,
@@ -212,26 +226,9 @@ function runCaseAction(c, kind) {
   }
 }
 
-// 教师端花名册：附带该学生该案例最新提交 ID
-const latestSubByUserCase = computed(() => {
-  const map = new Map()
-  for (const s of task.value?.submissions || []) {
-    const key = `${s.userId}:${s.assignmentCaseId || 0}`
-    if (!map.has(key)) map.set(key, s)
-  }
-  return map
-})
-
+// 成绩和答卷链接来自同一条最新提交，历史版本单独展示。
 const enrichedRoster = computed(() =>
-  (task.value?.roster || []).map((row) => {
-    const key = `${row.id}:${row.assignmentCaseId || 0}`
-    const sub = latestSubByUserCase.value.get(key)
-    return {
-      ...row,
-      submitted: row.totalScore != null,
-      latestSubmissionId: sub?.id || null
-    }
-  })
+  (task.value?.roster || []).map(row => ({ ...row, submitted: row.totalScore != null }))
 )
 
 const scopedRoster = computed(() => {
@@ -355,7 +352,7 @@ onMounted(load)
     <section v-if="task" class="mf-task-banner">
       <div class="mf-task-banner-left">
         <button type="button" class="mf-ghost-btn back-pill" @click="router.push(taskListPath)">
-          ← {{ teacher ? '返回任务管理' : '返回我的任务' }}
+          ← 返回教学任务
         </button>
 
         <div class="mf-task-head" style="margin-top: 4px">
@@ -385,7 +382,7 @@ onMounted(load)
       </div>
     </section>
 
-    <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载</el-button></p>
 
     <el-alert
       v-if="studentNoticeText"
@@ -471,7 +468,7 @@ onMounted(load)
             </el-table-column>
             <el-table-column label="操作" width="140">
               <template #default="{ row }">
-                <RouterLink v-if="row.latestSubmissionId" class="hub-link" :to="`/learning/submissions/${row.latestSubmissionId}`">
+                <RouterLink v-if="row.latestSubmissionId" class="hub-link" :to="reportLink(row.latestSubmissionId)">
                   查看答卷 / 评语 →
                 </RouterLink>
                 <span v-else class="muted">等待提交</span>
@@ -489,7 +486,7 @@ onMounted(load)
                 </div>
                 <div class="sub-history-right">
                   <strong class="score-num">{{ s.totalScore }} 分</strong>
-                  <RouterLink class="hub-link" :to="`/learning/submissions/${s.id}`">查看答卷 →</RouterLink>
+                  <RouterLink class="hub-link" :to="reportLink(s.id)">查看答卷 →</RouterLink>
                 </div>
               </div>
             </div>
@@ -643,7 +640,7 @@ onMounted(load)
                 </span>
               </div>
               <div class="sp-track" aria-hidden="true">
-                <span class="sp-goal-line" title="建议目标 85 分" />
+                <span v-if="!isFullScore(c.score)" class="sp-goal-line" title="建议目标 85 分" />
                 <div
                   class="sp-fill"
                   :class="`tone-${caseStateMeta(c).tone}`"
