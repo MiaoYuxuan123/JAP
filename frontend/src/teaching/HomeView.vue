@@ -225,16 +225,8 @@ const allMessagesVisible = ref(false)
 function toggleUnreadFilter() {
   noticeFilter.value = noticeFilter.value === 'unread' ? 'all' : 'unread'
 }
-function isStrongRelevant(m) {
-  if (m.type === 'TEACHING_COMMENT' && m.dataId) return true
-  const task = taskOf(m)
-  return m.type === 'TEACHING_REMINDER' && Boolean(task && !taskIsDone(task))
-}
 const studentMessages = computed(() => {
-  const list = cleanMessages.value.filter(m => {
-    if (noticeFilter.value === 'unread' && !isUnread(m)) return false
-    return isUnread(m) || isStrongRelevant(m)
-  })
+  const list = cleanMessages.value.filter(m => noticeFilter.value !== 'unread' || isUnread(m))
   return [...list].sort((a, b) => {
     const unreadDiff = Number(isUnread(b)) - Number(isUnread(a))
     if (unreadDiff) return unreadDiff
@@ -540,35 +532,33 @@ onMounted(load)
               <circle cx="94" cy="24" r="10" fill="#e8f0fe" stroke="#c6dafc" stroke-width="2" />
               <path d="M94 19v10M89 24h10" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" />
             </svg>
-            <p class="home-empty-text">{{ noticeFilter === 'unread' ? '暂无未读消息' : '暂无需要处理的消息' }}</p>
+            <p class="home-empty-text">{{ noticeFilter === 'unread' ? '暂无未读消息' : '暂无消息' }}</p>
           </div>
-          <template v-else>
-            <div class="message-scroll-wrap">
-              <div class="panel-scroll">
-                <article v-for="m in studentMessages" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
-                  <div class="student-notice-top">
-                    <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
-                    <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
-                    <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
-                    <time>{{ formatCompactTime(m.createdAt) }}</time>
-                  </div>
-                  <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
-                  <div class="student-notice-foot">
-                    <span class="student-notice-meta">
-                      <template v-if="taskOf(m)">
-                        <span class="student-notice-context">{{ messageContext(m) }}</span>
-                        <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
-                      </template>
-                      <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
-                    </span>
-                    <button v-if="messageAction(m)" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
-                  </div>
-                </article>
-              </div>
-              <div class="message-fade" aria-hidden="true" />
+          <div v-else class="message-scroll-wrap">
+            <div class="panel-scroll">
+              <article v-for="m in studentMessages" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
+                <div class="student-notice-top">
+                  <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
+                  <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
+                  <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
+                  <time>{{ formatCompactTime(m.createdAt) }}</time>
+                </div>
+                <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
+                <div class="student-notice-foot">
+                  <span class="student-notice-meta">
+                    <template v-if="taskOf(m)">
+                      <span class="student-notice-context">{{ messageContext(m) }}</span>
+                      <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
+                    </template>
+                    <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
+                  </span>
+                  <button v-if="messageAction(m)" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
+                </div>
+              </article>
             </div>
-            <button type="button" class="message-view-all" @click="allMessagesVisible = true">查看全部消息</button>
-          </template>
+            <div class="message-fade" aria-hidden="true" />
+          </div>
+          <button v-if="allMessages.length" type="button" class="message-view-all" @click="allMessagesVisible = true">查看全部消息</button>
         </template>
 
         <div v-else class="panel-scroll">
