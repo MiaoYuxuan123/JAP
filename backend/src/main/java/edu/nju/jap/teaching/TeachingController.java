@@ -62,6 +62,7 @@ public class TeachingController {
     @GetMapping("/practice/history") public ApiResponse<?> history(HttpServletRequest r,@RequestParam(defaultValue="1") int page){return ApiResponse.ok(records.history(user(r),page));}
     @GetMapping("/practice/trend") public ApiResponse<?> trend(HttpServletRequest r){return ApiResponse.ok(records.trend(user(r)));}
     @GetMapping("/practice/attempts/{id}") public ApiResponse<?> practiceDetail(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(records.detail(user(r),id));}
+    @GetMapping("/practice/training-attempts/{id}") public ApiResponse<?> trainingPracticeDetail(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(records.trainingDetail(user(r),id));}
     @PostMapping("/practice/review") public ApiResponse<?> practiceReview(HttpServletRequest r,@RequestBody Map<String,Object>b){return ApiResponse.ok(records.review(user(r),b));}
     @GetMapping("/mistakes/review-center") public ApiResponse<?> mistakeReviewCenter(HttpServletRequest r){return ApiResponse.ok(tasks.reviewCenter(user(r)));}
     @PostMapping("/mistakes/review") public ApiResponse<?> recordMistakeReview(HttpServletRequest r,@RequestBody Map<String,Object> b){return ApiResponse.ok(tasks.recordMistakeReview(user(r),b));}

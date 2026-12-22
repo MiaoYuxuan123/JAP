@@ -9,7 +9,8 @@ const route = useRoute()
 const props = defineProps({
   previous: { type: Object, required: true },
   current: { type: Object, required: true },
-  issues: { type: Array, required: true }
+  issues: { type: Array, required: true },
+  endpointPrefix: { type: String, default: '/teaching/submissions/' }
 })
 const emit = defineEmits(['locate'])
 const before = ref(null)
@@ -21,9 +22,9 @@ async function load() {
   filter.value = ''
   const id = props.previous.id
   try {
-    const result = await client.get('/teaching/submissions/' + id)
+    const result = await client.get(props.endpointPrefix + id)
     if (id !== props.previous.id) return
-    if (result.body !== props.current.body || result.assignmentCaseId !== props.current.assignmentCaseId) throw Error()
+    if (result.body !== props.current.body || (props.current.assignmentCaseId != null && result.assignmentCaseId !== props.current.assignmentCaseId)) throw Error()
     before.value = result
   } catch {
     if (id === props.previous.id) failed.value = true

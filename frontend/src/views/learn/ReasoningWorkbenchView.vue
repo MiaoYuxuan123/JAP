@@ -1300,9 +1300,13 @@ async function submitAttemptNow() {
       })
       submitModalVisible.value = false
       markPracticeClean()
+      ElMessage.success('已完成标准解构比对诊断！')
+      if (res?.practiceId) {
+        router.push(`/learning/practice-reports/${res.practiceId}`)
+        return
+      }
       practiceResult.value = res
       practiceResultVisible.value = true
-      ElMessage.success('已完成标准解构比对诊断！')
       return
     }
     const payload = {

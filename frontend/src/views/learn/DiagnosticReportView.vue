@@ -1,189 +1,218 @@
 <template>
-  <div class="mf-page" v-loading="loading">
-    <RouterLink class="mf-ghost-btn" :to="origin.to">← {{ origin.label }}</RouterLink>
+  <div class="report-shell" v-loading="loading">
+    <div class="report-top-nav">
+      <RouterLink class="mf-ghost-btn report-back-btn" :to="origin.to">← {{ origin.label }}</RouterLink>
+    </div>
+
     <div v-if="loadError" role="alert" class="teaching-error">
       {{ loadError }} <el-button link type="primary" @click="loadReport">重新加载</el-button>
     </div>
+
     <template v-else-if="report.attemptId">
-    <!-- 顶部成绩与版本切换横幅 -->
-    <section class="mf-card report-hero">
-      <div class="score-ring-box">
-        <div class="score-circle" :class="{ high: report.totalScore >= 85 }">
-          <strong>{{ report.totalScore ?? 0 }}</strong>
-          <span>综合得分</span>
-        </div>
-      </div>
-
-      <div class="report-hero-info">
-        <div class="rh-badges">
-          <span class="ver-badge">V{{ report.attemptNo }}</span>
-          <span class="mode-chip">{{ modeLabel(report.trainingMode) }}</span>
-          <span class="time-text">{{ report.submittedAt }}</span>
-        </div>
-        <h1>{{ report.caseTitle }} · 练习报告</h1>
-        <p class="rh-sub">{{ report.subtitle }}</p>
-
-        <div class="dim-pills">
-          <span>要素与法源定性：<b>{{ report.elementScore }} 分</b></span>
-          <span>关系与涵摄判断：<b>{{ report.relationScore }} 分</b></span>
-          <span>论证图结构完整度：<b>{{ report.structureScore }} 分</b></span>
-        </div>
-
-        <!-- 多版本切换条（直观体现初稿 V1 → 订正稿 V2 迭代提升！） -->
-        <div v-if="versions.length > 1" class="version-switcher">
-          <span>历史版本</span>
-          <button
-            v-for="v in versions"
-            :key="v.attemptId"
-            type="button"
-            class="ver-btn"
-            :class="{ active: v.attemptId === report.attemptId }" :aria-pressed="v.attemptId === report.attemptId"
-            @click="switchVersion(v)"
-          >
-            V{{ v.attemptNo }}（{{ v.totalScore }}分）
-          </button>
-        </div>
-      </div>
-
-      <div class="report-hero-actions">
-        <button v-if="state.history" type="button" class="mf-btn-primary" @click="switchVersion(latest)">查看最新版本</button>
-        <button v-else-if="state.canRevise" type="button" class="mf-btn-primary" @click="reviseWithDraft">订正错题</button>
-        <button v-else-if="!teacher && state.complete" type="button" class="mf-btn-primary" @click="router.push('/learning/cases')">练习其他案例</button>
-      </div>
-    </section>
-
-    <p v-if="state.history" class="version-note" role="status">{{ state.notice }}</p>
-
-    <!-- 法学方法论智能纠偏卡 + 教师人工指导评语 -->
-    <section class="diag-cards-grid" style="margin-top: 20px">
-      <article
-        v-for="(card, idx) in diff.diagnosticCards || []"
-        :key="idx"
-        class="mf-card diag-card"
-        :class="card.level"
-      >
-        <span class="diag-cat">{{ card.category }}</span>
-        <h3>{{ card.title }}</h3>
-        <p>{{ card.advice }}</p>
-      </article>
-
-      <article v-if="report.teacherComment" class="mf-card diag-card teacher">
-        <span class="diag-cat">教师批注</span>
-        <h3>教师评语与修订指引</h3>
-        <p>{{ report.teacherComment }}</p>
-      </article>
-    </section>
-
-    <!-- 双论证图并排对比（我的论证图 vs 法学院标准论证图） -->
-    <section ref="graphPanel" tabindex="-1" v-if="report.trainingMode !== 'ELEMENT_QUIZ'" class="mf-card" style="margin-top: 22px">
-      <div class="dual-graph-head">
-        <div>
-          <h3 style="margin: 0; color: var(--mf-navy)">论证图对比</h3>
-          <span style="font-size: 12.5px; color: var(--mf-muted)">选择下方的关系差异，查看图中对应的连线。</span>
-        </div>
-      </div>
-      <div class="dual-graph-grid">
-        <div class="graph-col">
-          <header class="graph-col-head student">我的论证图（{{ (report.studentRelations || []).length }} 条关系）</header>
-          <div class="dual-canvas-wrap">
-            <GraphCanvas
-              :propositions="report.studentPropositions || []"
-              :relations="report.studentRelations || []"
-              :active-relation-id="focusStudentRelId"
-            />
+      <!-- 顶部成绩与版本摘要卡（对齐 SubmissionView 现代 M3 风格） -->
+      <header class="hub-card report-hero">
+        <div class="report-hero-main">
+          <div class="rh-badges">
+            <span class="ver-badge">V{{ report.attemptNo }}</span>
+            <span class="mode-chip">{{ modeLabel(report.trainingMode) }}</span>
+            <span v-if="report.submittedAt" class="time-text">{{ report.submittedAt }}</span>
           </div>
-        </div>
-        <div class="graph-col">
-          <header class="graph-col-head gold">参考论证图（{{ (report.goldRelations || []).length }} 条关系）</header>
-          <div class="dual-canvas-wrap">
-            <GraphCanvas
-              :propositions="report.goldPropositions || []"
-              :relations="report.goldRelations || []"
-              :active-relation-id="focusGoldRelId"
-            />
-          </div>
-        </div>
-      </div>
-    </section>
+          <h1 class="report-title">{{ report.caseTitle }}</h1>
+          <p v-if="report.subtitle" class="rh-sub">{{ report.subtitle }}</p>
 
-    <!-- 四色差异明细（严格遵循法学院需求：绿=正确、红=错误、黄=遗漏、灰=多余） -->
-    <section class="mf-card" style="margin-top: 22px">
-      <div class="diff-toolbar">
-        <div class="diff-tabs">
-          <button type="button" class="pill-tab" :class="{ active: diffTab === 'props' }" @click="diffTab = 'props'">
-            命题要素（{{ (diff.propositionDiffs || []).length }}）
-          </button>
-          <button
-            v-if="report.trainingMode !== 'ELEMENT_QUIZ'"
-            type="button"
-            class="pill-tab"
-            :class="{ active: diffTab === 'rels' }"
-            @click="diffTab = 'rels'"
-          >
-            论证关系（{{ (diff.relationDiffs || []).length }}）
-          </button>
-        </div>
-
-        <div class="four-color-legend">
-          <button v-for="[key, label, tone] in statusOptions" :key="key" type="button" class="legend-chip"
-            :class="[tone, { active: colorFilter === key }]" :aria-pressed="colorFilter === key"
-            @click="toggleColor(key)">{{ label }} {{ key === 'ALL' ? currentItems.length : currentStats[key] || 0 }}</button>
-        </div>
-      </div>
-
-      <!-- 要素四色比对列表 -->
-      <p v-if="!(diffTab === 'props' ? visiblePropDiffs : visibleRelDiffs).length" role="status">
-        {{ currentItems.length ? '当前筛选条件下没有记录。' : '本次练习没有此类记录。' }}
-        <el-button v-if="currentItems.length" link type="primary" @click="colorFilter = 'ALL'">查看全部</el-button>
-      </p>
-      <div v-else-if="diffTab === 'props'" class="diff-items-list">
-        <div
-          v-for="(item, i) in visiblePropDiffs"
-          :key="i"
-          class="diff-row"
-          :class="item.status"
-        >
-          <div class="diff-row-top">
-            <span class="status-badge" :class="item.status">{{ statusLabel(item.status) }}</span>
-            <strong>{{ item.goldPropId || item.studentPropId }}</strong>
-            <span class="compare-tags">
-              你的判断：<b>{{ item.studentTagName || '未提取/未标' }}</b>
-              <template v-if="item.goldTag"> &nbsp;｜&nbsp; 参考标签：<b>{{ item.goldTagName }}</b></template>
+          <div v-if="visibleDimensions.length" class="dim-pills">
+            <span v-for="dim in visibleDimensions" :key="dim.key" class="dim-chip">
+              {{ dim.label }} <b>{{ dim.score }} 分</b>
             </span>
           </div>
-          <p class="diff-quote">“{{ item.text }}”</p>
-          <p class="diff-reason">{{ item.reason }}</p>
-        </div>
-      </div>
 
-      <!-- 关系四色比对列表 -->
-      <div v-else class="diff-items-list">
-        <div
-          v-for="(item, i) in visibleRelDiffs"
-          :key="i"
-          class="diff-row"
-          :class="item.status"
-          role="button" tabindex="0" style="cursor: pointer"
-          @keydown.enter.prevent="focusRelRow(item)"
-          @keydown.space.prevent="focusRelRow(item)"
-          @click="focusRelRow(item)"
-        >
-          <div class="diff-row-top">
-            <span class="status-badge" :class="item.status">{{ statusLabel(item.status) }}</span>
-            <code v-if="item.studentFormula">我的连线：{{ item.studentRelId }} {{ item.studentFormula }}</code>
-            <code v-if="item.goldFormula">参考连线：{{ item.goldRelId }} {{ item.goldFormula }}</code>
+          <div v-if="versions.length > 1" class="version-switcher">
+            <span class="ver-label">历史版本</span>
+            <button
+              v-for="v in versions"
+              :key="v.attemptId"
+              type="button"
+              class="ver-btn"
+              :class="{ active: v.attemptId === report.attemptId }"
+              :aria-pressed="v.attemptId === report.attemptId"
+              @click="switchVersion(v)"
+            >
+              V{{ v.attemptNo }}（{{ v.totalScore }}分）
+            </button>
           </div>
-          <p class="diff-reason">{{ item.reason }}</p>
         </div>
-      </div>
-    </section>
+
+        <div class="report-hero-right">
+          <span
+            class="score-pill"
+            :class="{ high: (report.totalScore ?? 0) >= 85, warn: (report.totalScore ?? 0) < 60 }"
+          >
+            <strong>{{ report.totalScore ?? 0 }}</strong><small>分</small>
+          </span>
+          <div class="report-hero-actions">
+            <button v-if="state.history" type="button" class="p-cta-btn" @click="switchVersion(latest)">查看最新版本</button>
+            <button v-else-if="state.canRevise" type="button" class="p-cta-btn" @click="reviseWithDraft">订正错题</button>
+            <button v-else-if="!teacher && state.complete" type="button" class="p-cta-btn" @click="router.push('/learning/cases')">练习其他案例</button>
+          </div>
+        </div>
+      </header>
+
+      <p v-if="state.history" class="version-note" role="status">{{ state.notice }}</p>
+
+      <!-- 智能诊断提示与教师评语 -->
+      <section v-if="(diff.diagnosticCards || []).length || report.teacherComment" class="diag-cards-grid">
+        <article
+          v-for="(card, idx) in diff.diagnosticCards || []"
+          :key="idx"
+          class="hub-card diag-card"
+          :class="card.level"
+        >
+          <span class="diag-cat" :class="card.level">{{ card.category }}</span>
+          <h3>{{ card.title }}</h3>
+          <p>{{ card.advice }}</p>
+        </article>
+
+        <article v-if="report.teacherComment" class="hub-card diag-card teacher">
+          <span class="diag-cat teacher">教师批注</span>
+          <h3>教师评语与修订指引</h3>
+          <p>{{ report.teacherComment }}</p>
+        </article>
+      </section>
+
+      <!-- 双论证图并排对比 -->
+      <section v-if="report.trainingMode !== 'ELEMENT_QUIZ'" ref="graphPanel" tabindex="-1" class="hub-card graph-section">
+        <div class="section-head">
+          <h2>论证图对比</h2>
+          <span class="section-hint">点击下方关系明细可高亮图中对应连线</span>
+        </div>
+        <div class="dual-graph-grid">
+          <div class="graph-col">
+            <header class="graph-col-head student">我的论证图（{{ (report.studentRelations || []).length }} 条关系）</header>
+            <div class="dual-canvas-wrap">
+              <GraphCanvas
+                :propositions="report.studentPropositions || []"
+                :relations="report.studentRelations || []"
+                :active-relation-id="focusStudentRelId"
+              />
+            </div>
+          </div>
+          <div class="graph-col">
+            <header class="graph-col-head gold">参考论证图（{{ (report.goldRelations || []).length }} 条关系）</header>
+            <div class="dual-canvas-wrap">
+              <GraphCanvas
+                :propositions="report.goldPropositions || []"
+                :relations="report.goldRelations || []"
+                :active-relation-id="focusGoldRelId"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 逐项差异明细 -->
+      <section class="hub-card diff-section">
+        <div class="diff-toolbar">
+          <div class="mf-lock-pills" role="tablist" aria-label="批改明细切换">
+            <button
+              type="button"
+              class="mf-lock-pill"
+              :class="{ active: diffTab === 'props' }"
+              @click="diffTab = 'props'"
+            >
+              命题要素 <span class="mf-lock-count">{{ (diff.propositionDiffs || []).length }}</span>
+            </button>
+            <button
+              v-if="report.trainingMode !== 'ELEMENT_QUIZ'"
+              type="button"
+              class="mf-lock-pill"
+              :class="{ active: diffTab === 'rels' }"
+              @click="diffTab = 'rels'"
+            >
+              论证关系 <span class="mf-lock-count">{{ (diff.relationDiffs || []).length }}</span>
+            </button>
+          </div>
+
+          <div class="four-color-legend">
+            <button
+              v-for="[key, label, tone] in statusOptions"
+              :key="key"
+              type="button"
+              class="legend-chip"
+              :class="[tone, { active: colorFilter === key }]"
+              :aria-pressed="colorFilter === key"
+              @click="toggleColor(key)"
+            >
+              {{ label }} {{ key === 'ALL' ? currentItems.length : currentStats[key] || 0 }}
+            </button>
+          </div>
+        </div>
+
+        <p v-if="!(diffTab === 'props' ? visiblePropDiffs : visibleRelDiffs).length" class="diff-empty" role="status">
+          {{ currentItems.length ? '当前筛选条件下没有记录。' : '本次练习没有此类记录。' }}
+          <el-button v-if="currentItems.length" link type="primary" @click="colorFilter = 'ALL'">查看全部</el-button>
+        </p>
+
+        <div v-else-if="diffTab === 'props'" class="diff-items-list">
+          <article
+            v-for="(item, i) in visiblePropDiffs"
+            :key="i"
+            class="diff-row"
+            :class="item.status"
+          >
+            <div class="diff-row-top">
+              <span class="status-badge" :class="item.status">{{ statusLabel(item.status) }}</span>
+              <strong class="diff-prop-id">{{ item.goldPropId || item.studentPropId }}</strong>
+              <div class="compare-tags">
+                <span class="compare-tag-pair">
+                  <small>你的判断</small>
+                  <span class="tonal-tag" :class="tagTone(item.studentTag || item.studentTagName)">
+                    {{ item.studentTag || item.studentTagName || '未标注' }}
+                  </span>
+                </span>
+                <template v-if="item.goldTag || item.goldTagName">
+                  <span class="compare-arrow">→</span>
+                  <span class="compare-tag-pair">
+                    <small>参考标签</small>
+                    <span class="tonal-tag" :class="tagTone(item.goldTag || item.goldTagName)">
+                      {{ item.goldTag || item.goldTagName }}
+                    </span>
+                  </span>
+                </template>
+              </div>
+            </div>
+            <p class="diff-quote">“{{ item.text }}”</p>
+            <p v-if="item.reason" class="diff-reason">{{ item.reason }}</p>
+          </article>
+        </div>
+
+        <div v-else class="diff-items-list">
+          <article
+            v-for="(item, i) in visibleRelDiffs"
+            :key="i"
+            class="diff-row is-clickable"
+            :class="item.status"
+            role="button"
+            tabindex="0"
+            @keydown.enter.prevent="focusRelRow(item)"
+            @keydown.space.prevent="focusRelRow(item)"
+            @click="focusRelRow(item)"
+          >
+            <div class="diff-row-top">
+              <span class="status-badge" :class="item.status">{{ statusLabel(item.status) }}</span>
+              <code v-if="item.studentFormula" class="diff-formula">我的连线：{{ item.studentRelId }} {{ item.studentFormula }}</code>
+              <code v-if="item.goldFormula" class="diff-formula is-gold">参考连线：{{ item.goldRelId }} {{ item.goldFormula }}</code>
+            </div>
+            <p v-if="item.reason" class="diff-reason">{{ item.reason }}</p>
+          </article>
+        </div>
+      </section>
     </template>
   </div>
 </template>
 
 <script setup>
 import { reportOrigin, reportContext, reportState } from '../../teaching/reportNavigation'
-import { isTeacher } from '../../teaching/shared'
+import { isTeacher, tagTone } from '../../teaching/shared'
 import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import client from '../../api/client'
@@ -203,6 +232,25 @@ const focusStudentRelId = ref('')
 const focusGoldRelId = ref('')
 
 const diff = computed(() => report.value.diffReport || {})
+
+// 按当前练习模式只展示实际参与评分的维度，避免 Lv.1 显示无意义的 0 分项
+const visibleDimensions = computed(() => {
+  const mode = report.value.trainingMode
+  if (mode === 'ELEMENT_QUIZ') {
+    return [{ key: 'element', label: '要素定性', score: report.value.elementScore ?? 0 }]
+  }
+  if (mode === 'RELATION_PUZZLE') {
+    return [
+      { key: 'relation', label: '关系与涵摄', score: report.value.relationScore ?? 0 },
+      { key: 'structure', label: '论证图结构', score: report.value.structureScore ?? 0 }
+    ]
+  }
+  return [
+    { key: 'element', label: '要素定性', score: report.value.elementScore ?? 0 },
+    { key: 'relation', label: '关系与涵摄', score: report.value.relationScore ?? 0 },
+    { key: 'structure', label: '论证图结构', score: report.value.structureScore ?? 0 }
+  ]
+})
 
 const versions = computed(() => (report.value.versionHistory || [])
   .filter(v => v.trainingMode === report.value.trainingMode)
@@ -247,16 +295,16 @@ function toggleColor(c) {
 
 function statusLabel(st) {
   return {
-    correct: '正确项',
-    wrong: '错误项',
-    missing: '遗漏项',
-    extra: '多余项'
+    correct: '正确',
+    wrong: '错误',
+    missing: '遗漏',
+    extra: '多余'
   }[st] || st
 }
 
 function modeLabel(mode) {
   return {
-    ELEMENT_QUIZ: 'Lv.1 要素定性快筛',
+    ELEMENT_QUIZ: 'Lv.1 要素定性',
     RELATION_PUZZLE: 'Lv.2 论证逻辑拼图',
     FULL_GRAPH: 'Lv.3 全真独立解构'
   }[mode] || mode
@@ -299,216 +347,358 @@ onMounted(loadReport)
 </script>
 
 <style scoped>
-.report-hero {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  gap: 26px;
-  background: linear-gradient(125deg, #f0f6ff 0%, #ffffff 65%, #eef5ff 100%);
-  border-color: #bdd5fb;
-}
-.score-circle {
-  width: 108px;
-  height: 108px;
-  border-radius: 50%;
-  border: 6px solid #f59e0b;
-  background: #fff;
+.report-shell {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 4px 0 36px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.score-circle.high {
-  border-color: #10b981;
-}
-.score-circle strong {
-  font-size: 32px;
-  color: var(--mf-navy);
-  line-height: 1;
-}
-.score-circle span {
-  font-size: 11.5px;
-  color: var(--mf-muted);
-  margin-top: 4px;
+  gap: 16px;
 }
 
-.report-hero-info {
+.report-top-nav {
+  display: flex;
+  align-items: center;
+}
+
+.report-back-btn {
+  text-decoration: none;
+}
+
+.hub-card {
+  background: #ffffff;
+  border: 1px solid #dfe3e8;
+  border-radius: 18px;
+  padding: 20px 24px;
+}
+
+/* 顶部摘要卡（对齐 SubmissionView） */
+.report-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.report-hero-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
+
 .rh-badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: 8px;
 }
+
 .ver-badge {
-  background: #1769f5;
-  color: #fff;
+  background: #1a73e8;
+  color: #ffffff;
   padding: 2px 9px;
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 700;
 }
+
 .mode-chip {
-  background: #e8f1ff;
-  color: #175cd3;
-  padding: 2px 9px;
-  border-radius: 6px;
+  background: #e8f0fe;
+  color: #1967d2;
+  padding: 2px 10px;
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
+
 .time-text {
-  font-size: 12px;
-  color: var(--mf-muted);
+  font-size: 12.5px;
+  color: #5f6368;
 }
-.report-hero-info h1 {
-  margin: 0 0 4px;
-  font-family: "Mingfa Serif", "Songti SC", serif;
-  font-size: 23px;
-  color: var(--mf-navy);
+
+.report-title {
+  margin: 0;
+  font-family: var(--g-font);
+  font-size: 21px;
+  font-weight: 600;
+  color: #1f1f1f;
+  line-height: 1.35;
 }
+
 .rh-sub {
-  margin: 0 0 10px;
-  font-size: 13.5px;
-  color: #3b5378;
+  margin: 0;
+  font-size: 13px;
+  color: #5f6368;
+  line-height: 1.5;
 }
+
 .dim-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
-  font-size: 13px;
-  color: #334155;
+  gap: 8px;
+  margin-top: 2px;
 }
-.version-note { margin: 16px 0 0; padding: 12px 16px; background: #edf4ff; color: #214a80; border-radius: 12px; line-height: 1.6; }
+
+.dim-chip {
+  font-size: 12.5px;
+  color: #3c4043;
+  background: #f8fafc;
+  border: 1px solid #e8eaed;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.dim-chip b {
+  color: #1f1f1f;
+  margin-left: 3px;
+}
+
 .version-switcher {
-  margin-top: 10px;
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--mf-muted);
-}
-.ver-btn {
-  border: 1px solid #cbd9ee;
-  background: #fff;
-  border-radius: 99px;
-  padding: 3px 10px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.ver-btn.active {
-  background: var(--mf-navy);
-  border-color: var(--mf-navy);
-  color: #fff;
-  font-weight: 700;
-}
-.report-hero-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin-top: 2px;
 }
 
+.ver-label {
+  font-size: 12px;
+  color: #5f6368;
+}
+
+.ver-btn {
+  border: 1px solid #dadce0;
+  background: #ffffff;
+  color: #3c4043;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ver-btn:hover {
+  border-color: #aecbfa;
+  color: #1967d2;
+}
+
+.ver-btn.active {
+  background: #e8f0fe;
+  border-color: #1a73e8;
+  color: #1967d2;
+  font-weight: 600;
+}
+
+.report-hero-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.score-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: #e8f0fe;
+  color: #1967d2;
+}
+
+.score-pill strong {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.score-pill small {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.score-pill.high {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.score-pill.warn {
+  background: #fce8e6;
+  color: #b3261e;
+}
+
+.report-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.p-cta-btn {
+  height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #1a73e8;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.p-cta-btn:hover {
+  background: #1557b0;
+}
+
+.version-note {
+  margin: 0;
+  padding: 10px 14px;
+  background: #eef4fe;
+  color: #174ea6;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* 诊断卡片 */
 .diag-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
 }
+
 .diag-card {
-  border-left: 4px solid #3b82f6;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.diag-card.error { border-left-color: #ef4444; background: #fffafa; }
-.diag-card.warning { border-left-color: #f59e0b; background: #fffdf7; }
-.diag-card.success { border-left-color: #10b981; background: #f7fefa; }
-.diag-card.teacher { border-left-color: #6366f1; background: #f8f9ff; }
+
 .diag-cat {
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #475569;
-  text-transform: uppercase;
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #1967d2;
 }
+
+.diag-cat.error { background: #fce8e6; color: #b3261e; }
+.diag-cat.warning { background: #fef7e0; color: #b06000; }
+.diag-cat.success { background: #e6f4ea; color: #137333; }
+.diag-cat.teacher { background: #f3e8fd; color: #8430ce; }
+
 .diag-card h3 {
-  margin: 6px 0 8px;
-  font-size: 16px;
-  color: var(--mf-navy);
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f1f1f;
 }
+
 .diag-card p {
   margin: 0;
   font-size: 13px;
-  line-height: 1.65;
-  color: #334155;
+  line-height: 1.6;
+  color: #5f6368;
+}
+
+/* 图谱对比 */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f1f1f;
+}
+
+.section-hint {
+  font-size: 12.5px;
+  color: #5f6368;
 }
 
 .dual-graph-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 14px;
+  gap: 14px;
 }
+
 .graph-col {
-  border: 1px solid var(--mf-border);
-  border-radius: 12px;
+  border: 1px solid #e8eaed;
+  border-radius: 14px;
   overflow: hidden;
 }
+
 .graph-col-head {
   padding: 9px 14px;
   font-size: 13px;
-  font-weight: 700;
-}
-.graph-col-head.student { background: #eff6ff; color: #1d4ed8; }
-.graph-col-head.gold { background: #ecfdf5; color: #047857; }
-.dual-canvas-wrap {
-  height: 330px;
-  background: #fcfdff;
+  font-weight: 600;
 }
 
+.graph-col-head.student { background: #eef4fe; color: #1967d2; }
+.graph-col-head.gold { background: #e6f4ea; color: #137333; }
+
+.dual-canvas-wrap {
+  height: 330px;
+  background: #fafbfc;
+}
+
+/* 逐项明细 */
 .diff-toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
-.diff-tabs {
-  display: flex;
-  gap: 6px;
-  background: #edf3fc;
-  padding: 4px;
-  border-radius: 10px;
-}
-.pill-tab {
-  border: 0;
-  background: transparent;
-  padding: 6px 14px;
-  border-radius: 7px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #475569;
-  cursor: pointer;
-}
-.pill-tab.active {
-  background: #fff;
-  color: var(--mf-primary-dark);
-}
+
 .four-color-legend {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
+
 .legend-chip {
-  border: 1px solid #dbe4f0;
-  background: #fff;
-  border-radius: 99px;
-  padding: 5px 12px;
+  border: 1px solid #e0e3e7;
+  background: #ffffff;
+  color: #3c4043;
+  border-radius: 999px;
+  padding: 4px 12px;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
+
 .legend-chip.active {
-  box-shadow: 0 0 0 2px var(--mf-navy);
+  background: #e8f0fe;
+  border-color: #1a73e8;
+  color: #1967d2;
+  font-weight: 600;
+}
+
+.legend-chip.red.active { background: #fce8e6; border-color: #d93025; color: #b3261e; }
+.legend-chip.yellow.active { background: #fef7e0; border-color: #e37400; color: #b06000; }
+.legend-chip.green.active { background: #e6f4ea; border-color: #1e8e3e; color: #137333; }
+.legend-chip.gray.active { background: #f1f5f9; border-color: #64748b; color: #475569; }
+
+.diff-empty {
+  margin: 0;
+  padding: 20px 0;
+  text-align: center;
+  color: #5f6368;
+  font-size: 13.5px;
 }
 
 .diff-items-list {
@@ -516,72 +706,117 @@ onMounted(loadReport)
   flex-direction: column;
   gap: 10px;
 }
+
 .diff-row {
-  padding: 12px 16px;
-  border-radius: 11px;
-  border: 1px solid transparent;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e8eaed;
+  border-left: 3.5px solid #dadce0;
+  overflow-wrap: anywhere;
 }
-.diff-row.correct { background: var(--diff-correct-bg); border-color: var(--diff-correct-border); }
-.diff-row.wrong { background: var(--diff-wrong-bg); border-color: var(--diff-wrong-border); }
-.diff-row.missing { background: var(--diff-missing-bg); border-color: var(--diff-missing-border); }
-.diff-row.extra { background: var(--diff-extra-bg); border-color: var(--diff-extra-border); }
+
+.diff-row.correct { border-left-color: #1e8e3e; }
+.diff-row.wrong { border-left-color: #d93025; background: #fffcfc; }
+.diff-row.missing { border-left-color: #e37400; background: #fffdf8; }
+.diff-row.extra { border-left-color: #64748b; background: #fafbfc; }
+
+.diff-row.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.diff-row.is-clickable:hover {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
 
 .diff-row-top {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   margin-bottom: 6px;
 }
+
 .status-badge {
-  padding: 2px 8px;
-  border-radius: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
   font-size: 11.5px;
-  font-weight: 800;
-  color: #fff;
+  font-weight: 600;
 }
-.status-badge.correct { background: #10b981; }
-.status-badge.wrong { background: #ef4444; }
-.status-badge.missing { background: #f59e0b; }
-.status-badge.extra { background: #64748b; }
+
+.status-badge.correct { background: #e6f4ea; color: #137333; }
+.status-badge.wrong { background: #fce8e6; color: #b3261e; }
+.status-badge.missing { background: #fef7e0; color: #b06000; }
+.status-badge.extra { background: #e2e8f0; color: #475569; }
+
+.diff-prop-id {
+  font-size: 13px;
+  color: #1f1f1f;
+}
 
 .compare-tags {
-  font-size: 13px;
-  color: #1e293b;
-}
-.diff-quote {
-  margin: 4px 0;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #0f172a;
-}
-.diff-reason {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-@media (max-width: 980px) {
+.compare-tag-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.compare-tag-pair small {
+  font-size: 12px;
+  color: #5f6368;
+}
+
+.compare-arrow {
+  color: #9aa0a6;
+  font-size: 12px;
+}
+
+.diff-formula {
+  font-size: 12.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+.diff-formula.is-gold {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.diff-quote {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #202124;
+  line-height: 1.6;
+}
+
+.diff-reason {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: #5f6368;
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
   .report-hero {
     flex-direction: column;
     align-items: flex-start;
   }
+  .report-hero-right {
+    width: 100%;
+    justify-content: space-between;
+  }
   .dual-graph-grid {
     grid-template-columns: 1fr;
   }
-}
-.diff-row, .rh-sub, .report-hero-info { overflow-wrap: anywhere; }
-.legend-chip[aria-pressed="true"] { outline: 2px solid #1967d2; outline-offset: 1px; }
-@media (max-width: 980px) {
-  .report-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 16px; }
-  .report-hero-info { display: contents; }
-  .score-circle { width: 74px; height: 74px; border-width: 4px; }
-  .score-circle strong { font-size: 24px; }
-  .rh-badges { gap: 6px; align-self: center; margin: 0; }
-  .report-hero-info h1, .rh-sub, .dim-pills, .version-switcher, .report-hero-actions { grid-column: 1 / -1; margin: 0; }
-  .report-hero-info h1 { font-size: 18px; line-height: 1.5; }
-  .dim-pills { gap: 6px 16px; }
-  .report-hero-actions, .diff-tabs, .four-color-legend { flex-direction: row; flex-wrap: wrap; gap: 8px; }
-  .report-hero-actions button { flex: 1 1 auto; padding-inline: 8px; }
 }
 </style>

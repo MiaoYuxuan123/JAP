@@ -5,12 +5,11 @@ import client from '../api/client'
 import { formatTime, modeLabels } from './shared'
 import { practiceModes } from './reviewSources'
 import { libraryContext } from './reportNavigation'
-import PracticeMistakes from './PracticeMistakes.vue'
 
 defineEmits(['browse'])
 const route = useRoute(), router = useRouter()
 const result = ref(null), busy = ref(false), error = ref(false)
-const report = ref(null), list = ref(null)
+const list = ref(null)
 const page = computed(() => Math.max(1, Math.min(2147483647, parseInt(route.query.historyPage, 10) || 1)))
 const key = row => row.origin + '-' + row.id
 let sequence = 0
@@ -43,8 +42,8 @@ watch(page, () => {
   if (route.path === '/learning/cases' && route.query.tab === 'history') load()
 }, { immediate: true })
 function open(row) {
-  if (row.origin === 'MATERIAL') return report.value.open(row.id)
-  router.push({ path: '/learn/report/' + row.id, query: {
+  const basePath = row.origin === 'MATERIAL' ? '/learning/practice-reports/' : '/learn/report/'
+  router.push({ path: basePath + row.id, query: {
     ...libraryContext(route.query), from: 'practiceHistory', historyPage: page.value, attempt: key(row)
   } })
 }
@@ -79,7 +78,6 @@ function open(row) {
       <el-button type="primary" link @click="$emit('browse')">浏览案例</el-button>
     </div>
   </section>
-  <PracticeMistakes ref="report" />
 </template>
 
 <style scoped>
