@@ -521,14 +521,7 @@ onMounted(load)
               <span>最新均分 {{ Number(t.avgScore || 0).toFixed(1) }}</span>
             </template>
             <template v-else>
-              <span>共 {{ t.caseCount }} 篇 · 已完成 {{ t.doneCaseCount }}/{{ t.caseCount }}</span>
-              <template v-if="t.targetCase">
-                <span class="task-meta-sep" aria-hidden="true">·</span>
-                <span>
-                  {{ t.matchedCase ? '匹配文书' : t.isActionableTodo ? '下一篇' : '文书' }}《{{ t.targetCase.title }}》
-                  <template v-if="t.targetCase.hasComment">（有教师评语）</template>
-                </span>
-              </template>
+              <span>已完成 {{ t.doneCaseCount }}/{{ t.caseCount }}</span>
             </template>
           </p>
         </div>

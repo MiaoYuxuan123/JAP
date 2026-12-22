@@ -35,12 +35,6 @@ const trainModeMap = {
 }
 
 const allCases = computed(() => task.value?.cases || [])
-const indexedCases = computed(() =>
-  allCases.value.map((c, idx) => ({
-    ...c,
-    displayNo: c.sortOrder != null && Number.isFinite(Number(c.sortOrder)) ? Number(c.sortOrder) + 1 : idx + 1
-  }))
-)
 const pendingCaseCount = computed(() => allCases.value.filter((c) => c.status !== '已完成').length)
 const doneCaseCount = computed(() => allCases.value.filter((c) => c.status === '已完成').length)
 const allCasesSubmitted = computed(() => allCases.value.length > 0 && allCases.value.every((c) => c.status === '已完成'))
@@ -71,15 +65,6 @@ const studentNoticeText = computed(() => {
   return ''
 })
 
-const studentPolicyHint = computed(() => {
-  const t = task.value
-  if (!t || teacher) return ''
-  if (t.archived || t.overdue) return '仅可查看历史记录'
-  if (allFullScore.value) return '全部案例已获满分'
-  if (t.allowRetry) return '允许多次提交'
-  return allCasesSubmitted.value ? '已提交且不可重复作答' : '每份文书限提交一次'
-})
-
 const deadlineMeta = computed(() => {
   const t = task.value
   if (!t) {
@@ -108,7 +93,7 @@ const deadlineMeta = computed(() => {
 
 const filteredStudentCases = computed(() => {
   const kw = caseKeyword.value.trim().toLowerCase()
-  return indexedCases.value.filter((c) => {
+  return allCases.value.filter((c) => {
     if (caseQuickFilter.value === 'todo' && c.status === '已完成') return false
     if (caseQuickFilter.value === 'done' && c.status !== '已完成') return false
     if (kw && !String(c.title || '').toLowerCase().includes(kw)) return false
@@ -363,14 +348,6 @@ onMounted(load)
           </span>
           <h1 class="mf-hub-title banner-title">{{ task.title }}</h1>
         </div>
-
-        <p v-if="task.description" class="banner-desc">{{ task.description }}</p>
-        <p class="banner-meta">
-          按题型与标准答案自动评分 · 共 {{ allCases.length || 1 }} 个案例
-          <template v-if="!teacher && studentPolicyHint">
-            · {{ studentPolicyHint }}
-          </template>
-        </p>
       </div>
 
       <div class="mf-deadline-box" :class="`urgency-${deadlineMeta.urgency}`">
@@ -614,15 +591,13 @@ onMounted(load)
             class="mf-doc-card no-check"
           >
             <div class="mf-doc-info">
-              <div class="mf-doc-meta">
-                <span class="task-status-tag" :class="caseStateMeta(c).statusClass">
+              <div class="case-head">
+                <span class="task-status-tag case-status" :class="caseStateMeta(c).statusClass">
                   {{ caseStateMeta(c).statusLabel }}
                 </span>
-                <span class="case-index-pill">文书 {{ c.displayNo }}</span>
-                <span v-if="c.version" class="case-ver-pill">V{{ c.version }}</span>
+                <h3 class="mf-doc-title">{{ c.title }}</h3>
                 <span v-if="c.hasComment" class="comment-pill">有教师评语</span>
               </div>
-              <h3 class="mf-doc-title">{{ c.title }}</h3>
             </div>
 
             <!-- 真实得分进度条 + 建议目标线 -->
@@ -704,19 +679,6 @@ onMounted(load)
   display: none;
 }
 
-.banner-desc {
-  margin: 6px 0 0;
-  color: #3c4043;
-  font-size: 13.5px;
-  line-height: 1.55;
-}
-
-.banner-meta {
-  margin: 6px 0 0;
-  color: #5f6368;
-  font-size: 12.5px;
-}
-
 .hub-card {
   background: #ffffff;
   border: 1px solid #dadce0;
@@ -766,7 +728,7 @@ onMounted(load)
 /* 学生案例行卡片（与 DataSelectView mf-doc-card 一致） */
 .mf-doc-card.no-check {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px auto;
+  grid-template-columns: minmax(0, 1fr) 260px 248px;
   align-items: center;
   gap: 20px;
   background: #ffffff;
@@ -775,36 +737,34 @@ onMounted(load)
   padding: 18px 22px;
 }
 
+.mf-doc-card.no-check .mf-task-actions {
+  justify-content: flex-end;
+}
+
+.mf-doc-card.no-check .mf-cta-btn {
+  width: 136px;
+  padding: 0;
+}
+
+.mf-doc-card.no-check .mf-ghost-btn {
+  width: 104px;
+  padding: 0;
+}
+
 .mf-doc-info {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
-.mf-doc-meta {
-  display: flex;
+.case-head {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.case-index-pill {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #5f6368;
-  background: #f1f3f4;
-  padding: 2px 9px;
-  border-radius: 999px;
-}
-
-.case-ver-pill {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #174ea6;
-  background: #e8f0fe;
-  padding: 2px 8px;
-  border-radius: 999px;
+.case-status {
+  justify-self: start;
+  white-space: nowrap;
 }
 
 .comment-pill {
@@ -814,6 +774,7 @@ onMounted(load)
   background: #f3e8fd;
   padding: 2px 9px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .task-status-tag.status-warn {
@@ -834,6 +795,9 @@ onMounted(load)
   font-weight: 700;
   color: #202124;
   line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 真实得分进度条 + 达标/待订正提示 */
@@ -1061,10 +1025,22 @@ onMounted(load)
   color: #174ea6;
 }
 
-@media (max-width: 960px) {
+.data-select-hub {
+  container-type: inline-size;
+}
+
+@container (max-width: 820px) {
   .mf-doc-card.no-check {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 20px;
   }
+
+  .mf-doc-card.no-check .mf-doc-info {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 960px) {
   .doc-score-slot {
     justify-content: flex-start;
   }
