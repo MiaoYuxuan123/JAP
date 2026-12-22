@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElDatePicker } from 'element-plus'
+import { Check } from 'lucide-vue-next'
 import client from '../api/client'
 import { usePendingChanges } from './usePendingChanges'
 import { taskContext } from './reportNavigation'
@@ -163,10 +164,8 @@ const enrichedTasks = computed(() =>
     const isEnded = !teacher && !isCompleted && !isArchived && deadlineMeta.isExpired
     const isActionableTodo = !teacher && !isCompleted && !isArchived && !isEnded
     const isExpired = teacher && !t.archived && deadlineMeta.isExpired
-    const studentPct = isCompleted ? 100 : Math.min(100, Math.round((doneCaseCount / Math.max(caseCount, 1)) * 100))
     const totalStudents = Number(t.totalStudents || 0)
     const completedStudents = Number(t.completedStudents || 0)
-    const teacherPct = totalStudents > 0 ? Math.min(100, Math.round((completedStudents / totalStudents) * 100)) : 0
     return {
       ...t,
       cases,
@@ -180,10 +179,8 @@ const enrichedTasks = computed(() =>
       isArchived,
       isActionableTodo,
       isExpired,
-      studentPct,
       totalStudents,
-      completedStudents,
-      teacherPct
+      completedStudents
     }
   })
 )
@@ -243,19 +240,30 @@ function clearTaskFilters() {
   setQuickLock('all')
 }
 
-function statusPillClass(t) {
-  if (t.isCompleted) return 'status-done'
-  if (t.archived || t.isEnded) return 'status-wait'
-  if (teacher) return t.deadlineMeta.isExpired ? 'status-wait' : 'status-subtle'
-  return t.deadlineMeta.isUrgentOrSoon ? 'status-progress' : 'status-subtle'
+function isRowDone(t) {
+  return teacher ? Boolean(t.archived) : t.isCompleted
 }
 
-function statusPillLabel(t) {
+function isFinalBadge(t) {
+  return !teacher && t.isCompleted
+}
+
+function stageLabel(t) {
+  if (teacher) return t.archived ? '已归档' : t.deadlineMeta.isExpired ? '已截止' : '进行中'
   if (t.isCompleted) return '已完成'
-  if (t.archived) return '已归档'
-  if (teacher) return t.deadlineMeta.isExpired ? '已截止' : '进行中'
+  if (t.isArchived) return '已归档'
   if (t.isEnded) return '已截止'
-  return t.status || '待完成'
+  return '待完成'
+}
+
+function primaryButtonClass(t) {
+  if (!teacher && t.isCompleted) return { 'is-final': true }
+  if (!teacher && primaryAction(t).label === '进入作答') return {}
+  return { 'is-tonal': true }
+}
+
+function showDetailButton(t) {
+  return primaryAction(t).to.path !== detailLink(t).path
 }
 
 const statusKeys = { all: undefined, todo: 'pending', done: 'completed', ended: 'ended', active: 'active', expired: 'expired', archived: 'archived' }
@@ -487,81 +495,70 @@ onMounted(load)
       </div>
     </section>
 
-    <section v-if="paged.length" class="mf-task-list">
+    <section v-if="paged.length" class="task-rows">
       <article
         v-for="t in paged"
         :key="t.id"
-        class="mf-task-card"
-        :class="[`urgency-${t.deadlineMeta.urgency}`, { 'is-student-card': !teacher }]"
+        class="task-row"
+        :class="{ 'is-done': isRowDone(t) }"
       >
-        <div class="mf-task-main">
-          <div class="mf-task-head">
-            <span class="task-mode-tag">{{ modeLabels[t.mode] || t.mode }}</span>
-            <span class="task-status-tag" :class="statusPillClass(t)">
-              {{ statusPillLabel(t) }}
-            </span>
-            <h2 class="mf-task-title task-card-title">
-              <RouterLink :to="detailLink(t)">{{ t.title }}</RouterLink>
-            </h2>
-          </div>
+        <span class="task-row-stage" :class="{ 'is-final': isFinalBadge(t) }">
+          <Check v-if="isFinalBadge(t)" :size="12" />{{ stageLabel(t) }}
+        </span>
 
-          <div class="task-meta-row">
-            <span class="task-class-label">{{ t.className }}</span>
+        <div class="task-row-main">
+          <h2 class="task-row-title">
+            <RouterLink :to="detailLink(t)">{{ t.title }}</RouterLink>
+          </h2>
+          <p class="task-row-meta">
+            <span>{{ t.className }}</span>
             <span class="task-meta-sep" aria-hidden="true">·</span>
-            <span class="task-case-count">共 <b>{{ t.caseCount }}</b> 篇裁判文书</span>
+            <span>{{ modeLabels[t.mode] || t.mode }}</span>
+            <span class="task-meta-sep" aria-hidden="true">·</span>
             <template v-if="teacher">
+              <span>已完成 {{ t.completedStudents }}/{{ t.totalStudents }} 人</span>
               <span class="task-meta-sep" aria-hidden="true">·</span>
-              <span class="task-avg-score">最新均分 <b>{{ Number(t.avgScore || 0).toFixed(1) }}</b></span>
+              <span>最新均分 {{ Number(t.avgScore || 0).toFixed(1) }}</span>
             </template>
-          </div>
-
-          <div v-if="t.matchedCase || (!teacher && t.targetCase)" class="case-context">
-            <span>{{ t.matchedCase ? '匹配文书' : t.isActionableTodo ? '下一篇' : '文书' }}</span>
-            {{ t.targetCase.title }}
-            <b v-if="!teacher && t.targetCase.hasComment">有教师评语</b>
-          </div>
-          <div class="task-progress-row">
-            <div class="task-progress-track" aria-hidden="true">
-              <div
-                class="task-progress-fill"
-                :class="{ done: teacher ? (t.totalStudents > 0 && t.completedStudents >= t.totalStudents) : t.isCompleted }"
-                :style="{ width: `${teacher ? t.teacherPct : t.studentPct}%` }"
-              />
-            </div>
-            <span class="task-progress-text">
-              <template v-if="teacher">
-                已完成 <strong>{{ t.completedStudents }} / {{ t.totalStudents }}</strong> 人
+            <template v-else>
+              <span>共 {{ t.caseCount }} 篇 · 已完成 {{ t.doneCaseCount }}/{{ t.caseCount }}</span>
+              <template v-if="t.targetCase">
+                <span class="task-meta-sep" aria-hidden="true">·</span>
+                <span>
+                  {{ t.matchedCase ? '匹配文书' : t.isActionableTodo ? '下一篇' : '文书' }}《{{ t.targetCase.title }}》
+                  <template v-if="t.targetCase.hasComment">（有教师评语）</template>
+                </span>
               </template>
-              <template v-else>
-                已完成 <strong>{{ t.doneCaseCount }} / {{ t.caseCount }}</strong> 篇
-              </template>
-            </span>
-          </div>
+            </template>
+          </p>
         </div>
 
-        <div class="mf-deadline-box" :class="`urgency-${t.deadlineMeta.urgency}`">
-          <span class="mf-urgency-badge">
-            <i class="mf-urgency-dot" />
+        <div class="task-row-deadline">
+          <span
+            v-if="!isRowDone(t)"
+            class="task-row-countdown"
+            :class="`is-${t.deadlineMeta.urgency}`"
+          >
+            <i class="task-row-dot" aria-hidden="true" />
             {{ t.deadlineMeta.badgeText }}
           </span>
-          <span class="mf-deadline-date">{{ t.deadlineMeta.dateLabel }}</span>
+          <span class="task-row-date">{{ t.deadlineMeta.dateLabel }}</span>
         </div>
 
-        <div class="mf-task-actions">
-          <RouterLink v-if="!teacher && (t.targetCase?.submissionId || (t.isActionableTodo && t.targetCase))" :to="detailLink(t)" class="detail-link">任务详情</RouterLink>
+        <div class="task-row-actions">
           <RouterLink
-            class="mf-cta-btn"
-            :class="{
-              'is-export': !teacher && t.isCompleted,
-              'is-subtle': teacher || (!teacher && t.isEnded)
-            }"
+            class="task-row-primary"
+            :class="primaryButtonClass(t)"
             :to="primaryAction(t).to"
           >
-            {{ primaryAction(t).label }} →
+            {{ primaryAction(t).label }}<span aria-hidden="true">→</span>
+          </RouterLink>
+          <RouterLink v-if="showDetailButton(t)" class="task-row-secondary" :to="detailLink(t)">
+            详情
           </RouterLink>
 
           <el-dropdown v-if="teacher" trigger="click" @command="(cmd) => handleTeacherCommand(cmd, t)">
-            <button type="button" class="mf-ghost-btn" aria-label="更多操作">
+            <button type="button" class="task-row-secondary" aria-label="更多操作">
               管理 ▾
             </button>
             <template #dropdown>
@@ -733,108 +730,258 @@ onMounted(load)
   flex-wrap: wrap;
 }
 
-.mf-task-card {
-  grid-template-columns: minmax(0, 1fr) 170px 240px;
+.mf-quick-bar {
+  border-color: #e2e8f0;
+  border-radius: 12px;
 }
 
-.mf-task-card.is-student-card {
-  grid-template-columns: minmax(0, 1fr) 170px 212px;
+.mf-lock-pill.active {
+  color: #1a73e8;
 }
 
-.mf-task-actions .mf-cta-btn {
-  width: 136px;
-  text-decoration: none;
-  justify-content: center;
-}
-
-.mf-task-actions .mf-ghost-btn {
-  min-width: 74px;
-  padding: 0 12px;
-  justify-content: center;
-}
-
-/* 降噪普通状态与模式标签，突出紧急任务的视觉优先级 */
-.task-mode-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
+.mf-lock-count {
   background: #f1f3f4;
-  color: #3c4043;
-}
-
-.task-status-tag.status-subtle {
-  background: #f4f6f9;
   color: #5f6368;
 }
 
-.task-card-title {
-  font-size: 17.5px;
-  line-height: 1.38;
+.mf-lock-pill.active .mf-lock-count {
+  background: #e8f0fe;
+  color: #1967d2;
 }
 
-.task-meta-row {
+.task-rows {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.task-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 200px auto;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 20px;
+  background: #fff;
+  transition: background-color 0.15s ease;
+}
+
+.task-row + .task-row {
+  border-top: 1px solid #eef1f5;
+}
+
+.task-row:hover {
+  background: #f7f8fa;
+}
+
+.task-row.is-done {
+  background: #fafbfd;
+}
+
+.task-row.is-done:hover {
+  background: #f3f5f8;
+}
+
+.task-row-stage {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #f1f3f4;
+  color: #3c4043;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.task-row-stage.is-final {
+  padding: 0 10px 0 8px;
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.task-row-main {
+  min-width: 0;
+}
+
+.task-row-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-row-title a {
+  color: #111827;
+  text-decoration: none;
+}
+
+.task-row-title a:hover {
+  color: #1a73e8;
+}
+
+.task-row.is-done .task-row-title a {
+  color: #4b5563;
+}
+
+.task-row.is-done .task-row-title a:hover {
+  color: #374151;
+}
+
+.task-row-meta {
+  margin: 2px 0 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 13.5px;
-  color: #3c4043;
+  gap: 6px;
+  color: #5f6368;
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
-.task-class-label {
-  font-weight: 600;
-  color: #202124;
+.task-row-meta > span {
+  flex: none;
+}
+
+.task-row-meta > span:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .task-meta-sep {
   color: #9aa0a6;
+  flex: none;
 }
 
-.task-case-count b,
-.task-avg-score b {
-  color: #174ea6;
-  font-weight: 700;
+.task-row-deadline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.task-progress-row {
+.task-row-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.task-row-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1a73e8;
+  flex: none;
+}
+
+.task-row-countdown.is-urgent .task-row-dot {
+  background: #d93025;
+}
+
+.task-row-countdown.is-soon .task-row-dot {
+  background: #f9ab00;
+}
+
+.task-row-countdown.is-expired {
+  color: #6b7280;
+}
+
+.task-row-countdown.is-expired .task-row-dot {
+  background: #9ca3af;
+}
+
+.task-row-date {
+  color: #9ca3af;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-row-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 2px;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.task-progress-track {
-  flex: 1;
-  max-width: 240px;
-  height: 7px;
-  border-radius: 999px;
-  background: #edf1f7;
-  overflow: hidden;
-}
-
-.task-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: #4285f4;
-  transition: width 0.25s ease;
-}
-
-.task-progress-fill.done {
-  background: #1e8e3e;
-}
-
-.task-progress-text {
-  font-size: 13px;
-  color: #5f6368;
+.task-row-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 160px;
+  height: 36px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: #1a73e8;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.task-progress-text strong {
-  color: #202124;
-  font-weight: 700;
+.task-row-primary:hover {
+  background: #1557b0;
+}
+
+.task-row-primary.is-tonal {
+  background: #e8f0fe;
+  color: #1967d2;
+}
+
+.task-row-primary.is-tonal:hover {
+  background: #d2e3fc;
+}
+
+.task-row-primary.is-final {
+  background: #1e8e3e;
+  color: #fff;
+}
+
+.task-row-primary.is-final:hover {
+  background: #188038;
+}
+
+.task-row-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid #dadce0;
+  border-radius: 9999px;
+  background: #fff;
+  color: #3c4043;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.task-row-secondary:hover {
+  background: #f1f3f4;
 }
 
 /* 错题本三级结构（任务 → 案例可折叠 → 错题） */
@@ -1037,43 +1184,34 @@ onMounted(load)
   border-top: 1px solid #eef0f3;
 }
 
-.task-card-title a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-.task-card-title a:hover, .detail-link:hover { text-decoration: underline; }
-.detail-link { font-size: 14px; color: #174ea6; white-space: nowrap; }
-.case-context { color: #3c4043; font-size: 14px; overflow-wrap: anywhere; }
-.case-context span { color: #5f6368; margin-right: 6px; }
-.case-context b { color: #137333; margin-left: 6px; }
 .mf-task-hub :is(button, a):focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
 .publish-form { max-height: 54vh; overflow-y: auto; padding: 2px 10px 2px 2px; }
 .preview-controls { display: flex; gap: 8px; margin-top: 12px; }
 .preview-controls .el-select { min-width: 0; }
 .publish-summary { display: grid; gap: 4px; color: #174ea6; margin-top: 12px; overflow-wrap: anywhere; }
 .publish-summary span { color: #904600; }
-.mf-task-actions { flex-wrap: wrap; }
 .mf-task-hub { container-type: inline-size; }
 @container (max-width: 820px) {
-  .mf-task-card,
-  .mf-task-card.is-student-card {
-    grid-template-columns: 1fr;
-    gap: 14px;
+  .task-row {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px 16px;
   }
 
-  .mf-task-actions {
+  .task-row-deadline,
+  .task-row-actions {
+    grid-column: 1 / -1;
+  }
+
+  .task-row-actions {
     justify-content: flex-start;
-  }
-
-  .mf-task-actions .mf-cta-btn {
-    width: auto;
-    min-width: 152px;
   }
 }
 @container (max-width: 600px) {
   .mf-lock-pills { border-radius: 16px; }
   .mf-lock-pill { padding: 8px; }
   .mf-quick-controls, .mf-quick-controls > * { width: 100% !important; }
-  .mf-task-card { padding: 16px; }
-  .mf-task-actions { justify-content: space-between; }
-  .task-meta-row { overflow-wrap: anywhere; }
+  .task-row { padding: 14px 16px; }
+  .task-row-actions { flex-wrap: wrap; }
   .teaching-pager { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
 }
 </style>
