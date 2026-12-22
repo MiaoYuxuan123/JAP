@@ -39,7 +39,6 @@ const { busy, error, run } = useRequest()
 const data = ref(null)
 const activeTab = ref('issues') // 'issues' | 'standard' | 'graph'
 const graphLayout = ref('split')
-const categoryFilter = ref('ALL')
 const selectedUid = ref('')
 const focusStudentRelId = ref('')
 const focusGoldRelId = ref('')
@@ -55,7 +54,6 @@ const previousVersion = computed(() => {
   return list[list.findIndex(v => String(v.id) === String(data.value?.id)) - 1]
 })
 async function locateChange(item) {
-  categoryFilter.value = 'ALL'
   activeTab.value = 'issues'
   selectedUid.value = item.uid
   await nextTick()
@@ -77,22 +75,6 @@ const standardRels = computed(() => (data.value?.standard?.relations || []).filt
 const showGraphTab = computed(() => {
   const mode = data.value?.mode || 'FULL_GRAPH'
   return mode !== 'LABEL' && mode !== 'SEGMENTATION' && (studentRels.value.length > 0 || standardRels.value.length > 0)
-})
-
-const activeDimPills = computed(() => {
-  if (!data.value) return []
-  const mode = data.value.mode || 'FULL_GRAPH'
-  if (mode === 'SEGMENTATION') return [{ label: '切割', score: data.value.segmentScore }]
-  if (mode === 'LABEL') return [{ label: '标签', score: data.value.labelScore }]
-  if (mode === 'RELATION') return [{ label: '关系', score: data.value.relationScore }]
-  const dims = [
-    { label: '切割', score: data.value.segmentScore },
-    { label: '标签', score: data.value.labelScore }
-  ]
-  if (standardRels.value.length > 0 || studentRels.value.length > 0) {
-    dims.push({ label: '关系', score: data.value.relationScore })
-  }
-  return dims
 })
 
 const sortedVersions = computed(() =>
@@ -130,40 +112,14 @@ const smartIssues = computed(() => {
   })
 })
 
-const categoryTabs = computed(() => {
-  const counts = new Map()
-  for (const item of smartIssues.value) {
-    counts.set(item.category, (counts.get(item.category) || 0) + 1)
-  }
-  const labels = {
-    boundary: '边界划偏',
-    missed: '遗漏命题',
-    extra: '多余切割',
-    label: '标签偏差',
-    relation: '关系偏差',
-    other: '其他'
-  }
-  return [...counts.entries()].map(([key, count]) => ({
-    key,
-    label: labels[key] || key,
-    count
-  }))
-})
-
-const filteredSmartIssues = computed(() =>
-  categoryFilter.value === 'ALL'
-    ? smartIssues.value
-    : smartIssues.value.filter((i) => i.category === categoryFilter.value)
-)
-
 const selectedIndex = computed(() => {
-  const idx = filteredSmartIssues.value.findIndex((i) => i.uid === selectedUid.value)
+  const idx = smartIssues.value.findIndex((i) => i.uid === selectedUid.value)
   return idx >= 0 ? idx : 0
 })
 
-const selectedItem = computed(() => filteredSmartIssues.value[selectedIndex.value] || null)
+const selectedItem = computed(() => smartIssues.value[selectedIndex.value] || null)
 
-watch(filteredSmartIssues, (list) => {
+watch(smartIssues, (list) => {
   if (!list.length) {
     selectedUid.value = ''
     return
@@ -174,7 +130,7 @@ watch(filteredSmartIssues, (list) => {
 })
 
 function stepIssue(delta) {
-  const list = filteredSmartIssues.value
+  const list = smartIssues.value
   if (!list.length) return
   const next = (selectedIndex.value + delta + list.length) % list.length
   selectedUid.value = list[next].uid
@@ -278,10 +234,11 @@ const revisionReason = computed(() => {
 })
 
 const detailPane = ref(null)
+const detailScroll = ref(null)
 const issueList = ref(null)
 watch(selectedItem, async () => {
   await nextTick()
-  if (detailPane.value) detailPane.value.scrollTop = 0
+  if (detailScroll.value) detailScroll.value.scrollTop = 0
   const list = issueList.value
   const row = list?.querySelector('.active')
   if (!row) return
@@ -409,7 +366,6 @@ async function load() {
   focusStudentRelId.value = ''
   focusGoldRelId.value = ''
   highlightedPropId.value = ''
-  categoryFilter.value = 'ALL'
   await run(async () => {
     data.value = await client.get(`/teaching/submissions/${route.params.id}`)
     activeTab.value = 'issues'
@@ -454,9 +410,6 @@ onMounted(load)
             <CommentEditor v-if="teacher" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
             <button v-else-if="isHistory" type="button" class="mf-cta-btn sub-action-pill" @click="switchVersion(latest.id)">查看最新版本</button>
             <button v-else-if="state.complete" type="button" class="mf-cta-btn sub-action-pill" @click="router.push('/learning/cases')">练习其他案例</button>
-            <button v-else-if="state.canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise()">
-              <RotateCcw :size="15" /> 订正错题
-            </button>
           </div>
         </div>
 
@@ -464,7 +417,6 @@ onMounted(load)
           <div class="sub-meta-left">
             <strong v-if="teacher">{{ data.studentName || '学生 #' + data.userId }} · {{ data.className }}</strong>
             <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeLabels[data.mode] || data.mode }}</span>
-            <span class="mf-wb-badge">V{{ data.version }}</span>
             <span class="sub-time">{{ formatTime(data.submittedAt) }}</span>
 
             <template v-if="sortedVersions.length > 1">
@@ -513,9 +465,6 @@ onMounted(load)
               <template v-else-if="currentVersionDelta.delta < 0">↓ {{ Math.abs(currentVersionDelta.delta) }} 分</template>
               <template v-else>持平</template>
             </span>
-            <div class="dim-inline-list">
-              <span v-for="d in activeDimPills" :key="d.label" class="dim-mini">{{ d.label }} <b>{{ d.score }}</b></span>
-            </div>
           </div>
         </div>
       </header>
@@ -525,22 +474,6 @@ onMounted(load)
         <el-button v-if="teacher" link type="primary" @click="switchVersion(latest.id)">查看最新版本</el-button>
       </div>
       <div v-else-if="!teacher && !state.complete && revisionReason" class="report-notice">{{ revisionReason }}</div>
-
-      <!-- 教师评语横幅（有评语才展示） -->
-      <div v-if="data.teacherComment" ref="commentBanner" tabindex="-1" class="teacher-banner">
-        <div class="tb-main">
-          <span class="tb-label"><MessageSquareText :size="14" /> 教师评语</span>
-          <p class="tb-text" :class="{ clamped: !commentExpanded }">{{ data.teacherComment }}</p>
-        </div>
-        <button
-          v-if="data.teacherComment.length > 75"
-          type="button"
-          class="tb-toggle"
-          @click="commentExpanded = !commentExpanded"
-        >
-          {{ commentExpanded ? '收起' : '展开全文' }}
-        </button>
-      </div>
 
       <VersionChanges v-if="previousVersion" :previous="previousVersion" :current="data" :issues="smartIssues" @locate="locateChange" />
 
@@ -608,62 +541,30 @@ onMounted(load)
         </div>
 
         <div v-else class="diag-split">
-          <!-- 左栏：精简清晰、一眼扫懂的错漏清单 -->
-          <aside class="hub-card diag-list-pane">
-            <div class="diag-list-head">
-              <strong>待改进项（{{ filteredSmartIssues.length }}）</strong>
-              <div v-if="categoryTabs.length > 1" class="diag-filter-pills">
-                <button type="button" class="mini-pill" :class="{ active: categoryFilter === 'ALL' }" @click="categoryFilter = 'ALL'">
-                  全部
-                </button>
-                <button
-                  v-for="ct in categoryTabs"
-                  :key="ct.key"
-                  type="button"
-                  class="mini-pill"
-                  :class="{ active: categoryFilter === ct.key }"
-                  @click="categoryFilter = ct.key"
-                >
-                  {{ ct.label }} {{ ct.count }}
-                </button>
-              </div>
-            </div>
-
-            <div ref="issueList" class="diag-list-scroll">
-              <button
-                v-for="item in filteredSmartIssues"
-                :key="item.uid"
-                type="button"
-                class="diag-list-item"
-                :class="{ active: selectedItem && selectedItem.uid === item.uid }"
-                :aria-current="selectedItem?.uid === item.uid ? 'step' : undefined"
-                @click="selectIssue(item)"
-              >
-                <div class="dli-top">
-                  <span class="cat-badge" :class="`cat-${item.tagType}`">{{ item.categoryLabel }}</span>
-                  <span class="dli-summary">{{ item.shortBadge }}</span>
-                </div>
-                <p class="dli-preview">{{ item.preview }}</p>
-              </button>
-            </div>
+          <!-- 左栏：错题序号 -->
+          <aside ref="issueList" class="hub-card diag-index-pane" aria-label="错题序号">
+            <button
+              v-for="(item, idx) in smartIssues"
+              :key="item.uid"
+              type="button"
+              class="diag-index-dot"
+              :class="{ active: selectedItem && selectedItem.uid === item.uid }"
+              :aria-current="selectedItem?.uid === item.uid ? 'step' : undefined"
+              :aria-label="`第 ${idx + 1} 题：${item.categoryLabel}`"
+              :title="`第 ${idx + 1} 题：${item.categoryLabel}`"
+              @click="selectIssue(item)"
+            >
+              {{ idx + 1 }}
+            </button>
           </aside>
 
           <!-- 右栏：所见即所得阅卷显微镜 -->
           <article v-if="selectedItem" ref="detailPane" class="hub-card diag-detail-pane">
-            <div :key="selectedItem.uid" class="detail-scroll">
+            <div ref="detailScroll" :key="selectedItem.uid" class="detail-scroll">
               <div class="detail-head">
                 <div class="detail-head-left">
                   <span class="cat-badge" :class="`cat-${selectedItem.tagType}`">{{ selectedItem.categoryLabel }}</span>
                   <h2 class="detail-headline" aria-live="polite">{{ selectedItem.headline }}</h2>
-                </div>
-                <div class="detail-nav">
-                  <button type="button" class="mf-ghost-btn step-btn" :disabled="filteredSmartIssues.length <= 1" @click="stepIssue(-1)">
-                    <ChevronLeft :size="14" /> 上一项
-                  </button>
-                  <span class="detail-counter">{{ selectedIndex + 1 }} / {{ filteredSmartIssues.length }}</span>
-                  <button type="button" class="mf-ghost-btn step-btn" :disabled="filteredSmartIssues.length <= 1" @click="stepIssue(1)">
-                    下一项 <ChevronRight :size="14" />
-                  </button>
                 </div>
               </div>
 
@@ -748,14 +649,6 @@ onMounted(load)
                     <RotateCcw :size="14" /> 订正这一项
                   </button>
                 </div>
-                <details v-if="selectedItem.excerpt" class="extra-details">
-                  <summary>查看原文语境（第 {{ selectedItem.excerpt.paragraphNo }} 段）</summary>
-                  <div class="extra-details-body">
-                    <p class="excerpt-paper">
-                      <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ selectedItem.excerpt.beforeText }}<mark class="excerpt-mark">{{ selectedItem.excerpt.targetText }}</mark>{{ selectedItem.excerpt.afterText }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
-                    </p>
-                  </div>
-                </details>
               </template>
 
               <!-- 情形 C：多余切割 -->
@@ -817,15 +710,6 @@ onMounted(load)
                     <RotateCcw :size="14" /> 订正这一项
                   </button>
                 </div>
-
-                <details v-if="selectedItem.excerpt" class="extra-details">
-                  <summary>查看原文语境（第 {{ selectedItem.excerpt.paragraphNo }} 段 · 约全文 {{ selectedItem.excerpt.percent }}% 处）</summary>
-                  <div class="extra-details-body">
-                    <p class="excerpt-paper">
-                      <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ selectedItem.excerpt.beforeText }}<mark class="excerpt-mark">{{ selectedItem.excerpt.targetText }}</mark>{{ selectedItem.excerpt.afterText }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
-                    </p>
-                  </div>
-                </details>
               </template>
 
               <!-- 情形 E：逻辑关系错误 → 直接渲染局部论证微图谱 -->
@@ -881,6 +765,16 @@ onMounted(load)
                   <p>{{ selectedItem.advice }}</p>
                 </div>
               </template>
+            </div>
+
+            <div class="detail-nav">
+              <button type="button" class="mf-ghost-btn step-btn" :disabled="smartIssues.length <= 1" @click="stepIssue(-1)">
+                <ChevronLeft :size="14" /> 上一项
+              </button>
+              <span class="detail-counter">{{ selectedIndex + 1 }} / {{ smartIssues.length }}</span>
+              <button type="button" class="mf-ghost-btn step-btn" :disabled="smartIssues.length <= 1" @click="stepIssue(1)">
+                下一项 <ChevronRight :size="14" />
+              </button>
             </div>
           </article>
         </div>
@@ -996,6 +890,22 @@ onMounted(load)
           </div>
         </div>
       </section>
+
+      <!-- 教师评语（有评语才展示，置于报告最下方） -->
+      <div v-if="data.teacherComment" ref="commentBanner" tabindex="-1" class="teacher-banner">
+        <div class="tb-main">
+          <span class="tb-label"><MessageSquareText :size="14" /> 教师评语</span>
+          <p class="tb-text" :class="{ clamped: !commentExpanded }">{{ data.teacherComment }}</p>
+        </div>
+        <button
+          v-if="data.teacherComment.length > 75"
+          type="button"
+          class="tb-toggle"
+          @click="commentExpanded = !commentExpanded"
+        >
+          {{ commentExpanded ? '收起' : '展开全文' }}
+        </button>
+      </div>
 
       <!-- 按需抽屉 1：完整裁判文书标注卷宗 -->
       <el-drawer v-model="paperDrawer" @opened="scrollPaper" title="完整裁判文书标注卷宗" size="min(740px, 92vw)">
@@ -1190,15 +1100,6 @@ onMounted(load)
 .score-pill strong { font-size: 20px; line-height: 1; }
 .score-pill small { font-size: 11px; margin-left: 2px; }
 
-.dim-inline-list {
-  display: flex;
-  gap: 10px;
-  font-size: 12.5px;
-  color: #5f6368;
-}
-
-.dim-mini b { color: #202124; }
-
 /* 教师评语条 */
 .teacher-banner {
   display: flex;
@@ -1207,8 +1108,8 @@ onMounted(load)
   gap: 12px;
   padding: 12px 18px;
   border-radius: 14px;
-  background: #eef4fe;
-  border: 1px solid #c2d7fa;
+  background: #fce8e6;
+  border: 1px solid #f5c2c0;
 }
 
 .tb-main {
@@ -1219,7 +1120,7 @@ onMounted(load)
   min-width: 0;
 }
 
-.teacher-banner:focus { outline: 2px solid #1558bd; outline-offset: 3px; }
+.teacher-banner:focus { outline: 2px solid #b3261e; outline-offset: 3px; }
 .tb-label {
   flex: none;
   display: inline-flex;
@@ -1227,13 +1128,13 @@ onMounted(load)
   gap: 4px;
   font-size: 13px;
   font-weight: 700;
-  color: #174ea6;
+  color: #b3261e;
 }
 
 .tb-text {
   margin: 0;
   font-size: 13.5px;
-  color: #202124;
+  color: #b3261e;
   line-height: 1.6;
   white-space: pre-wrap;
 }
@@ -1249,7 +1150,7 @@ onMounted(load)
   flex: none;
   border: 0;
   background: none;
-  color: #1a73e8;
+  color: #b3261e;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -1282,36 +1183,46 @@ onMounted(load)
 
 .diag-split {
   display: grid;
-  grid-template-columns: 330px minmax(0, 1fr);
+  grid-template-columns: 62px minmax(0, 1fr);
   gap: 14px;
   align-items: start;
 }
 
-.diag-list-pane {
-  padding: 14px;
+.diag-index-pane {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: calc(100vh - 260px);
-}
-
-.diag-list-head {
-  display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #eef0f3;
+  padding: 12px 0;
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
 }
 
-.diag-list-head strong {
-  font-size: 14.5px;
-  color: #202124;
+.diag-index-dot {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #f3b4ae;
+  border-radius: 50%;
+  background: #fff;
+  color: #b3261e;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.diag-filter-pills {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
+.diag-index-dot:hover {
+  background: #fce8e6;
+}
+
+.diag-index-dot.active {
+  background: #d93025;
+  border-color: #d93025;
+  color: #fff;
 }
 
 .mini-pill {
@@ -1331,45 +1242,6 @@ onMounted(load)
   font-weight: 600;
 }
 
-.diag-list-scroll {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-right: 2px;
-}
-
-.diag-list-item {
-  width: 100%;
-  text-align: left;
-  border: 1px solid #e8eaed;
-  border-radius: 12px;
-  padding: 11px 12px;
-  background: #fff;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.diag-list-item:hover {
-  background: #f8fafd;
-  border-color: #c2d7fa;
-}
-
-.diag-list-item.active {
-  background: #eef4fe;
-  border-color: #1a73e8;
-}
-
-.dli-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
 .cat-badge {
   flex-shrink: 0;
   font-size: 11.5px;
@@ -1381,33 +1253,19 @@ onMounted(load)
 .cat-warn { background: #fef7e0; color: #b06000; }
 .cat-danger { background: #fce8e6; color: #b3261e; }
 
-.dli-summary {
-  font-size: 11.5px;
-  color: #5f6368;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dli-preview {
-  margin: 0;
-  font-size: 13px;
-  color: #202124;
-  line-height: 1.45;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 /* 右侧阅卷显微镜 */
 .diag-detail-pane {
+  display: flex;
+  flex-direction: column;
   padding: 20px 24px;
   max-height: calc(100vh - 260px);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .detail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1438,9 +1296,14 @@ onMounted(load)
 }
 
 .detail-nav {
+  flex: none;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #eef0f3;
 }
 
 .step-btn {
@@ -2056,7 +1919,7 @@ onMounted(load)
 .report-home { white-space: nowrap; color: #174ea6; font-size: 14px; }
 .report-notice { background: #eef4ff; color: #174ea6; padding: 10px 16px; border-radius: 10px; font-size: 14px; line-height: 1.6; }
 .sub-shell :is(button,a):focus-visible { outline: 2px solid #0b57d0; outline-offset: -2px; }
-.diag-detail-pane, .diag-list-pane { min-width: 0; min-height: min(320px, 60vh); }
+.diag-detail-pane, .diag-index-pane { min-width: 0; min-height: min(320px, 60vh); }
 .diag-detail-pane { scroll-margin-top: 76px; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .sub-top-left { display: contents; }
@@ -2066,8 +1929,13 @@ onMounted(load)
   .sub-back-pill, .sub-top-actions :deep(.sub-action-pill) { padding: 0 10px; }
 }
 @media (max-width: 980px) {
-  .diag-list-scroll { max-height: 26vh; }
-  .diag-list-pane { min-height: 0; }
+  .diag-index-pane {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    min-height: 0;
+    padding: 10px;
+  }
   .sub-nav-bar .mf-lock-pills { border-radius: 16px; }
   .detail-nav { flex-wrap: wrap; }
   .diag-split,
@@ -2084,7 +1952,7 @@ onMounted(load)
     text-align: center;
     transform: rotate(90deg);
   }
-  .diag-list-pane,
+  .diag-index-pane,
   .diag-detail-pane {
     max-height: none;
   }
