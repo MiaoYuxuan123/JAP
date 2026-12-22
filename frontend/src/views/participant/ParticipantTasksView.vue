@@ -74,19 +74,32 @@
     </section>
 
     <section v-if="displayRows.length" class="task-rows">
+      <div class="task-rows-head" aria-hidden="true">
+        <span>任务与进度</span>
+        <span>阶段与截止时间</span>
+        <span>操作</span>
+      </div>
+
       <article
         v-for="row in displayRows"
         :key="row.key"
         class="task-row"
-        :class="{ 'is-active': activeTaskId === row.taskId }"
+        :class="{ 'is-active': activeTaskId === row.taskId, 'is-done': row.isExportable }"
         :data-task-id="row.taskId"
       >
-        <h3 class="task-row-title" :title="row.taskName" @click="goAction(row.primaryAction)">
-          {{ row.taskName }}
-        </h3>
+        <div class="task-row-main">
+          <h3 class="task-row-title" :title="row.taskName" @click="goAction(row.primaryAction)">
+            {{ row.taskName }}
+          </h3>
+          <span v-if="row.isExportable" class="task-row-done"><Check :size="12" />已定稿</span>
+        </div>
 
         <div class="task-row-deadline">
-          <span class="task-row-countdown" :class="`is-${row.deadlineMeta.urgency}`">
+          <span
+            v-if="!row.isExportable"
+            class="task-row-countdown"
+            :class="`is-${row.deadlineMeta.urgency}`"
+          >
             <i class="task-row-dot" aria-hidden="true" />
             {{ row.deadlineMeta.badgeText }}
           </span>
@@ -98,6 +111,7 @@
             v-if="row.primaryAction"
             type="button"
             class="task-row-primary"
+            :class="{ 'is-tonal': row.isWaitingOnly, 'is-outline': row.isExportable }"
             @click="goAction(row.primaryAction)"
           >
             {{ row.primaryAction.label }}<span aria-hidden="true">→</span>
@@ -147,6 +161,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Check } from 'lucide-vue-next'
 import client from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
 import TaskInlineDetail from '../../components/task/TaskInlineDetail.vue'
@@ -391,9 +406,27 @@ watch(
 
 .task-rows {
   background: #fff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
   overflow: hidden;
+}
+
+.task-rows-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px auto;
+  align-items: center;
+  gap: 24px;
+  padding: 9px 20px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.task-rows-head span:last-child {
+  text-align: right;
 }
 
 .task-row {
@@ -402,19 +435,35 @@ watch(
   align-items: center;
   gap: 24px;
   padding: 14px 20px;
+  background: #fff;
   transition: background-color 0.15s ease;
 }
 
 .task-row + .task-row {
-  border-top: 1px solid #eef0f2;
+  border-top: 1px solid #eef1f5;
 }
 
 .task-row:hover {
   background: #f7f8fa;
 }
 
+.task-row.is-done {
+  background: #fafbfd;
+}
+
+.task-row.is-done:hover {
+  background: #f3f5f8;
+}
+
 .task-row.is-active {
   background: #f4f7fd;
+}
+
+.task-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .task-row-title {
@@ -432,6 +481,30 @@ watch(
 
 .task-row-title:hover {
   color: #1c4ed8;
+}
+
+.task-row.is-done .task-row-title {
+  color: #4b5563;
+}
+
+.task-row.is-done .task-row-title:hover {
+  color: #374151;
+}
+
+.task-row-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border-radius: 6px;
+  background: #e7f4ec;
+  color: #1d6b42;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .task-row-deadline {
@@ -455,30 +528,24 @@ watch(
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #9ca3af;
+  background: #1c4ed8;
   flex: none;
-}
-
-.task-row-countdown.is-urgent {
-  color: #b42318;
 }
 
 .task-row-countdown.is-urgent .task-row-dot {
   background: #d92d20;
 }
 
-.task-row-countdown.is-soon {
-  color: #9a5b00;
-}
-
 .task-row-countdown.is-soon .task-row-dot {
   background: #d97706;
 }
 
-.task-row-countdown.is-expired,
-.task-row-countdown.is-completed,
-.task-row-countdown.is-none {
+.task-row-countdown.is-expired {
   color: #6b7280;
+}
+
+.task-row-countdown.is-expired .task-row-dot {
+  background: #9ca3af;
 }
 
 .task-row-date {
@@ -503,7 +570,7 @@ watch(
   height: 34px;
   min-width: 136px;
   padding: 0 16px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
   background: #1c4ed8;
   color: #fff;
@@ -512,11 +579,31 @@ watch(
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .task-row-primary:hover {
   background: #183fae;
+}
+
+.task-row-primary.is-tonal {
+  background: #e8edfb;
+  color: #1c4ed8;
+}
+
+.task-row-primary.is-tonal:hover {
+  background: #dbe3f8;
+}
+
+.task-row-primary.is-outline {
+  background: #fff;
+  border-color: #cbd5e1;
+  color: #111827;
+}
+
+.task-row-primary.is-outline:hover {
+  background: #f7f8fa;
+  border-color: #b9c0c9;
 }
 
 .task-row-secondary {
@@ -526,7 +613,7 @@ watch(
   border: 1px solid #d5d9df;
   border-radius: 8px;
   background: #fff;
-  color: #374151;
+  color: #4b5563;
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -541,6 +628,10 @@ watch(
 }
 
 @media (max-width: 980px) {
+  .task-rows-head {
+    display: none;
+  }
+
   .task-row {
     grid-template-columns: 1fr;
     gap: 10px;
