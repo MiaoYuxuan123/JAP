@@ -319,7 +319,7 @@ describe('taskRows', () => {
     }
 
     expect(participantActions(row, 5)).toEqual([
-      { label: '查看详情', color: 'green', route: '/tasks/1001/data' }
+      { label: '查看进度', color: 'green', route: '/tasks/1001/data' }
     ])
   })
 
@@ -335,7 +335,7 @@ describe('taskRows', () => {
     }
 
     expect(participantActions(row, 5)).toEqual([
-      { label: '查看详情', color: 'green', route: '/tasks/1001/data' }
+      { label: '查看进度', color: 'green', route: '/tasks/1001/data' }
     ])
   })
 
@@ -392,7 +392,7 @@ describe('taskRows', () => {
     }
 
     expect(participantActions(row, 3)).toEqual([
-      { label: '查看详情', color: 'green', route: '/tasks/1001/data' }
+      { label: '查看进度', color: 'green', route: '/tasks/1001/data' }
     ])
   })
 

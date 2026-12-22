@@ -73,71 +73,38 @@
       </div>
     </section>
 
-    <section v-if="displayRows.length" class="mf-task-list">
+    <section v-if="displayRows.length" class="task-rows">
       <article
         v-for="row in displayRows"
         :key="row.key"
-        class="mf-task-card"
-        :class="[
-          `urgency-${row.deadlineMeta.urgency}`,
-          { 'is-highlight': activeTaskId === row.taskId }
-        ]"
+        class="task-row"
+        :class="{ 'is-active': activeTaskId === row.taskId }"
         :data-task-id="row.taskId"
       >
-        <div class="mf-task-main">
-          <div class="mf-task-head">
-            <span
-              v-for="r in row.roles"
-              :key="r.role"
-              class="task-role-tag"
-              :class="`role-${r.role}`"
-            >{{ r.roleLabel }}员</span>
-            <span class="task-status-tag" :class="`status-${row.status.type}`">
-              {{ row.status.label }}
-            </span>
-            <h3 class="mf-task-title" @click="goAction(row.primaryAction)">
-              {{ row.taskName }}
-            </h3>
-          </div>
+        <h3 class="task-row-title" :title="row.taskName" @click="goAction(row.primaryAction)">
+          {{ row.taskName }}
+        </h3>
 
-          <div class="mf-task-sub">
-            <span
-              class="mf-task-sub-item"
-              :class="{
-                'is-warn': row.infoType === 'warn',
-                'is-expired': row.infoType === 'expired'
-              }"
-            >
-              {{ row.info }}
-            </span>
-          </div>
-        </div>
-
-        <div class="mf-deadline-box" :class="`urgency-${row.deadlineMeta.urgency}`">
-          <span class="mf-urgency-badge">
-            <i class="mf-urgency-dot" />
+        <div class="task-row-deadline">
+          <span class="task-row-countdown" :class="`is-${row.deadlineMeta.urgency}`">
+            <i class="task-row-dot" aria-hidden="true" />
             {{ row.deadlineMeta.badgeText }}
           </span>
-          <span class="mf-deadline-date">{{ row.deadlineMeta.dateLabel }}</span>
+          <span class="task-row-date">{{ row.deadlineMeta.dateLabel }}</span>
         </div>
 
-        <div class="mf-task-actions">
+        <div class="task-row-actions">
           <button
             v-if="row.primaryAction"
             type="button"
-            class="mf-cta-btn"
-            :class="{
-              'is-export': row.isExportable,
-              'is-subtle': row.isWaitingOnly
-            }"
+            class="task-row-primary"
             @click="goAction(row.primaryAction)"
           >
-            {{ row.primaryAction.label }}
-            <span v-if="!row.isWaitingOnly">→</span>
+            {{ row.primaryAction.label }}<span aria-hidden="true">→</span>
           </button>
           <button
             type="button"
-            class="mf-ghost-btn"
+            class="task-row-secondary"
             @click="openDetailDrawer(row.key, row.taskId)"
           >
             详情
@@ -215,8 +182,8 @@ const enrichedRows = computed(() => {
     const summary = row.detail?.summary
     const isExportable = taskIsExportable(row, auth.user?.id)
     const actions = participantActions(row, auth.user?.id)
-    const primaryAction = actions[0] || { label: '查看详情', route: `/tasks/${row.taskId}/data` }
-    const isWaitingOnly = primaryAction.label === '查看详情'
+    const primaryAction = actions[0] || { label: '查看进度', route: `/tasks/${row.taskId}/data` }
+    const isWaitingOnly = primaryAction.label === '查看进度'
     const deadlineMeta = resolveTaskDeadlineMeta(summary, {
       isExportable,
       personalStage: row.personalStage
@@ -397,27 +364,189 @@ watch(
 </script>
 
 <style scoped>
-.mf-task-card {
-  grid-template-columns: minmax(0, 1fr) 216px 248px;
+.mf-quick-bar {
+  border-color: #e5e7eb;
+  border-radius: 12px;
 }
 
-.mf-task-actions .mf-cta-btn {
-  width: 172px;
-  justify-content: center;
+.mf-lock-pill.active {
+  color: #1c4ed8;
 }
 
-.mf-task-actions .mf-ghost-btn {
-  width: 68px;
-  padding: 0;
+.mf-lock-count {
+  background: #eef0f2;
+  color: #4b5563;
+}
+
+.mf-lock-pill.active .mf-lock-count {
+  background: #e8edfb;
+  color: #1c4ed8;
+}
+
+.mf-lock-pill.is-urgent .mf-lock-count,
+.mf-lock-pill.is-urgent.active .mf-lock-count {
+  background: #fce8e6;
+  color: #b42318;
+}
+
+.task-rows {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.task-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px auto;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 20px;
+  transition: background-color 0.15s ease;
+}
+
+.task-row + .task-row {
+  border-top: 1px solid #eef0f2;
+}
+
+.task-row:hover {
+  background: #f7f8fa;
+}
+
+.task-row.is-active {
+  background: #f4f7fd;
+}
+
+.task-row-title {
+  margin: 0;
+  min-width: 0;
+  color: #111827;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-row-title:hover {
+  color: #1c4ed8;
+}
+
+.task-row-deadline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.task-row-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.task-row-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9ca3af;
+  flex: none;
+}
+
+.task-row-countdown.is-urgent {
+  color: #b42318;
+}
+
+.task-row-countdown.is-urgent .task-row-dot {
+  background: #d92d20;
+}
+
+.task-row-countdown.is-soon {
+  color: #9a5b00;
+}
+
+.task-row-countdown.is-soon .task-row-dot {
+  background: #d97706;
+}
+
+.task-row-countdown.is-expired,
+.task-row-countdown.is-completed,
+.task-row-countdown.is-none {
+  color: #6b7280;
+}
+
+.task-row-date {
+  color: #9ca3af;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.task-row-primary {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-width: 136px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #1c4ed8;
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.task-row-primary:hover {
+  background: #183fae;
+}
+
+.task-row-secondary {
+  height: 34px;
+  min-width: 64px;
+  padding: 0 14px;
+  border: 1px solid #d5d9df;
+  border-radius: 8px;
+  background: #fff;
+  color: #374151;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.task-row-secondary:hover {
+  background: #f7f8fa;
+  border-color: #b9c0c9;
 }
 
 @media (max-width: 980px) {
-  .mf-task-card {
+  .task-row {
     grid-template-columns: 1fr;
+    gap: 10px;
   }
 
-  .mf-task-actions {
+  .task-row-actions {
     justify-content: flex-start;
   }
 }

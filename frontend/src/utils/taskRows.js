@@ -816,10 +816,10 @@ export function collectParticipantDocActions(detail, review, roles, userId) {
 }
 
 function consolidateParticipantActions(docActions, dataRoute) {
-  const detailAction = { label: '查看详情', color: 'green', route: dataRoute }
+  const progressAction = { label: '查看进度', color: 'green', route: dataRoute }
   const dataListAction = { label: '进入数据列表', color: 'green', route: dataRoute }
 
-  if (!docActions.length) return [detailAction]
+  if (!docActions.length) return [progressAction]
 
   const types = new Set(docActions.map((action) => action.type))
   if (types.size > 1) return [dataListAction]
@@ -840,7 +840,6 @@ export function participantActions(row, userId) {
   const review = detail?._review
   const roles = row.roles || []
   const dataRoute = `/tasks/${taskId}/data`
-  const detailAction = { label: '查看详情', color: 'green', route: dataRoute }
   const summary = detail?.summary
 
   if (taskIsExportable(row, userId)) {
