@@ -173,25 +173,51 @@ function messageContext(m) {
   if (!task) return ''
   return [task.className, modeLabels[task.mode] || task.mode].filter(Boolean).join(' · ')
 }
-function messageCopy(m) {
+const messageBadges = {
+  TEACHING_REMINDER: { text: '截止提醒', tone: 'amber' },
+  TEACHING_COMMENT: { text: '教师评语', tone: 'blue' },
+  TEACHING_TASK: { text: '新任务', tone: 'green' }
+}
+const statusTones = { danger: 'red', warn: 'amber', info: 'blue', neutral: 'neutral', green: 'green' }
+const quotedCases = list => list.filter(c => c.title).map(c => `《${c.title}》`).join('')
+function messageBadge(m) {
+  return messageBadges[String(m.type || '')] || null
+}
+function messageTitle(m) {
+  const task = taskOf(m)
+  if (task?.title) return task.title
+  return String(m.title || '').replace(/^(新任务|任务即将截止|收到教师评语)：/, '')
+}
+function messageSummary(m) {
   const task = taskOf(m)
   const type = String(m.type || '')
-  if (type === 'TEACHING_TASK' && task?.cases?.length) {
-    const titles = task.cases.map((c) => c.title).filter(Boolean).join('、')
-    return `案例：${titles}。请逐案完成。`
-  }
-  if (type === 'TEACHING_REMINDER' && task?.cases?.length) {
-    const pending = task.cases.filter(needsAnswer)
-    const list = pending.length ? pending : task.cases
-    const titles = list.map((c) => c.title).filter(Boolean).join('、')
-    return `案例：${titles}。尚有 ${pending.length || 1} 个案例未提交，请及时完成。`
-  }
-  const raw = String(m.content || '').trim()
+  const cases = task?.cases || []
   if (type === 'TEACHING_COMMENT') {
-    const legacy = raw.match(/案例「([^」]+)」\s*·\s*V(\d+)\s*\n([\s\S]+)$/)
-    if (legacy) return `案例：${legacy[1]}（V${legacy[2]}）· ${legacy[3].trim()}`
+    const graded = cases.find(c => String(c.submissionId) === String(m.dataId))
+    if (graded) {
+      const version = graded.version ? ` (V${graded.version})` : ''
+      const score = graded.score === null || graded.score === undefined || graded.score === '' ? '' : `· ${graded.score} 分`
+      return { head: `案例《${graded.title}》${version}`, tail: score }
+    }
   }
-  return raw
+  if ((type === 'TEACHING_REMINDER' || type === 'TEACHING_TASK') && cases.length) {
+    const pending = cases.filter(needsAnswer)
+    if (!pending.length) return { head: `案例${quotedCases(cases)}`, tail: '已全部提交' }
+    return {
+      head: `案例${quotedCases(pending)}`,
+      tail: `尚有 ${pending.length} 个${type === 'TEACHING_REMINDER' ? '未提交' : '待作答'}`
+    }
+  }
+  return { head: String(m.content || '').trim(), tail: '' }
+}
+function messageSummaryText(m) {
+  const { head, tail } = messageSummary(m)
+  return [head, tail].filter(Boolean).join(' ')
+}
+function messageStatus(m) {
+  if (String(m.type || '') === 'TEACHING_COMMENT') return null
+  const chip = messageStatusChip(m)
+  return chip ? { text: chip.text, tone: statusTones[chip.tone] || 'neutral' } : null
 }
 
 const noticeFilter = ref('all')
@@ -522,19 +548,20 @@ onMounted(load)
                 <article v-for="m in studentMessages" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
                   <div class="student-notice-top">
                     <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
-                    <strong>{{ m.title }}</strong>
+                    <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
+                    <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
                     <time>{{ formatCompactTime(m.createdAt) }}</time>
                   </div>
-                  <p class="student-notice-copy">{{ messageCopy(m) }}</p>
-                  <div v-if="taskOf(m)" class="student-notice-meta">
-                    <span class="student-notice-context">{{ messageContext(m) }}</span>
-                    <span v-if="messageStatusChip(m)" class="tonal-tag" :class="`tone-${messageStatusChip(m).tone}`">{{ messageStatusChip(m).text }}</span>
-                  </div>
-                  <div v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-meta">
-                    <span class="student-notice-context">关联任务 #{{ m.taskId }}</span>
-                  </div>
-                  <div v-if="messageAction(m)" class="student-notice-foot">
-                    <button type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
+                  <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
+                  <div class="student-notice-foot">
+                    <span class="student-notice-meta">
+                      <template v-if="taskOf(m)">
+                        <span class="student-notice-context">{{ messageContext(m) }}</span>
+                        <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
+                      </template>
+                      <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
+                    </span>
+                    <button v-if="messageAction(m)" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
                   </div>
                 </article>
               </div>
@@ -629,19 +656,20 @@ onMounted(load)
         <article v-for="m in allMessages" :key="m.id" class="student-notice all-message-item" :class="{ unread: isUnread(m) }">
           <div class="student-notice-top">
             <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
-            <strong>{{ m.title }}</strong>
+            <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
+            <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
             <time>{{ formatCompactTime(m.createdAt) }}</time>
           </div>
-          <p class="student-notice-copy">{{ messageCopy(m) }}</p>
-          <div v-if="taskOf(m)" class="student-notice-meta">
-            <span class="student-notice-context">{{ messageContext(m) }}</span>
-            <span v-if="messageStatusChip(m)" class="tonal-tag" :class="`tone-${messageStatusChip(m).tone}`">{{ messageStatusChip(m).text }}</span>
-          </div>
-          <div v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-meta">
-            <span class="student-notice-context">关联任务 #{{ m.taskId }}</span>
-          </div>
-          <div v-if="messageAction(m)" class="student-notice-foot">
-            <button type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
+          <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
+          <div class="student-notice-foot">
+            <span class="student-notice-meta">
+              <template v-if="taskOf(m)">
+                <span class="student-notice-context">{{ messageContext(m) }}</span>
+                <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
+              </template>
+              <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
+            </span>
+            <button v-if="messageAction(m)" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
           </div>
         </article>
       </div>
@@ -1783,18 +1811,30 @@ onMounted(load)
 
 .student-notice-top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
 .student-notice-dot {
   flex: none;
-  align-self: center;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #0b57d0;
+}
+
+.student-notice-badge {
+  flex: none;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--tone-bg, #e8f0fe);
+  color: var(--tone-fg, #1967d2);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
 .student-notice-top strong {
@@ -1804,7 +1844,9 @@ onMounted(load)
   font-size: 14px;
   font-weight: 600;
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .student-notice-top time {
@@ -1815,24 +1857,42 @@ onMounted(load)
 }
 
 .student-notice-copy {
-  margin: 5px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  margin: 6px 0 0;
   color: #3c4043;
   font-size: 13px;
-  line-height: 1.55;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  line-height: 1.5;
+}
+
+.student-notice-copy-head {
+  min-width: 0;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.student-notice-copy-tail {
+  flex: none;
+  white-space: nowrap;
+}
+
+.student-notice-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
 }
 
 .student-notice-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  margin-top: 8px;
+  overflow: hidden;
 }
 
 .student-notice-context {
@@ -1844,31 +1904,33 @@ onMounted(load)
   white-space: nowrap;
 }
 
-.student-notice-meta .tonal-tag {
+.student-notice-status {
   flex: none;
-  height: 21px;
-  padding: 0 8px;
-  font-size: 11.5px;
+  color: var(--tone-fg, #5f6368);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.student-notice-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
+.student-notice-status::before {
+  content: "·";
+  margin-right: 6px;
+  color: #9aa0a6;
 }
 
 .student-notice .msg-jump {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 12px;
+  height: 26px;
+  padding: 0 10px;
   border: 0;
   border-radius: 999px;
   background: #e8f0fe;
   color: #0b57d0;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
