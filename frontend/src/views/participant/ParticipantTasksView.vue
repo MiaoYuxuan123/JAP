@@ -1,10 +1,7 @@
 <template>
   <div class="mf-task-hub">
     <header class="mf-hub-header">
-      <div>
-        <h1 class="mf-page-title">协同标注</h1>
-        <p class="muted" style="margin: 6px 0 0">查看并参与分配给你的标注任务。</p>
-      </div>
+      <h1 class="mf-page-title">协同标注</h1>
     </header>
 
     <section class="mf-quick-bar">
@@ -112,9 +109,6 @@
               }"
             >
               {{ row.info }}
-            </span>
-            <span v-if="row.docCount" class="mf-task-sub-item">
-              · 共 {{ row.docCount }} 篇裁判文书
             </span>
           </div>
         </div>
@@ -227,10 +221,8 @@ const enrichedRows = computed(() => {
       isExportable,
       personalStage: row.personalStage
     })
-    const docCount = row.detail?.documents?.length || summary?.documentCount || 0
     return {
       ...row,
-      docCount,
       isExportable,
       isWaitingOnly,
       isActionable: !isExportable && !isWaitingOnly && !deadlineMeta.isExpired,
