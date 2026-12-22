@@ -180,21 +180,35 @@ function messageContext(m) {
 const messageBadges = {
   TEACHING_REMINDER: { text: '截止提醒', tone: 'amber' },
   TEACHING_COMMENT: { text: '教师评语', tone: 'blue' },
-  TEACHING_TASK: { text: '新任务', tone: 'green' }
+  TEACHING_TASK: { text: '新任务', tone: 'green' },
+  SUBMISSION: { text: '协同提交', tone: 'amber' },
+  COMPLETION: { text: '协同完成', tone: 'green' }
 }
 const statusTones = { danger: 'red', warn: 'amber', info: 'blue', neutral: 'neutral', green: 'green' }
 const quotedCases = list => list.filter(c => c.title).map(c => `《${c.title}》`).join('')
 function messageBadge(m) {
-  return messageBadges[String(m.type || '')] || null
+  const type = String(m.type || '')
+  if (messageBadges[type]) return messageBadges[type]
+  const title = String(m.title || '')
+  if (type === 'ARBITRATION') {
+    return /不予采纳|撤销/.test(title)
+      ? { text: '裁定退回', tone: 'red' }
+      : { text: '裁定通知', tone: 'purple' }
+  }
+  if (type === 'TASK') {
+    return title.includes('截止')
+      ? { text: '协同提醒', tone: 'amber' }
+      : { text: '标注任务', tone: 'blue' }
+  }
+  return null
 }
 function messageTitle(m) {
-  if (teacher) return m.title
   const task = taskOf(m)
   if (task?.title) return task.title
   return String(m.title || '').replace(/^(新任务|任务即将截止|收到教师评语)：/, '')
 }
 function messageSummary(m) {
-  if (teacher) return { head: m.content || '', tail: '' }
+  if (teacher) return { head: String(m.content || '').trim(), tail: '' }
   const task = taskOf(m)
   const type = String(m.type || '')
   const cases = task?.cases || []
@@ -221,10 +235,14 @@ function messageSummaryText(m) {
   return [head, tail].filter(Boolean).join(' ')
 }
 function messageStatus(m) {
-  if (teacher) return null
   if (String(m.type || '') === 'TEACHING_COMMENT') return null
-  const chip = messageStatusChip(m)
+  const task = taskOf(m)
+  if (!task) return null
+  const chip = teacher ? deadlineBadge(task) : messageStatusChip(m)
   return chip ? { text: chip.text, tone: statusTones[chip.tone] || 'neutral' } : null
+}
+function hasMessageFoot(m) {
+  return Boolean(taskOf(m) || m.taskId || messageAction(m))
 }
 
 const noticeFilter = ref('all')
@@ -247,7 +265,7 @@ const teacherKpis = computed(() => [
   { key: 'unread', label: '未读消息', icon: Bell, value: unreadCount.value, active: noticeFilter.value === 'unread', action: unreadCount.value ? toggleUnreadFilter : null }
 ])
 const studentKpis = computed(() => [
-  { key: 'todo', label: '待办任务', icon: ClipboardList, value: pendingTasks.value.length, active: leftTab.value === 'todo', action: () => { leftTab.value = 'todo' } },
+  { key: 'todo', label: '待办任务', icon: ClipboardList, value: pendingTasks.value.length, active: false, action: () => { leftTab.value = 'todo' } },
   { key: 'rate', label: '任务完成率', icon: CheckCircle2, value: `${data.value.completionRate || 0}%`, active: false, action: null },
   { key: 'learned', label: '已学习案例', icon: BookOpen, value: data.value.learnedCases || 0, active: false, action: () => router.push('/learning/cases') },
   { key: 'unread', label: '未读消息', icon: Bell, value: unreadCount.value, active: noticeFilter.value === 'unread', action: unreadCount.value ? toggleUnreadFilter : null }
@@ -333,8 +351,9 @@ async function markAllRead() {
 }
 function messageAction(m) {
   if (teacher) {
-    if (m.type === 'TEACHING_COMMENT' && m.dataId) return '查看本次评语'
-    if (m.taskId) return isUnread(m) ? '阅读并打开' : '打开任务'
+    if (m.type === 'TEACHING_COMMENT' && m.dataId) return '查看评语'
+    if (m.type === 'SUBMISSION' && m.taskId) return '去裁定'
+    if (m.taskId) return isUnread(m) ? '去处理' : '查看任务'
     return isUnread(m) ? '标为已读' : ''
   }
   const task = taskOf(m)
@@ -522,13 +541,14 @@ onMounted(load)
                 <time>{{ formatCompactTime(m.createdAt) }}</time>
               </div>
               <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
-              <div class="student-notice-foot">
+              <div v-if="hasMessageFoot(m)" class="student-notice-foot">
                 <span class="student-notice-meta">
                   <template v-if="taskOf(m)">
                     <span class="student-notice-context">{{ messageContext(m) }}</span>
                     <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
                   </template>
                   <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
+                  <span v-else-if="m.taskId" class="student-notice-context">协同标注任务 #{{ m.taskId }}</span>
                 </span>
                 <button v-if="messageAction(m)" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
               </div>
