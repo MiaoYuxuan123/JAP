@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowRight,
   BadgeCheck,
@@ -60,6 +60,7 @@ const classesLoading = ref(false)
 const classesLoaded = ref(false)
 const classCode = ref('')
 const classBusy = ref(false)
+const leavingClassId = ref(null)
 const classError = ref('')
 
 // ── 学生法理素养状态（三源聚合：课堂作业 + 内置实训 + 自建案例练习） ──
@@ -376,7 +377,7 @@ async function loadClasses() {
 
 async function joinClass() {
   const code = classCode.value.trim()
-  if (!code || classBusy.value) return
+  if (!code || classBusy.value || leavingClassId.value !== null) return
   classBusy.value = true
   classError.value = ''
   try {
@@ -388,6 +389,31 @@ async function joinClass() {
     classError.value = e?.response?.data?.message || '加入失败，请检查班级码是否正确。'
   } finally {
     classBusy.value = false
+  }
+}
+
+async function leaveClass(c) {
+  if (!isStudent.value || classBusy.value || classesLoading.value || leavingClassId.value !== null) return
+  try {
+    await ElMessageBox.confirm(
+      `确定退出「${c.name}」吗？退出后将不再收到该班的新任务。已分配的任务、答卷和成绩都会保留。${c.archived ? '该班已归档，暂时无法重新加入。' : ''}`,
+      '退出班级',
+      { type: 'warning', confirmButtonText: '确认退出', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' }
+    )
+  } catch {
+    return
+  }
+  if (disposed) return
+  leavingClassId.value = c.id
+  classError.value = ''
+  try {
+    await client.delete(`/teaching/classes/${c.id}/membership`, { _silentError: true })
+    classes.value = classes.value.filter(item => item.id !== c.id)
+    ElMessage.success(`已退出「${c.name}」`)
+  } catch (e) {
+    classError.value = e?.response?.data?.message || '退出班级失败，请稍后重试。'
+  } finally {
+    leavingClassId.value = null
   }
 }
 
@@ -737,9 +763,17 @@ onBeforeUnmount(() => {
             <div v-for="c in classes" :key="c.id" class="class-item">
               <div class="class-item-left">
                 <Users :size="15" class="class-item-icon" />
-                <strong>{{ c.name }}</strong>
+                <strong :title="c.name">{{ c.name }}</strong>
               </div>
               <span class="class-member-count">{{ c.studentCount ?? 0 }} 名同学</span>
+              <el-button
+                v-if="isStudent"
+                link type="danger"
+                :aria-label="`退出班级：${c.name}`"
+                :loading="leavingClassId === c.id"
+                :disabled="classesLoading || classBusy || leavingClassId !== null"
+                @click="leaveClass(c)"
+              >退出班级</el-button>
             </div>
           </div>
 
@@ -758,7 +792,7 @@ onBeforeUnmount(() => {
             <el-button
               type="primary"
               native-type="submit"
-              :disabled="!classCode.trim()"
+              :disabled="!classCode.trim() || leavingClassId !== null"
               :loading="classBusy"
             >
               加入班级
@@ -1706,6 +1740,7 @@ onBeforeUnmount(() => {
 }
 
 .class-item-left {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 8px;

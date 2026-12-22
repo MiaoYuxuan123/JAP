@@ -22,6 +22,11 @@ public class TeachingController {
     @PutMapping("/classes/{id}") public ApiResponse<?> editClass(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){return ApiResponse.ok(classes.save(user(r),id,b));}
     @DeleteMapping("/classes/{id}") public ApiResponse<?> deleteClass(HttpServletRequest r,@PathVariable long id){classes.delete(user(r),id);return ApiResponse.ok("班级已删除",null);}
     @PostMapping("/classes/join") public ApiResponse<?> join(HttpServletRequest r,@RequestBody Map<String,Object>b){classes.join(user(r),required(b,"code",32));return ApiResponse.ok("已加入班级",null);}
+    @DeleteMapping("/classes/{id}/membership")
+    public ApiResponse<?> leaveClass(HttpServletRequest r, @PathVariable long id) {
+        classes.leave(user(r), id);
+        return ApiResponse.ok("已退出班级", null);
+    }
     @PostMapping("/classes/{id}/reset-code") public ApiResponse<?> code(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(classes.resetCode(user(r),id));}
     @GetMapping("/classes/{id}/members") public ApiResponse<?> members(HttpServletRequest r,@PathVariable long id){return ApiResponse.ok(classes.members(user(r),id));}
     @PostMapping("/classes/{id}/members") public ApiResponse<?> add(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){classes.member(user(r),id,num(b.get("userId")),false);return ApiResponse.ok("学生已添加；已有任务需另行补发",null);}

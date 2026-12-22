@@ -262,8 +262,10 @@ function primaryButtonClass(t) {
   return { 'is-tonal': true }
 }
 
+const scoreTask = ref(null)
+
 function showDetailButton(t) {
-  return primaryAction(t).to.path !== detailLink(t).path
+  return primaryAction(t).to?.path !== detailLink(t).path
 }
 
 const statusKeys = { all: undefined, todo: 'pending', done: 'completed', ended: 'ended', active: 'active', expired: 'expired', archived: 'archived' }
@@ -285,7 +287,8 @@ function primaryAction(t) {
   if (c && t.isActionableTodo && c.status !== '已完成') {
     return { label: '进入作答', to: { path: `/learn/assignment/${t.id}/cases/${c.id}`, query: { ...taskContext(listQuery()), mode: trainMode[t.mode] } } }
   }
-  return { label: t.isCompleted ? '查看各篇成绩' : '查看详情', to: detailLink(t) }
+  if (t.isCompleted && t.cases?.length > 1) return { label: '查看各篇成绩', showScores: true }
+  return { label: '查看详情', to: detailLink(t) }
 }
 
 watch([query, sortBy, page, quickLock], () => {
@@ -539,7 +542,11 @@ onMounted(load)
         </div>
 
         <div class="task-row-actions">
-          <RouterLink
+          <button v-if="primaryAction(t).showScores" type="button" class="task-row-primary"
+            :class="primaryButtonClass(t)" aria-haspopup="dialog" @click="scoreTask = t">
+            {{ primaryAction(t).label }}<span aria-hidden="true">→</span>
+          </button>
+          <RouterLink v-else
             class="task-row-primary"
             :class="primaryButtonClass(t)"
             :to="primaryAction(t).to"
@@ -619,6 +626,19 @@ onMounted(load)
     </section>
 
     <!-- 发布 / 编辑任务弹窗 -->
+    <el-dialog :model-value="!!scoreTask" title="各篇成绩" width="min(560px, 94vw)" @close="scoreTask = null">
+      <template v-if="scoreTask">
+        <h3 class="score-title">{{ scoreTask.title }}</h3>
+        <div class="score-list">
+          <div v-for="c in scoreTask.cases" :key="c.id" class="score-case">
+            <span>{{ c.title }}</span>
+            <strong>{{ c.score != null && c.score !== '' ? c.score + ' 分' : '暂无成绩' }}</strong>
+            <RouterLink v-if="c.submissionId" :to="{ path: '/learning/submissions/' + c.submissionId, query: taskContext(listQuery()) }">查看批改</RouterLink>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="visible" :before-close="closeEditor" :title="form.id ? '编辑任务' : '发布教学任务'" width="min(680px, 94vw)" top="5vh" :show-close="!busy" :close-on-click-modal="false" :close-on-press-escape="!busy" @closed="error = ''">
       <el-form label-position="top" :disabled="busy" class="publish-form">
         <p v-if="!form.id && !activeClasses.length"><RouterLink to="/teaching/classes">先创建班级并添加学生 →</RouterLink></p>
@@ -753,8 +773,8 @@ onMounted(load)
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr) 200px auto;
   align-items: center;
-  gap: 20px;
-  padding: 14px 20px;
+  gap: 14px;
+  padding: 12px 16px;
   background: #fff;
   transition: background-color 0.15s ease;
 }
@@ -911,7 +931,20 @@ onMounted(load)
   gap: 8px;
 }
 
+.score-title { margin: 0 0 12px; overflow-wrap: anywhere; }
+.score-list { max-height: 55vh; overflow-y: auto; }
+.score-case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid #e2e8f0;
+  overflow-wrap: anywhere;
+}
+.score-case a { color: #0b57d0; }
 .task-row-primary {
+  font-family: inherit;
   display: inline-flex;
   align-items: center;
   justify-content: center;
