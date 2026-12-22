@@ -4,6 +4,10 @@
 
 /* Compact square-ish case cards & centered bottom button */
 .teaching-heading { margin-bottom: 12px !important; }
+.teaching-page > header.teaching-heading { margin-bottom: 0 !important; }
+@media (max-width: 900px) {
+  .teaching-shell .g-nav-item { width: auto; flex-shrink: 0; }
+}
 .teaching-page { padding-top: 4px !important; }
 .teaching-grid, .teaching-cards {
   display: grid !important;

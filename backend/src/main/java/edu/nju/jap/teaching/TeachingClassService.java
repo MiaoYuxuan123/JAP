@@ -115,6 +115,13 @@ public class TeachingClassService {
         if(s.db.queryForObject("SELECT COUNT(*) FROM teaching_member WHERE class_id=? AND user_id=?",Integer.class,id,student)==0)
             s.db.update("INSERT INTO teaching_member(class_id,user_id) VALUES(?,?)",id,student);
     }
+    @Transactional
+    public void leave(User u, long id) {
+        if (teacher(u)) throw error(403, "仅学生可以退出班级");
+        // 与加入、任务发布及教师成员管理按相同顺序锁定班级，已分配的任务保持不变。
+        s.one("SELECT id FROM teaching_class WHERE id=? FOR UPDATE", id);
+        s.db.update("DELETE FROM teaching_member WHERE class_id=? AND user_id=?", id, u.id);
+    }
     @Transactional public void join(User u,String code){
         if(teacher(u))throw error(400,"请使用学生账号加入班级");
         var c=s.one("SELECT * FROM teaching_class WHERE join_code=? FOR UPDATE",code.trim().toUpperCase(Locale.ROOT));
