@@ -8,17 +8,17 @@
         v-model:edges="edges"
         :node-types="nodeTypes"
         :edge-types="edgeTypes"
-        :min-zoom="0.25"
+        :min-zoom="minZoom"
         :max-zoom="2"
-        :nodes-draggable="false"
+        :nodes-draggable="movable"
+        @node-drag-stop="savePosition"
         :nodes-connectable="false"
         :elements-selectable="false"
         :pan-on-drag="true"
         :zoom-on-scroll="true"
-        fit-view-on-init
         class="graph-canvas-flow"
         @node-click="onNodeClick"
-        @nodes-initialized="onNodesInitialized"
+        @nodes-initialized="queueFit()"
       >
         <Background :gap="18" pattern-color="#cbd5e1" />
       </VueFlow>
@@ -27,7 +27,7 @@
       <div class="graph-side-toolbar" aria-label="图示工具栏">
         <button type="button" class="graph-tool-btn" title="放大" @click="zoomBy(0.12)">＋</button>
         <button type="button" class="graph-tool-btn" title="缩小" @click="zoomBy(-0.12)">－</button>
-        <button type="button" class="graph-tool-btn graph-tool-text" title="适应视图" @click="fitViewNow">适应</button>
+        <button type="button" class="graph-tool-btn graph-tool-text" title="适应视图" @click="queueFit(true)">适应</button>
         <button type="button" class="graph-tool-btn graph-tool-text" :title="isFullscreen ? '退出全屏' : '全屏'" @click="toggleFullscreen">
           {{ isFullscreen ? '退出' : '全屏' }}
         </button>
@@ -48,10 +48,10 @@ import HubNode from './graph/HubNode.vue'
 import ElkOrthogonalEdge from './graph/ElkOrthogonalEdge.vue'
 import { layoutArgumentGraphWithElk } from '../utils/argumentGraphElkLayout'
 import { applyLayoutOverride, EMPTY_LAYOUT } from '../utils/graphLayoutOverride'
-import { decorateEdgeEndpointShapes, rebuildEdgePaths, savedGraphDocumentForDisplay } from '../utils/graphDocument'
+import { updateEdgesAfterNodeMove, decorateEdgeEndpointShapes, rebuildEdgePaths, savedGraphDocumentForDisplay } from '../utils/graphDocument'
 import { highlightGraphElements } from '../utils/graphHighlight'
 
-const emit = defineEmits(['select-prop', 'select-relation'])
+const emit = defineEmits(['select-prop', 'select-relation', 'update:layoutOverride'])
 function nodeProps(node) {
   if (node.type !== 'prop') return []
   return [node.data?.stableId, ...(node.data?.identityMembers || []), ...String(node.data?.label || '').split('/').map(x => x.trim())]
@@ -71,6 +71,9 @@ function onNodeClick({ node }) {
 }
 
 const props = defineProps({
+  minZoom: { type: Number, default: 0.25 },
+  movable: Boolean,
+  legacyPositions: { type: Object, default: null },
   includeUnlinked: Boolean,
   memberIds: { type: Array, default: () => [] },
   activePropId: { type: String, default: '' },
@@ -107,10 +110,11 @@ const { fitView, zoomIn, zoomOut } = useVueFlow({ id: flowId })
 
 let layoutToken = 0
 let resizeObserver = null
-let pendingFocusRequest = 0
-let lastFocusedRequest = 0
+let fitFrame = null
 
-const hasExplicitGraphDocument = computed(() => props.layoutOverride?.version === 2)
+const hasExplicitGraphDocument = computed(() =>
+  props.layoutOverride?.version === 2 && props.layoutOverride.nodes?.length > 0
+)
 const hasGraphInput = computed(
   () =>
     props.propositions?.length > 0 ||
@@ -118,6 +122,9 @@ const hasGraphInput = computed(
 )
 
 function applyHighlight(nextNodes, nextEdges) {
+  if (props.movable) {
+    nextNodes = nextNodes.map(node => ({ ...node, draggable: !node.data?.locked }))
+  }
   const highlighted = highlightGraphElements(
     nextNodes,
     nextEdges,
@@ -135,8 +142,37 @@ function applyHighlight(nextNodes, nextEdges) {
   edges.value = highlighted.edges
 }
 
-function sanitizeDisplayDocument(doc) {
-  return savedGraphDocumentForDisplay(doc)
+// Legacy material drafts stored SVG centers keyed by proposition/relation id.
+function layoutForNodes(autoNodes) {
+  if (props.layoutOverride?.version === 1 || hasExplicitGraphDocument.value) return props.layoutOverride
+  if (!props.legacyPositions) return EMPTY_LAYOUT()
+  const layout = EMPTY_LAYOUT()
+  for (const node of autoNodes) {
+    const pos = props.legacyPositions[node.data?.stableId || node.data?.relKey]
+    if (!Number.isFinite(pos?.x) || !Number.isFinite(pos?.y)) continue
+    layout.nodePositions[node.id] = {
+      x: pos.x - parseFloat(node.style.width) / 2,
+      y: pos.y - parseFloat(node.style.height) / 2
+    }
+  }
+  return layout
+}
+
+function savePosition({ node }) {
+  if (!props.movable || node.data?.locked) return
+  const layout = JSON.parse(JSON.stringify(layoutForNodes(nodes.value)))
+  const position = { x: node.position.x, y: node.position.y }
+  if (layout.version === 2) {
+    const moved = layout.nodes.find(item => item.id === node.id)
+    if (!moved) return
+    const delta = { dx: position.x - moved.position.x, dy: position.y - moved.position.y }
+    moved.position = position
+    layout.edges = updateEdgesAfterNodeMove(layout.nodes, layout.edges || [], new Map([[node.id, delta]]))
+  } else {
+    layout.nodePositions ||= {}
+    layout.nodePositions[node.id] = position
+  }
+  emit('update:layoutOverride', layout)
 }
 
 async function runLayout() {
@@ -152,7 +188,7 @@ async function runLayout() {
   try {
     if (hasExplicitGraphDocument.value) {
       if (token !== layoutToken) return
-      const displayDoc = sanitizeDisplayDocument(props.layoutOverride)
+      const displayDoc = savedGraphDocumentForDisplay(props.layoutOverride)
       const docEdges = rebuildEdgePaths(displayDoc.nodes, displayDoc.edges || [], {
         preserveLocked: true,
         preserveGeometry: true
@@ -162,7 +198,7 @@ async function runLayout() {
     }
     const auto = await layoutArgumentGraphWithElk(props.propositions, props.relations, props.includeUnlinked)
     if (token !== layoutToken) return
-    const merged = applyLayoutOverride(auto, props.layoutOverride || EMPTY_LAYOUT())
+    const merged = applyLayoutOverride(auto, layoutForNodes(auto.nodes))
     applyHighlight(merged.nodes, decorateEdgeEndpointShapes(merged.nodes, merged.edges))
   } catch (err) {
     console.error('[GraphCanvas] layout failed', err)
@@ -173,28 +209,25 @@ async function runLayout() {
   }
 }
 
-function fitViewNow() {
-  requestAnimationFrame(() => {
-    fitView({ padding: 0.18, duration: 280 })
+// Initialization, resize and selection may happen in the same frame.
+// Always use the current selection, including after a preset remount.
+function queueFit(showAll = false) {
+  if (fitFrame != null) cancelAnimationFrame(fitFrame)
+  fitFrame = requestAnimationFrame(() => {
+    fitFrame = null
+    if (layouting.value || !nodes.value.length) return
+    if (!showAll && props.focusRelationRequest && (props.activeRelationId || props.activeRelationKey)) {
+      const { focusNodeIds } = highlightGraphElements(
+        nodes.value, edges.value, props.relations, props.propositions,
+        props.activeRelationId, props.activeRelationKey
+      )
+      if (focusNodeIds.length) {
+        fitView({ nodes: focusNodeIds, padding: 0.32, maxZoom: 1.15 })
+        return
+      }
+    }
+    fitView({ padding: 0.18 })
   })
-}
-
-function onNodesInitialized() {
-  requestAnimationFrame(() => {
-    if (!focusPendingRelation()) fitViewNow()
-  })
-}
-
-function focusPendingRelation() {
-  if (pendingFocusRequest <= lastFocusedRequest || !nodes.value.length || layouting.value) return false
-  const { focusNodeIds } = highlightGraphElements(
-    nodes.value, edges.value, props.relations || [], props.propositions || [],
-    props.activeRelationId, props.activeRelationKey
-  )
-  if (!focusNodeIds.length) return false
-  lastFocusedRequest = pendingFocusRequest
-  fitView({ nodes: focusNodeIds, padding: 0.32, maxZoom: 1.15, duration: 320 })
-  return true
 }
 
 function zoomBy(delta) {
@@ -211,11 +244,11 @@ async function toggleFullscreen() {
 
 function onFullscreenChange() {
   isFullscreen.value = document.fullscreenElement === rootRef.value
-  if (isFullscreen.value) setTimeout(fitViewNow, 80)
+  queueFit()
 }
 
 watch(
-  () => [props.propositions, props.relations, props.layoutOverride, props.includeUnlinked],
+  () => [props.propositions, props.relations, props.layoutOverride, props.legacyPositions, props.includeUnlinked, props.movable],
   () => runLayout(),
   { deep: true, immediate: true }
 )
@@ -228,16 +261,12 @@ watch(
   }
 )
 
-watch(() => props.focusRelationRequest, (request) => {
-  if (!request || request <= lastFocusedRequest) return
-  pendingFocusRequest = request
-  requestAnimationFrame(() => focusPendingRelation())
-}, { immediate: true })
+watch(() => props.focusRelationRequest, () => queueFit())
 
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange)
   if (viewportRef.value && typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => fitViewNow())
+    resizeObserver = new ResizeObserver(() => queueFit())
     resizeObserver.observe(viewportRef.value)
   }
 })
@@ -245,6 +274,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   resizeObserver?.disconnect()
+  if (fitFrame != null) cancelAnimationFrame(fitFrame)
   layoutToken += 1
 })
 </script>

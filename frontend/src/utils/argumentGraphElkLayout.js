@@ -490,7 +490,7 @@ function buildManualGraph(propositions = [], relations = [], includeUnlinked = f
   const referencedRelations = new Set()
   rels.forEach((rel) => {
     relationMembers(rel).forEach((id) => {
-      if (String(id).startsWith('R')) referencedRelations.add(id)
+      if (relMap.has(id)) referencedRelations.add(id)
     })
   })
 
@@ -538,10 +538,9 @@ function buildManualGraph(propositions = [], relations = [], includeUnlinked = f
 
   function memberUnit(memberId, stack) {
     if (ctx.propMap.has(memberId)) {
-      if (!ctx.propMap.has(memberId)) return null
       return makePropUnit(memberId)
     }
-    if (String(memberId).startsWith('R')) {
+    if (ctx.relMap.has(memberId)) {
       return makeRelationUnit(memberId, stack)
     }
     return null

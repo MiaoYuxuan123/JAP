@@ -102,7 +102,7 @@ function relationHighlightInfo(relations, propositions, activeId, activeKey) {
     members.forEach((member) => {
       const value = String(member)
       if (propositionIds.has(value)) propIds.add(value)
-      if (value.startsWith('R')) visit(value)
+      if (byId.has(value)) visit(value)
     })
   }
   visit(startId)

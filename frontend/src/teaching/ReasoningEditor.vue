@@ -1,95 +1,649 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { tagLabels, relationLabels, tagTone, relationTone } from './shared'
 import GraphCanvas from '../components/GraphCanvas.vue'
 import { ElMessage } from 'element-plus'
-const props = defineProps({ modelValue: { type: Object, required: true }, body: { type: String, default: '' }, mode: { type: String, default: 'FULL_GRAPH' }, readonly: Boolean, columns: Boolean })
+import {
+  relationDisplayRows,
+  relationMemberIds,
+  relationSemanticKey as buildRelationSemanticKey
+} from '../utils/reviewHelpers'
+
+const props = defineProps({
+  modelValue: { type: Object, required: true },
+  body: { type: String, default: '' },
+  mode: { type: String, default: 'FULL_GRAPH' },
+  readonly: Boolean,
+  columns: Boolean,
+  layoutPreset: { type: String, default: 'standard' }
+})
 const emit = defineEmits(['update:modelValue'])
-const root = ref(null), selection = ref(null), selectionError = ref(''), dragging = ref(null)
-const propositions = computed(() => props.modelValue.propositions || []), relations = computed(() => props.modelValue.relations || [])
-const full = computed(() => props.mode === 'FULL_GRAPH'), segment = computed(() => full.value || props.mode === 'SEGMENTATION')
-function update(fn) { const copy = structuredClone(JSON.parse(JSON.stringify(props.modelValue))); fn(copy); emit('update:modelValue', copy) }
+
+const root = ref(null)
+const sourceTextEl = ref(null)
+const selection = ref(null)
+const selectionError = ref('')
+const workbenchEl = ref(null)
+const listCard = ref(null)
+
+// 三栏工作台联动与缩放状态（与 AnnotateView 对齐）
+const activePropId = ref('')
+const locatingPropId = ref('')
+const activeRelationId = ref('')
+const focusRelationRequest = ref(0)
+let locatingTimer = null
+
+const workspaceSizes = reactive({
+  left: 320,
+  graph: 440,
+  proposition: 320
+})
+const activeResize = ref(null)
+
+const propositions = computed(() => props.modelValue?.propositions || [])
+const relations = computed(() => props.modelValue?.relations || [])
+const full = computed(() => props.mode === 'FULL_GRAPH')
+const segment = computed(() => full.value || props.mode === 'SEGMENTATION')
+
+const relationRows = computed(() =>
+  relationDisplayRows(relations.value, propositions.value)
+)
+
+const activeRelationKey = computed(() => {
+  const rel = relations.value.find((item) => item.relId === activeRelationId.value)
+  return buildRelationSemanticKey(rel, relations.value, propositions.value)
+})
+
+function collectLeafPropIds(relId, visited = new Set()) {
+  if (!relId || visited.has(relId)) return []
+  visited.add(relId)
+  const rel = relations.value.find((item) => item.relId === relId)
+  if (!rel) return []
+  const result = []
+  for (const member of relationMemberIds(rel)) {
+    const id = String(member || '')
+    if (!id) continue
+    if (propositions.value.some((p) => p.propId === id)) {
+      result.push(id)
+    } else {
+      result.push(...collectLeafPropIds(id, visited))
+    }
+  }
+  return result
+}
+
+const activeRelationMemberPropIds = computed(() => {
+  if (!activeRelationId.value) return new Set()
+  return new Set(collectLeafPropIds(activeRelationId.value))
+})
+
+const activeProp = computed(() =>
+  propositions.value.find((p) => p.propId === activePropId.value) || null
+)
+
+const activeRelationRow = computed(() =>
+  relationRows.value.find((r) => r.relId === activeRelationId.value) || null
+)
+
+const showListColumn = computed(() => props.layoutPreset !== 'graph')
+const showGraphPanel = computed(() => props.layoutPreset !== 'focus')
+
+// ResizeObserver reports content boxes, excluding the page gutters and card padding.
+const available = reactive({ width: 1200, stack: 500 })
+watch([workbenchEl, listCard], ([grid, list], _, onCleanup) => {
+  if (!grid || typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(entries => {
+    for (const { target, contentRect } of entries) {
+      if (target === grid) {
+        available.width = contentRect.width
+        if (!grid.querySelector('.resize-handle')?.offsetWidth) stopWorkspaceResize()
+      }
+      if (target === list) {
+        const fixed = [...list.querySelectorAll('.section-title, .resize-handle')]
+        available.stack = contentRect.height - fixed.reduce((total, el) => total + el.offsetHeight, 0)
+      }
+    }
+  })
+  observer.observe(grid)
+  if (list) observer.observe(list)
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value))
+}
+
+const limits = computed(() => {
+  const list = showListColumn.value
+  const graph = showGraphPanel.value
+  const budget = available.width - 360 - (Number(list) + Number(graph)) * 14
+  const left = list ? clamp(workspaceSizes.left, 240, Math.min(560, budget - (graph ? 300 : 0))) : 0
+  const right = graph ? clamp(workspaceSizes.graph, 300, Math.min(780, budget - left)) : 0
+  const minBox = clamp(Math.floor(available.stack / 2), 0, 140)
+  const maxBox = Math.max(minBox, Math.min(620, available.stack - minBox))
+  return {
+    left: { value: left, min: 240, max: Math.max(240, Math.min(560, budget - right)) },
+    graph: { value: right, min: 300, max: Math.max(300, Math.min(780, budget - left)) },
+    proposition: { value: clamp(workspaceSizes.proposition, minBox, maxBox), min: minBox, max: maxBox }
+  }
+})
+
+const workbenchStyle = computed(() => {
+  const cols = ['minmax(0, 1fr)']
+  if (showListColumn.value) cols.unshift(`${limits.value.left.value}px`, '14px')
+  if (showGraphPanel.value) cols.push('14px', `${limits.value.graph.value}px`)
+  return { gridTemplateColumns: cols.join(' '), columnGap: '0' }
+})
+
+function resize(target, value) {
+  const { min, max } = limits.value[target]
+  workspaceSizes[target] = clamp(value, min, max)
+}
+
+function resizeByKey(target, event) {
+  const arrows = target === 'proposition' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
+  if (!arrows.includes(event.key)) return
+  event.preventDefault()
+  const delta = event.key === arrows[0] ? -16 : 16
+  resize(target, limits.value[target].value + (target === 'graph' ? -delta : delta))
+}
+
+function startResize(target, event) {
+  if (event.button !== 0 || event.isPrimary === false) return
+  event.preventDefault()
+  stopWorkspaceResize()
+  const axis = target === 'proposition' ? 'clientY' : 'clientX'
+  activeResize.value = {
+    target, axis, pointerId: event.pointerId,
+    start: event[axis], size: limits.value[target].value
+  }
+  window.addEventListener('pointermove', moveWorkspaceResize)
+  window.addEventListener('pointerup', stopWorkspaceResize)
+  window.addEventListener('pointercancel', stopWorkspaceResize)
+  window.addEventListener('blur', stopWorkspaceResize)
+  document.body.classList.add('resizing-workspace')
+}
+
+function moveWorkspaceResize(event) {
+  const drag = activeResize.value
+  if (!drag || event.pointerId !== drag.pointerId) return
+  const delta = event[drag.axis] - drag.start
+  resize(drag.target, drag.size + (drag.target === 'graph' ? -delta : delta))
+}
+
+function stopWorkspaceResize(event) {
+  if (!activeResize.value || (event?.pointerId != null && event.pointerId !== activeResize.value.pointerId)) return
+  activeResize.value = null
+  window.removeEventListener('pointermove', moveWorkspaceResize)
+  window.removeEventListener('pointerup', stopWorkspaceResize)
+  window.removeEventListener('pointercancel', stopWorkspaceResize)
+  window.removeEventListener('blur', stopWorkspaceResize)
+  document.body.classList.remove('resizing-workspace')
+}
+
+watch(() => props.layoutPreset, () => stopWorkspaceResize())
+
+function propText(prop) {
+  return prop?.text || props.body.slice(prop.startPos, prop.endPos)
+}
+
+function propTooltip(prop) {
+  if (!prop) return ''
+  const tagText = prop.tag ? `${prop.tag} · ${tagLabels[prop.tag] || prop.tag}` : '未标注'
+  return `${prop.propId}（${tagText}）`
+}
+
+function clearLocation() {
+  window.clearTimeout(locatingTimer)
+  locatingPropId.value = ''
+}
+
+function isPropHighlighted(propId) {
+  return activePropId.value === propId || activeRelationMemberPropIds.value.has(propId)
+}
+
+function scrollSourceToProp(propId) {
+  const container = sourceTextEl.value
+  if (!container || !propId || !isPropHighlighted(propId)) return
+  const target = [...container.querySelectorAll('mark[data-prop-id]')].find(mark => mark.dataset.propId === propId)
+  if (!target) return
+  locatingPropId.value = propId
+  target.scrollIntoView?.({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+  locatingTimer = window.setTimeout(() => {
+    if (locatingPropId.value === propId) locatingPropId.value = ''
+  }, 1500)
+}
+
+function focusProposition(prop) {
+  if (!prop?.propId) return
+  clearLocation()
+  activePropId.value = prop.propId
+  activeRelationId.value = ''
+  nextTick(() => scrollSourceToProp(prop.propId))
+}
+
+function revealRow(attr, id) {
+  const list = listCard.value
+  if (!list) return
+  const row = [...list.querySelectorAll(`[${attr}]`)].find(el => el.getAttribute(attr) === id)
+  row?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+}
+
+function selectPropositionFromText(prop) {
+  if (!prop?.propId) return
+  clearLocation()
+  activePropId.value = prop.propId
+  activeRelationId.value = ''
+  revealRow('data-list-prop-id', prop.propId)
+}
+
+function selectGraphProp(prop) {
+  revealRow('data-list-prop-id', prop.propId)
+  focusProposition(prop)
+}
+
+function focusRelation(relId) {
+  clearLocation()
+  activeRelationId.value = relId
+  activePropId.value = ''
+  focusRelationRequest.value += 1
+  const members = [...activeRelationMemberPropIds.value]
+  if (members.length) {
+    nextTick(() => scrollSourceToProp(members[0]))
+  }
+}
+
+function selectGraphRelation(key) {
+  const row = relationRows.value.find(r => r.relId === key) ||
+    relationRows.value.find(r => buildRelationSemanticKey(r, relations.value, propositions.value) === key)
+  if (!row) return
+  revealRow('data-list-rel-id', row.relId)
+  focusRelation(row.relId)
+}
+
+function clearFocus() {
+  activePropId.value = ''
+  activeRelationId.value = ''
+  clearLocation()
+}
+
+watch(() => [props.modelValue, props.body], () => {
+  clearFocus()
+  selection.value = null
+  selectionError.value = ''
+})
+
+onUnmounted(() => {
+  stopWorkspaceResize()
+  clearLocation()
+})
+
+function update(fn, resetLayout = true) {
+  const copy = JSON.parse(JSON.stringify(props.modelValue))
+  // Structural changes invalidate the node IDs in the stored graph.
+  if (resetLayout) {
+    delete copy.graphLayout
+    delete copy.graphPositions
+  }
+  fn(copy)
+  emit('update:modelValue', copy)
+}
+
+function saveLayout(layout) {
+  if (props.readonly) return
+  update(answer => {
+    answer.graphLayout = layout
+    delete answer.graphPositions
+  }, false)
+}
+
 function capture() {
   if (props.readonly || !segment.value) return
-  const s = window.getSelection(); if (!s?.rangeCount || !root.value?.contains(s.anchorNode) || !root.value?.contains(s.focusNode)) return
-  const r = s.getRangeAt(0), prefix = document.createRange(); prefix.selectNodeContents(root.value); prefix.setEnd(r.startContainer, r.startOffset)
-  const raw = r.toString(), text = raw.trim(); if (!text) return
-  const start = prefix.toString().length + raw.indexOf(text); selection.value = { startPos: start, endPos: start + text.length, text }; selectionError.value = ''
+  const s = window.getSelection()
+  if (!s?.rangeCount || !root.value?.contains(s.anchorNode) || !root.value?.contains(s.focusNode)) return
+  const r = s.getRangeAt(0)
+  const prefix = document.createRange()
+  prefix.selectNodeContents(root.value)
+  prefix.setEnd(r.startContainer, r.startOffset)
+  const raw = r.toString()
+  const text = raw.trim()
+  if (!text) {
+    selection.value = null
+    return
+  }
+  const start = prefix.toString().length + raw.indexOf(text)
+  selection.value = { startPos: start, endPos: start + text.length, text }
+  selectionError.value = ''
 }
-function nextId(list, field, prefix) { let i = 1; while (list.some(p => p[field] === `${prefix}${i}`)) i++; return `${prefix}${i}` }
+
+function nextId(prefix) {
+  const ids = new Set([...propositions.value.map(p => p.propId), ...relations.value.map(r => r.relId)])
+  let i = 1
+  while (ids.has(`${prefix}${i}`)) i++
+  return `${prefix}${i}`
+}
+
 function addSegment() {
   if (!selection.value) return
-  if (propositions.value.some(p => p.startPos === selection.value.startPos && p.endPos === selection.value.endPos)) { selectionError.value = '该片段已经添加'; return }
-  update(a => { a.propositions ||= []; a.propositions.push({ ...selection.value, propId: nextId(a.propositions, 'propId', 'P'), tag: '' }); a.propositions.sort((x, y) => x.startPos - y.startPos) })
-  selection.value = null; window.getSelection()?.removeAllRanges()
+  if (propositions.value.some((p) => p.startPos === selection.value.startPos && p.endPos === selection.value.endPos)) {
+    selectionError.value = '该片段已经添加'
+    return
+  }
+  update((a) => {
+    a.propositions ||= []
+    a.propositions.push({ ...selection.value, propId: nextId('P'), tag: '' })
+    a.propositions.sort((x, y) => x.startPos - y.startPos)
+  })
+  selection.value = null
+  window.getSelection()?.removeAllRanges()
 }
-function removeProp(id) { update(a => { a.propositions = a.propositions.filter(p => p.propId !== id); a.relations = (a.relations || []).filter(r => !r.members?.includes(id)) }) }
-function changeProp(id, tag) { update(a => a.propositions.find(p => p.propId === id).tag = tag) }
-function addRelation() { update(a => { a.relations ||= []; a.relations.push({ relId: nextId(a.relations, 'relId', 'R'), type: 'S', members: [] }) }) }
+
+function removeProp(id) {
+  update((a) => {
+    a.propositions = a.propositions.filter((p) => p.propId !== id)
+    removeDependents(a, id)
+  })
+}
+
+function changeProp(id, tag) {
+  update((a) => {
+    a.propositions.find((p) => p.propId === id).tag = tag
+  }, false)
+}
+
+function addRelation() {
+  update((a) => {
+    a.relations ||= []
+    a.relations.push({ relId: nextId('R'), type: 'S', members: [] })
+  })
+}
+
 function changeRel(id, key, value) {
-  const relation = relations.value.find(r => r.relId === id)
+  const relation = relations.value.find((r) => r.relId === id)
   const type = key === 'type' ? value : relation.type
   const members = key === 'members' ? value : relation.members
   if (['S', 'A', 'M'].includes(type) && members?.length > 2) {
     ElMessage.warning('支持、反驳、匹配关系只能选择两个成员；请先移除多余成员')
     return
   }
-  update(a => a.relations.find(r => r.relId === id)[key] = value)
+  update((a) => {
+    a.relations.find((r) => r.relId === id)[key] = value
+  })
 }
-function removeRel(id) { update(a => { const deleted = new Set([id]); let changed = true; while (changed) { changed = false; for (const r of a.relations) if (!deleted.has(r.relId) && r.members?.some(m => deleted.has(m))) { deleted.add(r.relId); changed = true } } a.relations = a.relations.filter(r => !deleted.has(r.relId)) }) }
-const paperSegments = computed(() => {
-  const segments = []
-  let cursor = 0
-  for (const p of [...propositions.value].sort((a, b) => a.startPos - b.startPos)) {
-    if (p.startPos < cursor) continue
-    if (p.startPos > cursor) segments.push({ text: props.body.slice(cursor, p.startPos), prop: null })
-    segments.push({ text: props.body.slice(p.startPos, p.endPos), prop: p })
-    cursor = p.endPos
+
+function removeDependents(answer, id) {
+  const deleted = new Set([id])
+  const rows = answer.relations || []
+  for (const member of deleted) {
+    for (const row of rows) {
+      if (relationMemberIds(row).includes(member)) deleted.add(row.relId)
+    }
   }
-  if (cursor < props.body.length) segments.push({ text: props.body.slice(cursor), prop: null })
-  return segments
+  answer.relations = rows.filter(row => !deleted.has(row.relId))
+}
+
+function removeRel(id) {
+  update(answer => removeDependents(answer, id))
+}
+
+// Split at every boundary so overlapping annotations share the same original text.
+const paperSegments = computed(() => {
+  const boundaries = new Map()
+  function boundary(pos) {
+    if (!boundaries.has(pos)) boundaries.set(pos, { starts: [], ends: [] })
+    return boundaries.get(pos)
+  }
+  boundary(0)
+  boundary(props.body.length)
+  for (const p of propositions.value) {
+    const { startPos, endPos } = p
+    if (!Number.isInteger(startPos) || !Number.isInteger(endPos) ||
+        startPos < 0 || endPos <= startPos || endPos > props.body.length) continue
+    boundary(startPos).starts.push(p)
+    boundary(endPos).ends.push(p)
+  }
+  const active = new Set()
+  const points = [...boundaries.keys()].sort((a, b) => a - b)
+  return points.slice(0, -1).map((pos, i) => {
+    const { starts, ends } = boundaries.get(pos)
+    ends.forEach(p => active.delete(p))
+    starts.forEach(p => active.add(p))
+    const members = [...active]
+    return { text: props.body.slice(pos, points[i + 1]), starts, members, prop: members.at(-1) }
+  })
 })
+
 const nodes = computed(() => [
-  ...propositions.value.map((p, i) => ({ id: p.propId, label: `${p.propId} ${p.text || props.body.slice(p.startPos, p.endPos)}`, x: 120 + (i % 3) * 240, y: 55 + Math.floor(i / 3) * 80, relation: false })),
-  ...relations.value.map((r, i) => ({ id: r.relId, label: `${r.relId} ${relationLabels[r.type] || '待选择'}`, x: 120 + (i % 3) * 240, y: 55 + Math.ceil(propositions.value.length / 3) * 80 + Math.floor(i / 3) * 80, relation: true }))
-].map(n => ({ ...n, ...(props.modelValue.graphPositions?.[n.id] || {}) })))
-const height = computed(() => Math.max(250, ...nodes.value.map(n => n.y + 50)))
-const edges = computed(() => relations.value.flatMap(r => (r.members || []).map((member, i) => ({ from: nodes.value.find(n => n.id === member), to: nodes.value.find(n => n.id === r.relId), target: i === (r.members.length - 1) && ['S', 'A', 'M'].includes(r.type), id: `${r.relId}-${i}` }))).filter(e => e.from && e.to))
-function move(e) { if (!dragging.value || props.readonly) return; const box = e.currentTarget.getBoundingClientRect(); const x = Math.max(60, Math.min(660, (e.clientX - box.left) * 720 / box.width)), y = Math.max(30, Math.min(height.value - 30, (e.clientY - box.top) * height.value / box.height)); update(a => { a.graphPositions ||= {}; a.graphPositions[dragging.value] = { x, y } }) }
+  ...propositions.value.map(p => ({ id: p.propId, label: `${p.propId} ${propText(p)}` })),
+  ...relations.value.map(r => ({ id: r.relId, label: `${r.relId} ${relationLabels[r.type] || '待选择'}` }))
+])
 </script>
+
 <template>
-  <div v-if="columns" class="re-columns">
-    <section class="teaching-card re-col">
-      <h2>裁判文书原文</h2>
-      <div class="teaching-body re-paper"><template v-for="(seg, i) in paperSegments" :key="i"><mark v-if="seg.prop" class="re-mark" :class="tagTone(seg.prop.tag)">{{ seg.text }}<sup class="re-mark-id">{{ seg.prop.propId }}</sup></mark><template v-else>{{ seg.text }}</template></template></div>
-    </section>
-    <section class="teaching-card re-col">
-      <h2>文书要素 <span class="re-count">{{ propositions.length }}</span></h2>
-      <div class="re-col-scroll">
-        <div v-for="p in propositions" :key="p.propId" class="re-prop">
-          <p class="re-prop-text"><strong>{{ p.propId }}</strong><span v-if="p.tag" class="tonal-tag re-tag" :class="tagTone(p.tag)">{{ p.tag }} · {{ tagLabels[p.tag] || p.tag }}</span><span v-else class="tonal-tag tone-neutral re-tag">待定性</span>{{ p.text || body.slice(p.startPos, p.endPos) }}</p>
+  <!-- 只读工作台 -->
+  <div v-if="columns" ref="workbenchEl" class="annotation-workbench resizable-workbench material-workbench" :style="workbenchStyle">
+    <aside v-if="showListColumn" ref="listCard" class="annotate-card list-card work-panel">
+      <div class="section-title">
+        <h3>要素列表</h3>
+        <el-tag size="small">{{ propositions.length }}</el-tag>
+      </div>
+      <div class="list-box proposition-box proposition-table-list" :style="{ flexBasis: limits.proposition.value + 'px' }">
+        <div v-if="propositions.length" class="proposition-table-head">
+          <span>序号</span>
+          <span>内容</span>
+          <span>类型</span>
         </div>
-        <p v-if="!propositions.length" class="re-empty">暂无要素</p>
-      </div>
-    </section>
-    <section class="teaching-card re-col">
-      <h2>论证关系与图示 <span class="re-count">{{ relations.length }}</span></h2>
-      <div class="re-col-scroll re-rel-scroll">
-        <div v-for="r in relations" :key="r.relId" class="re-rel">
-          <p class="re-rel-line"><strong>{{ r.relId }}</strong><span class="tonal-tag re-tag" :class="relationTone(r.type)">{{ r.type ? `${r.type} · ${relationLabels[r.type] || r.type}` : '待选择' }}</span><span class="re-rel-members">{{ r.members?.join(' → ') || '暂无成员' }}</span></p>
+        <div
+          v-for="p in propositions"
+          :key="p.propId"
+          :data-list-prop-id="p.propId"
+          class="plain-list-item annot-list-item proposition-table-row readonly-prop-row"
+          :class="{
+            active: activePropId === p.propId,
+            'is-related': activeRelationMemberPropIds.has(p.propId),
+            'is-unlabeled': !p.tag
+          }"
+          role="button"
+          tabindex="0"
+          @keydown.enter.prevent="focusProposition(p)"
+          @keydown.space.prevent="focusProposition(p)"
+          @click="focusProposition(p)"
+        >
+          <span class="prop-col prop-seq" :title="p.propId">{{ p.propId }}</span>
+          <el-tooltip :content="propText(p)" placement="top" effect="dark" :show-after="260" popper-class="proposition-full-tooltip">
+            <span class="prop-col prop-text">{{ propText(p) }}</span>
+          </el-tooltip>
+          <span class="prop-col prop-tag">
+            <el-tooltip
+              :content="p.tag ? `${p.tag} · ${tagLabels[p.tag] || p.tag}` : '未标注'"
+              placement="top"
+              effect="dark"
+              :show-after="220"
+            >
+              <el-tag v-if="p.tag" size="small" effect="plain" :class="tagTone(p.tag)">{{ p.tag }}</el-tag>
+              <el-tag v-else size="small" type="info" effect="plain">未标注</el-tag>
+            </el-tooltip>
+          </span>
         </div>
-        <p v-if="!relations.length" class="re-empty">暂无关系</p>
+        <div v-if="!propositions.length" class="list-empty">暂无要素</div>
       </div>
-      <div class="re-graph-stage">
-        <GraphCanvas :propositions="propositions" :relations="relations" />
+
+      <div
+        class="resize-handle resize-handle--row"
+        role="separator"
+        tabindex="0"
+        aria-label="要素列表高度"
+        aria-orientation="horizontal"
+        :aria-valuemin="limits.proposition.min"
+        :aria-valuemax="limits.proposition.max"
+        :aria-valuenow="limits.proposition.value"
+        @keydown="resizeByKey('proposition', $event)"
+        @pointerdown="startResize('proposition', $event)"
+      ></div>
+
+      <div class="section-title">
+        <h3>关系列表</h3>
+        <el-tag size="small">{{ relationRows.length }}</el-tag>
       </div>
+      <div class="list-box relation-box">
+        <div v-if="relationRows.length" class="relation-table-head">
+          <span>序号</span>
+          <span>内容</span>
+          <span>类型</span>
+        </div>
+        <div
+          v-for="r in relationRows"
+          :key="r.relId"
+          :data-list-rel-id="r.relId"
+          class="plain-list-item relation-row relation-table-row"
+          :class="{ active: activeRelationId === r.relId }"
+          role="button"
+          tabindex="0"
+          @keydown.enter.prevent="focusRelation(r.relId)"
+          @keydown.space.prevent="focusRelation(r.relId)"
+          @click="focusRelation(r.relId)"
+        >
+          <span class="relation-cell relation-seq" :title="r.relId">{{ r.relId }}</span>
+          <el-tooltip :content="r.formula" placement="top" effect="dark" :show-after="260">
+            <code class="relation-cell relation-expression">{{ r.formula }}</code>
+          </el-tooltip>
+          <span class="relation-cell relation-type" :class="relationTone(r.type)">{{ r.typeText }}</span>
+        </div>
+        <div v-if="!relationRows.length" class="list-empty">暂无关系</div>
+      </div>
+    </aside>
+
+    <div
+      v-if="showListColumn"
+      class="resize-handle resize-handle--column"
+      role="separator"
+      tabindex="0"
+      aria-label="左栏宽度"
+      aria-orientation="vertical"
+      :aria-valuemin="limits.left.min"
+      :aria-valuemax="limits.left.max"
+      :aria-valuenow="limits.left.value"
+      @keydown="resizeByKey('left', $event)"
+      @pointerdown="startResize('left', $event)"
+    ></div>
+
+    <main class="center-work material-center-work">
+      <section class="annotate-card text-card work-panel material-text-card">
+        <div class="toolbar">
+          <h3>原文展示区</h3>
+          <div class="material-text-toolbar-right">
+            <span v-if="activeProp" class="material-focus-pill">
+              {{ activeProp.propId }} · {{ activeProp.tag ? `${activeProp.tag} ${tagLabels[activeProp.tag] || ''}` : '未标注' }}
+            </span>
+            <span v-else-if="activeRelationRow" class="material-focus-pill">
+              {{ activeRelationRow.relId }} · {{ activeRelationRow.formula }}
+            </span>
+            <el-button
+              v-if="activeProp || activeRelationRow"
+              size="small"
+              plain
+              @click="clearFocus"
+            >
+              清除高亮
+            </el-button>
+            <span v-else class="material-text-hint">点击左侧要素、关系或原文标注即可联动定位</span>
+          </div>
+        </div>
+        <div ref="sourceTextEl" class="source-text material-source-text" @click.self="clearFocus">
+          <template v-for="(seg, i) in paperSegments" :key="i">
+            <template v-if="seg.prop">
+              <mark
+                v-for="p in seg.starts"
+                :key="p.propId"
+                class="annotation-mark"
+                :class="{
+                  pending: !p.tag,
+                  active: isPropHighlighted(p.propId),
+                  locating: locatingPropId === p.propId
+                }"
+                :data-prop-id="p.propId"
+                role="button"
+                tabindex="0"
+                @keydown.enter.prevent="selectPropositionFromText(p)"
+                @keydown.space.prevent="selectPropositionFromText(p)"
+                @click.stop="selectPropositionFromText(p)"
+              >{{ p.propId }}</mark><span
+                class="annotation-text"
+                :class="{
+                  pending: !seg.prop.tag,
+                  [tagTone(seg.prop.tag)]: true,
+                  active: seg.members.some(p => isPropHighlighted(p.propId)),
+                  locating: seg.members.some(p => locatingPropId === p.propId)
+                }"
+                :data-prop-id="seg.prop.propId"
+                :title="propTooltip(seg.prop)"
+                role="button"
+                tabindex="0"
+                @keydown.enter.prevent="selectPropositionFromText(seg.prop)"
+                @keydown.space.prevent="selectPropositionFromText(seg.prop)"
+                @click.stop="selectPropositionFromText(seg.prop)"
+              >{{ seg.text }}</span>
+            </template>
+            <template v-else>{{ seg.text }}</template>
+          </template>
+        </div>
+      </section>
+    </main>
+
+    <div
+      v-if="showGraphPanel"
+      class="resize-handle resize-handle--column"
+      role="separator"
+      tabindex="0"
+      aria-label="图谱宽度"
+      aria-orientation="vertical"
+      :aria-valuemin="limits.graph.min"
+      :aria-valuemax="limits.graph.max"
+      :aria-valuenow="limits.graph.value"
+      @keydown="resizeByKey('graph', $event)"
+      @pointerdown="startResize('graph', $event)"
+    ></div>
+
+    <section v-if="showGraphPanel" class="annotate-card graph-card work-panel material-graph-card">
+      <div class="toolbar">
+        <h3>论证逻辑图谱</h3>
+        <div class="graph-toolbar-actions">
+          <el-button v-if="activeRelationId" size="small" plain @click="clearFocus">
+            取消聚焦 {{ activeRelationId }}
+          </el-button>
+        </div>
+      </div>
+      <div v-if="!propositions.length && !relations.length" class="graph-placeholder">
+        <strong>暂无示范标注图谱</strong>
+        <span>该案例尚未配置标准命题与论证关系。</span>
+      </div>
+      <GraphCanvas
+        v-else
+        :propositions="propositions"
+        :relations="relations"
+        :active-relation-id="activeRelationId"
+        :active-relation-key="activeRelationKey"
+        :focus-relation-request="activeRelationId ? focusRelationRequest : 0"
+        include-unlinked
+        :min-zoom="0.01"
+        :legacy-positions="modelValue.graphPositions"
+        :active-prop-id="activePropId"
+        @select-prop="selectGraphProp"
+        @select-relation="selectGraphRelation"
+        :layout-override="modelValue.graphLayout || null"
+      />
     </section>
   </div>
+
+  <!-- 教师表单编辑态 -->
   <div v-else class="teaching-list">
     <section class="teaching-card">
       <h2>裁判文书原文</h2>
       <div ref="root" class="teaching-body" tabindex="0" aria-label="裁判文书原文" @mouseup="capture" @touchend="capture" @keyup="capture">{{ body }}</div>
-      <div v-if="selection" class="teaching-question"><p>已选：{{ selection.text }}</p><el-button type="primary" @click="addSegment">添加要素</el-button></div>
+      <div v-if="selection" class="teaching-question">
+        <p>已选：{{ selection.text }}</p>
+        <el-button type="primary" @click="addSegment">添加要素</el-button>
+      </div>
       <p v-if="selectionError" class="teaching-error">{{ selectionError }}</p>
     </section>
     <section class="teaching-card">
@@ -97,55 +651,401 @@ function move(e) { if (!dragging.value || props.readonly) return; const box = e.
       <div v-for="p in propositions" :key="p.propId" class="teaching-question">
         <p><strong>{{ p.propId }}</strong> {{ p.text || body.slice(p.startPos, p.endPos) }}</p>
         <div class="teaching-actions">
-          <el-select v-if="mode !== 'SEGMENTATION'" :model-value="p.tag" :disabled="readonly || mode === 'RELATION'" placeholder="选择命题性质" :aria-label="`${p.propId} 的标签`" style="width:220px" @update:model-value="changeProp(p.propId, $event)"><el-option v-for="(label, value) in tagLabels" :key="value" :label="`${value} · ${label}`" :value="value" /></el-select>
+          <el-select
+            v-if="mode !== 'SEGMENTATION'"
+            :model-value="p.tag"
+            :disabled="readonly || mode === 'RELATION'"
+            placeholder="选择命题性质"
+            :aria-label="`${p.propId} 的标签`"
+            style="width: 220px"
+            @update:model-value="changeProp(p.propId, $event)"
+          >
+            <el-option v-for="(label, value) in tagLabels" :key="value" :label="`${value} · ${label}`" :value="value" />
+          </el-select>
           <span class="muted">原文 {{ p.startPos }}—{{ p.endPos }}</span>
           <el-button v-if="segment && !readonly" text type="danger" @click="removeProp(p.propId)">移除</el-button>
         </div>
       </div>
     </section>
     <section v-if="full || mode === 'RELATION'" class="teaching-card">
-      <div class="teaching-heading"><h2>论证关系与图示</h2><el-button v-if="full && !readonly" @click="addRelation">添加关系</el-button></div>
+      <div class="teaching-heading">
+        <h2>论证关系与图示</h2>
+        <el-button v-if="full && !readonly" @click="addRelation">添加关系</el-button>
+      </div>
       <div v-for="r in relations" :key="r.relId" class="teaching-question">
         <h3>{{ r.relId }}</h3>
         <div class="teaching-actions">
-          <el-select :model-value="r.type" :disabled="readonly" placeholder="选择关系" :aria-label="`${r.relId} 的关系类型`" style="width:160px" @update:model-value="changeRel(r.relId, 'type', $event)"><el-option v-for="(label, value) in relationLabels" :key="value" :label="`${value} · ${label}`" :value="value" :disabled="['S', 'A', 'M'].includes(value) && r.members?.length > 2" /></el-select>
-          <el-select v-if="full" :model-value="r.members" multiple :multiple-limit="['J', 'I'].includes(r.type) ? 0 : 2" :disabled="readonly" :aria-label="`${r.relId} 的成员和方向`" placeholder="按顺序选择节点" style="min-width:240px;flex:1" @update:model-value="changeRel(r.relId, 'members', $event)"><el-option v-for="n in nodes.filter(n => n.id !== r.relId)" :key="n.id" :label="n.label.slice(0, 35)" :value="n.id" /></el-select>
+          <el-select
+            :model-value="r.type"
+            :disabled="readonly"
+            placeholder="选择关系"
+            :aria-label="`${r.relId} 的关系类型`"
+            style="width: 160px"
+            @update:model-value="changeRel(r.relId, 'type', $event)"
+          >
+            <el-option
+              v-for="(label, value) in relationLabels"
+              :key="value"
+              :label="`${value} · ${label}`"
+              :value="value"
+              :disabled="['S', 'A', 'M'].includes(value) && r.members?.length > 2"
+            />
+          </el-select>
+          <el-select
+            v-if="full"
+            :model-value="r.members"
+            multiple
+            :multiple-limit="['J', 'I'].includes(r.type) ? 0 : 2"
+            :disabled="readonly"
+            :aria-label="`${r.relId} 的成员和方向`"
+            placeholder="按顺序选择节点"
+            style="min-width: 240px; flex: 1"
+            @update:model-value="changeRel(r.relId, 'members', $event)"
+          >
+            <el-option v-for="n in nodes.filter((n) => n.id !== r.relId)" :key="n.id" :label="n.label.slice(0, 35)" :value="n.id" />
+          </el-select>
           <span v-else>{{ r.members?.join(' → ') }}</span>
           <el-button v-if="mode === 'RELATION' && !readonly" @click="changeRel(r.relId, 'members', [...r.members].reverse())">反转方向</el-button>
           <el-button v-if="full && !readonly" text type="danger" @click="removeRel(r.relId)">移除</el-button>
         </div>
         <p class="muted">{{ r.type || '?' }}（{{ r.members?.join('，') }}）</p>
       </div>
-      <svg v-if="nodes.length" class="teaching-graph" :style="{ height: `${Math.min(height, 500)}px` }" :viewBox="`0 0 720 ${height}`" role="img" aria-label="法律论证结构图，可拖动节点" @pointermove="move" @pointerup="dragging = null" @pointerleave="dragging = null"><defs><marker id="teaching-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="#779ac6" /></marker></defs><line v-for="e in edges" :key="e.id" :x1="e.target ? e.to.x : e.from.x" :y1="e.target ? e.to.y : e.from.y" :x2="e.target ? e.from.x : e.to.x" :y2="e.target ? e.from.y : e.to.y" marker-end="url(#teaching-arrow)" /><g v-for="n in nodes" :key="n.id" style="cursor:move" @pointerdown.prevent="dragging = n.id"><rect :x="n.x - 90" :y="n.y - 16" width="180" height="34" :rx="n.relation ? 17 : 5" :fill="n.relation ? '#e6f4ea' : '#e8f0fe'" stroke="#9ab7d9" /><text :x="n.x" :y="n.y + 5" text-anchor="middle">{{ n.label.slice(0, 19) }}</text></g></svg>
+      <div v-if="propositions.length" class="material-edit-graph">
+        <GraphCanvas
+          include-unlinked
+          :movable="!readonly"
+          :min-zoom="0.01"
+          :legacy-positions="modelValue.graphPositions"
+          @update:layout-override="saveLayout"
+          :propositions="propositions"
+          :relations="relations"
+          :layout-override="modelValue.graphLayout || null"
+        />
+      </div>
     </section>
   </div>
 </template>
+
 <style scoped>
-.re-columns { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 0.92fr) minmax(0, 1.16fr); gap: 18px; align-items: stretch; }
-.re-col { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 248px); min-height: 420px; padding: 18px 20px; overflow: hidden; }
-.re-col h2 { flex: none; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
-.re-count { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: #f1f3f4; color: #444746; font-size: 12px; font-weight: 500; }
-.re-col-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
-.re-paper { flex: 1; min-height: 0; max-height: none; min-width: 0; max-width: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
-.re-mark { background: var(--tone-bg, #e8f0fe); color: inherit; padding: 1px 3px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.re-mark-id { margin-left: 2px; font-size: 10px; font-weight: 700; color: var(--tone-fg, #1967d2); }
-.re-prop { padding: 9px 0; border-bottom: 1px solid #eef0f3; }
-.re-prop:last-of-type { border-bottom: 0; }
-.re-prop-text { margin: 0; line-height: 1.7; font-size: 14px; color: #202124; overflow-wrap: anywhere; }
-.re-prop-text strong { color: #174ea6; margin-right: 6px; }
-.re-prop-text .re-tag { margin-right: 6px; vertical-align: 1px; }
-.re-rel { padding: 9px 0; border-bottom: 1px solid #eef0f3; }
-.re-rel-line { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.6; color: #3c4043; }
-.re-rel-line strong { color: #174ea6; }
-.re-rel-members { color: #3c4043; overflow-wrap: anywhere; }
-.re-rel-scroll { flex: none; max-height: 34%; }
-.re-graph-stage { flex: 1; min-height: 220px; margin-top: 12px; display: flex; flex-direction: column; }
-.re-graph-stage :deep(.graph-canvas) { min-height: 0; }
-.re-graph-stage :deep(.graph-canvas-viewport-wrap),
-.re-graph-stage :deep(.graph-canvas-flow) { min-height: 0; }
-.re-empty { padding: 18px 0; text-align: center; color: #9aa0a6; font-size: 13px; }
-@media (max-width: 1000px) {
-  .re-columns { grid-template-columns: 1fr; }
-  .re-col { height: auto; max-height: 65vh; }
+.material-workbench {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.material-edit-graph {
+  display: flex;
+  height: clamp(300px, 50vh, 500px);
+}
+
+.material-workbench .section-title {
+  flex: 0 0 34px;
+  margin: 0;
+}
+
+.material-workbench .list-box {
+  margin: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  flex: 1 1 0;
+}
+
+.material-workbench .proposition-box {
+  flex: 0 0 auto;
+}
+
+.material-workbench .annotate-card {
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 16px;
+  box-shadow: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+.material-workbench .list-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.material-center-work {
+  grid-template-rows: minmax(0, 1fr);
+  row-gap: 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.material-text-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.material-graph-card {
+  grid-column: auto;
+  overflow: hidden;
+}
+
+.material-workbench .section-title h3,
+.material-workbench .list-card h3,
+.material-workbench .text-card h3,
+.material-workbench .graph-card h3 {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  color: #202124;
+  letter-spacing: 0;
+}
+
+.material-workbench .section-title :deep(.el-tag) {
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+  font-weight: 600;
+}
+
+.material-workbench .toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  min-height: 30px;
+  flex-shrink: 0;
+}
+
+.material-workbench .toolbar h3 {
+  flex: none;
+}
+
+.material-workbench .graph-toolbar-actions {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.material-text-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.material-text-hint {
+  font-size: 12px;
+  color: #80868b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.material-focus-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.material-workbench .toolbar :deep(.el-button),
+.material-workbench .graph-toolbar-actions :deep(.el-button) {
+  height: 30px;
+  border-radius: 999px;
+}
+
+/* 左侧列表 */
+.material-workbench .list-box {
+  padding: 6px;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.material-workbench .proposition-table-list,
+.material-workbench .relation-box {
+  background: #fff;
+}
+
+.material-workbench .list-empty {
+  padding: 40px 12px;
+  text-align: center;
+  color: #80868b;
+  font-size: 13px;
+}
+
+.material-workbench .proposition-table-head,
+.material-workbench .relation-table-head {
+  background: #f8f9fa;
+  color: #5f6368;
+  font-weight: 600;
+  border-bottom: 1px solid #e8eaed;
+  box-shadow: none;
+}
+
+.material-workbench .proposition-table-row,
+.material-workbench .relation-table-row {
+  scroll-margin-top: 40px;
+  border-bottom: 1px solid #f1f3f4;
+  cursor: pointer;
+}
+
+.material-workbench .proposition-table-row:nth-child(odd) {
+  background: transparent;
+}
+
+.material-workbench .proposition-table-row:hover,
+.material-workbench .relation-table-row:hover {
+  background: #f8f9fa;
+}
+
+.material-workbench .readonly-prop-row.active,
+.material-workbench .readonly-prop-row.active:hover,
+.material-workbench .relation-table-row.active,
+.material-workbench .relation-table-row.active:hover {
+  background: #e8f0fe;
+  color: #0b57d0;
+}
+
+.material-workbench .readonly-prop-row.is-related:not(.active) {
+  background: #f3f8ff;
+}
+
+.material-workbench .prop-seq,
+.material-workbench .relation-seq {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.material-workbench .relation-type {
+  color: var(--tone-fg);
+  background: var(--tone-bg);
+}
+
+/* 中间原文 */
+.material-source-text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: #fafbfc;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+  cursor: default;
+}
+
+.material-source-text .annotation-mark {
+  background: #1a73e8;
+  border-radius: 6px;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.material-source-text .annotation-mark.pending {
+  background: #b06000;
+}
+
+.material-source-text .annotation-text {
+  background: var(--tone-bg, #e8f0fe);
+  box-shadow: inset 0 -2px 0 var(--tone-fg, #1a73e8);
+  cursor: pointer;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.material-source-text .annotation-text.pending {
+  background: #fef7e0;
+  box-shadow: inset 0 -2px 0 #f9ab00;
+}
+
+.material-source-text .annotation-text.active {
+  background: #d2e3fc;
+  box-shadow: inset 0 -2px 0 #0b57d0, 0 0 0 2px rgba(26, 115, 232, 0.22);
+  border-radius: 4px;
+}
+
+.material-source-text .annotation-mark.active {
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.28);
+}
+
+.material-source-text .annotation-mark.active,
+.material-source-text .annotation-mark.locating {
+  color: white;
+  background: #0b57d0;
+}
+
+.material-source-text .annotation-text.locating {
+  color: #202124;
+  background: #ffe8ab;
+  box-shadow: inset 0 -2px 0 #b06000;
+}
+
+.material-workbench [tabindex]:focus-visible {
+  outline: 2px solid #0b57d0;
+  outline-offset: -2px;
+}
+
+/* 右侧图谱占位 */
+.material-workbench .graph-placeholder {
+  border: 1px dashed #dadce0;
+  border-radius: 12px;
+  background: #f8f9fa;
+  color: #5f6368;
+}
+
+.material-workbench .graph-placeholder strong {
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: #3c4043;
+}
+
+/* 拖拽分隔条 */
+.material-workbench .resize-handle::before {
+  background: #dadce0;
+}
+
+.material-workbench .resize-handle:hover::before {
+  background: #1a73e8;
+}
+
+@media (max-width: 1000px), (max-height: 570px) {
+  .material-workbench {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto;
+    height: auto;
+    overflow: visible;
+    gap: 14px !important;
+  }
+
+  .material-workbench .resize-handle {
+    display: none;
+  }
+
+  .material-workbench .list-card {
+    height: 480px;
+  }
+
+  .material-workbench .list-box {
+    flex: 1 1 0 !important;
+  }
+
+  .material-workbench .material-text-card,
+  .material-workbench .material-graph-card {
+    height: clamp(360px, 65dvh, 640px);
+  }
 }
 </style>
