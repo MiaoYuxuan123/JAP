@@ -9,7 +9,7 @@
 .tone-blue { --tone-bg: var(--g-blue-tonal, #e8f0fe); --tone-fg: var(--g-blue-text, #1967d2); }
 .tone-green { --tone-bg: var(--g-green-tonal, #e6f4ea); --tone-fg: var(--g-green, #1e8e3e); }
 .tone-amber { --tone-bg: var(--g-amber-tonal, #fef7e0); --tone-fg: #b06000; }
-.tone-purple { --tone-bg: #f3e8fd; --tone-fg: #7627bb; }
+.tone-purple { --tone-bg: #f3e8fd; --tone-fg: #8430ce; }
 .tone-teal { --tone-bg: #e0f2f1; --tone-fg: #00695c; }
 .tone-berry { --tone-bg: #fce8f3; --tone-fg: #b80672; }
 .tone-neutral { --tone-bg: var(--g-surface-variant, #f1f3f4); --tone-fg: #5f6368; }

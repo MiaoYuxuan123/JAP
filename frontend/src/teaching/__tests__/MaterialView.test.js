@@ -395,7 +395,8 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
       ...sampleMaterial, body: '甲乙丙丁戊', standard: { propositions, relations: [] }
     })
     const source = root.querySelector('.source-text')
-    expect(source.textContent.replace(/P[12]/g, '')).toBe('甲乙丙丁戊')
+    expect([...source.querySelectorAll('.annotation-mark')].map(el => el.textContent)).toEqual(['P1', 'P2'])
+    expect([...source.querySelectorAll('.annotation-text')].map(el => el.textContent).join('')).toBe('甲乙丙丁戊')
     source.querySelector('mark[data-prop-id="P2"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await flush()
     expect([...source.querySelectorAll('.annotation-text.active')].map(el => el.textContent).join('')).toBe('丙丁戊')

@@ -1621,9 +1621,9 @@ h1, h2, h3, h4, h5, h6 {
 .source-text .annotation-mark {
   vertical-align: baseline;
   display: inline-block;
-  background: var(--cinnabar);
+  background: var(--tone-fg, #1967d2);
   color: #fff;
-  border-radius: 5px;
+  border-radius: 6px;
   min-width: 34px;
   height: 23px;
   padding: 1px 7px;
@@ -1633,40 +1633,48 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 0.72em;
   font-weight: 800;
   font-family: var(--font-body);
-  box-shadow: 0 2px 5px rgba(23, 105, 245, 0.22);
+  white-space: nowrap;
+  box-shadow: none;
 }
 
+.source-text .annotation-mark.tone-neutral,
 .source-text .annotation-mark.pending {
-  background: #d97706;
-  box-shadow: 0 2px 5px rgba(217, 119, 6, 0.24);
+  background: #64748b;
+  color: #fff;
+  box-shadow: none;
 }
 
 .source-text .annotation-text {
-  padding: 1px 3px 2px;
+  padding: 1px 4px;
   border-radius: 4px;
-  background: linear-gradient(180deg, rgba(238, 244, 255, 0.65), rgba(219, 234, 254, 0.72));
-  box-shadow: inset 0 -2px 0 #3b82f6;
-  color: var(--ink-900);
+  border-bottom: 0;
+  background: var(--tone-bg, #e8f0fe);
+  box-shadow: none;
+  color: #202124;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
+.source-text .annotation-text.tone-neutral,
 .source-text .annotation-text.pending {
-  background: linear-gradient(180deg, rgba(255, 251, 235, 0.8), rgba(254, 243, 199, 0.85));
-  box-shadow: inset 0 -2px 0 #d97706;
+  background: #e2e8f0;
+  border-bottom: 0;
+  box-shadow: none;
+  color: #202124;
 }
 
 .source-text .annotation-mark.locating {
   background: #f0b429;
   color: #1a1817;
   box-shadow:
-    0 0 0 3px rgba(240, 180, 41, 0.22),
-    0 2px 8px rgba(184, 138, 62, 0.36);
+    0 0 0 3px rgba(240, 180, 41, 0.24),
+    0 2px 6px rgba(184, 138, 62, 0.28);
 }
 
 .source-text .annotation-text.locating {
-  background: linear-gradient(180deg, rgba(255, 247, 214, 0.95), rgba(250, 222, 118, 0.68));
-  box-shadow:
-    inset 0 -3px 0 #f0b429,
-    0 0 0 2px rgba(240, 180, 41, 0.22);
+  background: #fef3c7;
+  border-bottom: 0;
+  box-shadow: 0 0 0 2px rgba(240, 180, 41, 0.34);
 }
 
 .annotation-mark {
@@ -1674,25 +1682,27 @@ h1, h2, h3, h4, h5, h6 {
   padding: 0 4px;
   margin: 0 2px;
   border-radius: 4px;
-  background: var(--gold);
-  color: var(--ink-900);
+  background: var(--tone-fg, #64748b);
+  color: #fff;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .annotation-mark.pending {
-  background: var(--terracotta);
+  background: #64748b;
   color: #fff;
 }
 
 .annotation-text {
-  background: var(--gold-light);
-  border-bottom: 2px solid var(--gold);
+  background: var(--tone-bg, #e2e8f0);
+  border-bottom: 0;
+  border-radius: 4px;
 }
 
 .annotation-text.pending {
-  background: var(--terracotta-light);
-  border-bottom-color: var(--terracotta);
-  color: var(--terracotta);
+  background: #e2e8f0;
+  border-bottom: 0;
+  color: #202124;
 }
 
 .tag-popup {
@@ -2176,7 +2186,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .proposition-table-row:nth-child(odd) {
-  background: var(--parchment-warm);
+  background: transparent;
 }
 
 .proposition-table-row:hover {

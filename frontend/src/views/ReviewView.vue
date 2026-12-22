@@ -285,7 +285,7 @@
             <template v-for="(part, idx) in annotatedParts" :key="idx">
               <template v-if="part.type === 'text'">{{ part.text }}</template>
               <template v-else>
-                <mark class="annotation-mark" :data-prop-id="part.propId">{{ part.label }}</mark><span class="annotation-text" :data-prop-id="part.propId">{{ part.text }}</span>
+                <mark class="annotation-mark" :class="tagTone(propTagById.get(part.propId))" :data-prop-id="part.propId">{{ part.label }}</mark><span class="annotation-text" :class="tagTone(propTagById.get(part.propId))" :data-prop-id="part.propId">{{ part.text }}</span>
               </template>
             </template>
           </div>
@@ -388,6 +388,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, 
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElTable, ElTableColumn } from 'element-plus'
 import client from '../api/client'
+import { tagTone } from '../teaching/shared'
 import { getToken } from '../utils/authStorage'
 import { buildAnnotatedParts, buildPropositionComparison, buildRelationComparison, circledNo, relationDisplayRows, relationSemanticKey } from '../utils/reviewHelpers'
 import { allAnnotatorsSubmitted as checkAllAnnotatorsSubmitted, countSubmittedAnnotators } from '../utils/taskRows'
@@ -674,6 +675,7 @@ const annotatedParts = computed(() => buildAnnotatedParts(
   currentDoc.value?.document?.content || '',
   activeData.value.propositions
 ))
+const propTagById = computed(() => new Map((activeData.value.propositions || []).map((p) => [p.propId, p.tag || ''])))
 
 const relationRows = computed(() =>
   relationDisplayRows(
@@ -1511,18 +1513,21 @@ onUnmounted(() => {
 .compare-original .annotation-mark.comparison-same {
   background: var(--comparison-same);
   color: #fff;
-  box-shadow: 0 1px 3px rgb(74 124 89 / 30%);
+  box-shadow: none;
 }
 
 .compare-original .annotation-text.comparison-same {
-  box-shadow: inset 0 -2px var(--comparison-same);
+  background: #e6f4ea;
+  border-bottom: 0;
+  box-shadow: none;
 }
 
 .compare-original .annotation-text.comparison-different,
 .compare-original .annotation-text.comparison-left-only,
 .compare-original .annotation-text.comparison-right-only {
   background: #ffedd5;
-  box-shadow: inset 0 -2px #d97706;
+  border-bottom: 0;
+  box-shadow: none;
 }
 
 .compare-original .annotation-mark.comparison-different,

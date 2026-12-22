@@ -130,7 +130,7 @@
             <template v-for="(part, idx) in annotatedParts" :key="idx">
               <template v-if="part.type === 'text'">{{ part.text }}</template>
               <template v-else>
-                <mark class="annotation-mark">{{ part.label }}</mark><span class="annotation-text">{{ part.text }}</span>
+                <mark class="annotation-mark" :class="tagTone(propTagById.get(part.propId))">{{ part.label }}</mark><span class="annotation-text" :class="tagTone(propTagById.get(part.propId))">{{ part.text }}</span>
               </template>
             </template>
           </div>
@@ -189,6 +189,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, 
 import { useRoute, useRouter } from 'vue-router'
 import { ElLoading, ElMessage, ElTable, ElTableColumn } from 'element-plus'
 import client from '../api/client'
+import { tagTone } from '../teaching/shared'
 import { useAuthStore } from '../stores/auth'
 import { buildAnnotatedParts, circledNo, relationDisplayRows, relationSemanticKey } from '../utils/reviewHelpers'
 import { canAccessAllTaskResults, exportTaskZip, resolveExportAnnotatorId } from '../utils/taskZipExport'
@@ -329,6 +330,7 @@ const annotatedParts = computed(() => {
   const content = currentDoc.value?.document?.content || ''
   return buildAnnotatedParts(content, activeData.value.propositions)
 })
+const propTagById = computed(() => new Map((activeData.value.propositions || []).map((p) => [p.propId, p.tag || ''])))
 
 const relationRows = computed(() =>
   relationDisplayRows(

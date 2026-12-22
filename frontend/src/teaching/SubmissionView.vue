@@ -1567,7 +1567,7 @@ onMounted(load)
 
 .member-tag.tone-gm { background: #e8f0fe; color: #1967d2; }
 .member-tag.tone-sf { background: #e6f4ea; color: #1e8e3e; }
-.member-tag.tone-gf { background: #e0f2f1; color: #00695c; }
+.member-tag.tone-gf { background: #f3e8fd; color: #8430ce; }
 .member-tag.tone-sm { background: #fef7e0; color: #b06000; }
 .member-tag.tone-empty { background: #f1f3f4; color: #5f6368; }
 
@@ -1817,9 +1817,9 @@ onMounted(load)
 
 .paper-mark.tone-gm { background: #e8f0fe; color: #1967d2; }
 .paper-mark.tone-sf { background: #e6f4ea; color: #1e8e3e; }
-.paper-mark.tone-gf { background: #e0f2f1; color: #00695c; }
+.paper-mark.tone-gf { background: #f3e8fd; color: #8430ce; }
 .paper-mark.tone-sm { background: #fef7e0; color: #b06000; }
-.paper-mark.tone-empty { background: #f1f3f4; color: #5f6368; }
+.paper-mark.tone-empty { background: #e2e8f0; color: #475569; }
 
 .paper-mark.is-focused {
   box-shadow: 0 0 0 2.5px #1a73e8;

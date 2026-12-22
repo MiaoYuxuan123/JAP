@@ -1730,6 +1730,11 @@ onUnmounted(() => {
 .annotate-page .proposition-table-row,
 .annotate-page .relation-table-row {
   border-bottom: 1px solid #f1f3f4;
+  background: transparent;
+}
+
+.annotate-page .proposition-table-row:nth-child(odd) {
+  background: transparent;
 }
 
 .annotate-page .proposition-table-row:hover,
@@ -1768,9 +1773,21 @@ onUnmounted(() => {
   box-shadow: none;
 }
 
+.annotate-page .source-text :deep(.annotation-mark.tone-neutral),
+.annotate-page .source-text :deep(.annotation-mark.pending) {
+  background: #64748b;
+  color: #fff;
+}
+
 .annotate-page .source-text :deep(.annotation-text) {
   background: var(--tone-bg, #e8f0fe);
-  box-shadow: inset 0 -2px 0 var(--tone-fg, #1967d2);
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.annotate-page .source-text :deep(.annotation-text.tone-neutral),
+.annotate-page .source-text :deep(.annotation-text.pending) {
+  background: #e2e8f0;
 }
 
 /* 关系组装 */

@@ -264,7 +264,7 @@ function edgeText(rel, prefix = '') {
 
 .mrg-node.tone-gm { border-left-color: #1967d2; background: #f5f9ff; }
 .mrg-node.tone-sf { border-left-color: #1e8e3e; background: #f5fbf6; }
-.mrg-node.tone-gf { border-left-color: #00695c; background: #f3faf9; }
+.mrg-node.tone-gf { border-left-color: #8430ce; background: #faf6fe; }
 .mrg-node.tone-sm { border-left-color: #b06000; background: #fffaf0; }
 
 .mrg-node-meta {

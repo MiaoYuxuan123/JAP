@@ -97,7 +97,7 @@
             <h3>要素列表</h3>
             <span class="tonal-tag tone-neutral">{{ propositions.length }}</span>
           </div>
-          <div class="wb-list-box">
+          <div ref="propListBoxEl" class="wb-list-box">
             <div v-if="propositions.length" class="wb-table-head" :class="{ 'with-actions': canDeleteProp }">
               <span>序号</span>
               <span>内容</span>
@@ -107,6 +107,7 @@
             <div
               v-for="p in propositions"
               :key="p.propId"
+              :data-list-prop-id="p.propId"
               class="wb-prop-row"
               :class="{ active: activePropId === p.propId, 'with-actions': canDeleteProp }"
               @click="selectProp(p)"
@@ -694,9 +695,63 @@ function formatTagFull(code) {
   return found ? `${found.code} · ${found.name}` : code
 }
 
-function selectProp(prop) {
-  activePropId.value = prop.propId
+const propListBoxEl = ref(null)
+
+function scrollPaperToProp(propId, behavior = 'smooth') {
+  const container = paperEl.value
+  if (!container || !propId) return
+  const target = [...container.querySelectorAll('.annotation-text[data-prop-id]')].find((el) => el.dataset.propId === propId)
+    || [...container.querySelectorAll('[data-prop-id]')].find((el) => el.dataset.propId === propId)
+  if (!target) return
+  const containerRect = container.getBoundingClientRect()
+  const targetRect = target.getBoundingClientRect()
+  const targetCenterInContainer = targetRect.top - containerRect.top + targetRect.height / 2
+  const desiredTop = container.scrollTop + targetCenterInContainer - container.clientHeight / 2
+  const maxTop = Math.max(0, container.scrollHeight - container.clientHeight)
+  const clampedTop = Math.max(0, Math.min(desiredTop, maxTop))
+  if (typeof container.scrollTo === 'function') {
+    container.scrollTo({ top: clampedTop, behavior })
+  } else {
+    container.scrollTop = clampedTop
+  }
 }
+
+function scrollPropRowIntoView(propId) {
+  const listBox = propListBoxEl.value
+  if (!listBox || !propId) return
+  const row = [...listBox.querySelectorAll('[data-list-prop-id]')].find((el) => el.dataset.listPropId === propId)
+  if (!row) return
+  const listRect = listBox.getBoundingClientRect()
+  const rowRect = row.getBoundingClientRect()
+  if (rowRect.top < listRect.top) {
+    listBox.scrollTop += rowRect.top - listRect.top - 8
+  } else if (rowRect.bottom > listRect.bottom) {
+    listBox.scrollTop += rowRect.bottom - listRect.bottom + 8
+  }
+}
+
+function selectProp(prop) {
+  const isSame = activePropId.value === prop.propId
+  activePropId.value = prop.propId
+  if (isSame && currentMode.value === 'ELEMENT_QUIZ') {
+    nextTick(() => {
+      scrollPaperToProp(prop.propId, 'smooth')
+      scrollPropRowIntoView(prop.propId)
+    })
+  }
+}
+
+watch(
+  [activePropId, currentMode, loading],
+  ([propId, mode, isLoading], [, prevMode, prevLoading]) => {
+    if (mode !== 'ELEMENT_QUIZ' || isLoading || !propId) return
+    const behavior = prevLoading || prevMode !== 'ELEMENT_QUIZ' ? 'auto' : 'smooth'
+    nextTick(() => {
+      scrollPaperToProp(propId, behavior)
+      scrollPropRowIntoView(propId)
+    })
+  }
+)
 
 function selectRelationRow(rel) {
   activeRelationId.value = activeRelationId.value === rel.relId ? '' : rel.relId
@@ -1756,18 +1811,26 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   user-select: none;
   transition: box-shadow 0.14s ease, filter 0.14s ease;
 }
+.legal-paper-body .annotation-mark.tone-neutral {
+  background: #64748b;
+  color: #fff;
+}
 .legal-paper-body .annotation-text {
   background: var(--tone-bg, #e8f0fe);
-  box-shadow: inset 0 -2px 0 var(--tone-fg, #1967d2);
+  border-bottom: 0;
+  box-shadow: none;
   color: #202124;
   cursor: pointer;
   transition: box-shadow 0.14s ease, filter 0.14s ease;
 }
+.legal-paper-body .annotation-text.tone-neutral {
+  background: #e2e8f0;
+}
 .legal-paper-body .annotation-mark.selected {
-  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.32);
+  box-shadow: 0 0 0 2.5px rgba(26, 115, 232, 0.42);
 }
 .legal-paper-body .annotation-text.selected {
-  box-shadow: inset 0 -2.5px 0 var(--tone-fg, #1967d2), 0 0 0 2px rgba(26, 115, 232, 0.16);
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.34);
 }
 .legal-paper-body .annotation-mark:hover,
 .legal-paper-body .annotation-text:hover {
