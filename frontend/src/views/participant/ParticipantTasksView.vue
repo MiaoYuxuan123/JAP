@@ -74,12 +74,6 @@
     </section>
 
     <section v-if="displayRows.length" class="task-rows">
-      <div class="task-rows-head" aria-hidden="true">
-        <span>任务与进度</span>
-        <span>阶段与截止时间</span>
-        <span>操作</span>
-      </div>
-
       <article
         v-for="row in displayRows"
         :key="row.key"
@@ -87,12 +81,12 @@
         :class="{ 'is-active': activeTaskId === row.taskId, 'is-done': row.isExportable }"
         :data-task-id="row.taskId"
       >
-        <div class="task-row-main">
-          <h3 class="task-row-title" :title="row.taskName" @click="goAction(row.primaryAction)">
-            {{ row.taskName }}
-          </h3>
-          <span v-if="row.isExportable" class="task-row-done"><Check :size="12" />已定稿</span>
-        </div>
+        <span v-if="row.isExportable" class="task-row-stage is-final"><Check :size="12" />已定稿</span>
+        <span v-else class="task-row-stage">{{ stageLabel(row) }}</span>
+
+        <h3 class="task-row-title" :title="row.taskName" @click="goAction(row.primaryAction)">
+          {{ row.taskName }}
+        </h3>
 
         <div class="task-row-deadline">
           <span
@@ -111,7 +105,7 @@
             v-if="row.primaryAction"
             type="button"
             class="task-row-primary"
-            :class="{ 'is-tonal': row.isWaitingOnly, 'is-outline': row.isExportable }"
+            :class="{ 'is-tonal': row.isWaitingOnly, 'is-final': row.isExportable }"
             @click="goAction(row.primaryAction)"
           >
             {{ row.primaryAction.label }}<span aria-hidden="true">→</span>
@@ -217,6 +211,17 @@ const enrichedRows = computed(() => {
 const todoCount = computed(() => enrichedRows.value.filter((r) => r.isActionable).length)
 const urgentCount = computed(() => enrichedRows.value.filter((r) => r.deadlineMeta.isUrgentOrSoon).length)
 const doneCount = computed(() => enrichedRows.value.filter((r) => r.isExportable).length)
+
+const stageLabels = {
+  标注中: '待标注',
+  要素切分中: '待切割',
+  切分待裁定: '待切割裁定',
+  待裁定: '待裁定'
+}
+
+function stageLabel(row) {
+  return stageLabels[row.personalStage] || '待标注'
+}
 
 const displayRows = computed(() => {
   let rows = enrichedRows.value
@@ -380,22 +385,22 @@ watch(
 
 <style scoped>
 .mf-quick-bar {
-  border-color: #e5e7eb;
+  border-color: #e2e8f0;
   border-radius: 12px;
 }
 
 .mf-lock-pill.active {
-  color: #1c4ed8;
+  color: #1a73e8;
 }
 
 .mf-lock-count {
-  background: #eef0f2;
-  color: #4b5563;
+  background: #f1f3f4;
+  color: #5f6368;
 }
 
 .mf-lock-pill.active .mf-lock-count {
-  background: #e8edfb;
-  color: #1c4ed8;
+  background: #e8f0fe;
+  color: #1967d2;
 }
 
 .mf-lock-pill.is-urgent .mf-lock-count,
@@ -411,29 +416,11 @@ watch(
   overflow: hidden;
 }
 
-.task-rows-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px auto;
-  align-items: center;
-  gap: 24px;
-  padding: 9px 20px;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
-}
-
-.task-rows-head span:last-child {
-  text-align: right;
-}
-
 .task-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px auto;
+  grid-template-columns: 96px minmax(0, 1fr) 200px auto;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
   padding: 14px 20px;
   background: #fff;
   transition: background-color 0.15s ease;
@@ -459,11 +446,26 @@ watch(
   background: #f4f7fd;
 }
 
-.task-row-main {
-  display: flex;
+.task-row-stage {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
+  justify-self: start;
+  gap: 4px;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #f1f3f4;
+  color: #3c4043;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.task-row-stage.is-final {
+  padding: 0 10px 0 8px;
+  background: #e6f4ea;
+  color: #137333;
 }
 
 .task-row-title {
@@ -480,7 +482,7 @@ watch(
 }
 
 .task-row-title:hover {
-  color: #1c4ed8;
+  color: #1a73e8;
 }
 
 .task-row.is-done .task-row-title {
@@ -489,22 +491,6 @@ watch(
 
 .task-row.is-done .task-row-title:hover {
   color: #374151;
-}
-
-.task-row-done {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  height: 20px;
-  padding: 0 8px 0 6px;
-  border-radius: 6px;
-  background: #e7f4ec;
-  color: #1d6b42;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
 }
 
 .task-row-deadline {
@@ -528,16 +514,16 @@ watch(
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #1c4ed8;
+  background: #1a73e8;
   flex: none;
 }
 
 .task-row-countdown.is-urgent .task-row-dot {
-  background: #d92d20;
+  background: #d93025;
 }
 
 .task-row-countdown.is-soon .task-row-dot {
-  background: #d97706;
+  background: #f9ab00;
 }
 
 .task-row-countdown.is-expired {
@@ -567,15 +553,15 @@ watch(
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
-  min-width: 136px;
-  padding: 0 16px;
+  width: 160px;
+  height: 36px;
+  padding: 0 20px;
   border: 1px solid transparent;
-  border-radius: 8px;
-  background: #1c4ed8;
+  border-radius: 9999px;
+  background: #1a73e8;
   color: #fff;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -583,39 +569,37 @@ watch(
 }
 
 .task-row-primary:hover {
-  background: #183fae;
+  background: #1557b0;
 }
 
 .task-row-primary.is-tonal {
-  background: #e8edfb;
-  color: #1c4ed8;
+  background: #e8f0fe;
+  color: #1967d2;
 }
 
 .task-row-primary.is-tonal:hover {
-  background: #dbe3f8;
+  background: #d2e3fc;
 }
 
-.task-row-primary.is-outline {
-  background: #fff;
-  border-color: #cbd5e1;
-  color: #111827;
+.task-row-primary.is-final {
+  background: #1e8e3e;
+  color: #fff;
 }
 
-.task-row-primary.is-outline:hover {
-  background: #f7f8fa;
-  border-color: #b9c0c9;
+.task-row-primary.is-final:hover {
+  background: #188038;
 }
 
 .task-row-secondary {
-  height: 34px;
-  min-width: 64px;
-  padding: 0 14px;
-  border: 1px solid #d5d9df;
-  border-radius: 8px;
+  width: 72px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #dadce0;
+  border-radius: 9999px;
   background: #fff;
-  color: #4b5563;
+  color: #3c4043;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -623,18 +607,18 @@ watch(
 }
 
 .task-row-secondary:hover {
-  background: #f7f8fa;
-  border-color: #b9c0c9;
+  background: #f1f3f4;
 }
 
 @media (max-width: 980px) {
-  .task-rows-head {
-    display: none;
+  .task-row {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px 16px;
   }
 
-  .task-row {
-    grid-template-columns: 1fr;
-    gap: 10px;
+  .task-row-deadline,
+  .task-row-actions {
+    grid-column: 1 / -1;
   }
 
   .task-row-actions {
