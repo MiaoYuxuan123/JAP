@@ -75,7 +75,7 @@
 
     <section v-if="displayRows.length" class="task-rows">
       <article
-        v-for="row in displayRows"
+        v-for="row in pagedRows"
         :key="row.key"
         class="task-row"
         :class="{ 'is-active': activeTaskId === row.taskId, 'is-done': row.isExportable }"
@@ -126,12 +126,19 @@
       <span>可切换上方快速锁定标签，或清空搜索关键词查看全部任务。</span>
     </div>
 
-    <div v-if="loadingPage || hasMore" class="task-page-status">
-      <span v-if="loadingPage">正在加载任务...</span>
-      <el-button v-else-if="hasMore" plain size="small" @click="load(false)">
-        加载更多任务（已展示 {{ tasks.length }} / {{ total }}）
-      </el-button>
+    <div v-if="loadingPage" class="task-page-status">
+      <span>正在加载任务...</span>
     </div>
+
+    <el-pagination
+      v-if="displayRows.length"
+      v-model:current-page="page"
+      :page-size="pageSize"
+      :total="displayRows.length"
+      layout="prev, pager, next, jumper"
+      background
+      class="teaching-pager"
+    />
 
     <el-drawer
       v-model="drawerVisible"
@@ -180,9 +187,8 @@ const activeTaskId = ref(null)
 const quickLock = ref('all')
 const sortBy = ref('deadlineUrgent')
 const filters = reactive({ participation: '', keyword: '' })
-const page = ref(0)
-const total = ref(0)
-const hasMore = ref(true)
+const page = ref(1)
+const pageSize = 10
 const loadingPage = ref(false)
 
 const enrichedRows = computed(() => {
@@ -260,6 +266,23 @@ const displayRows = computed(() => {
   })
 })
 
+const pagedRows = computed(() => displayRows.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+
+watch(
+  () => [quickLock.value, filters.participation, filters.keyword, sortBy.value],
+  () => {
+    page.value = 1
+  }
+)
+
+watch(
+  () => displayRows.value.length,
+  (len) => {
+    const maxPage = Math.max(1, Math.ceil(len / pageSize))
+    if (page.value > maxPage) page.value = maxPage
+  }
+)
+
 function goAction(action) {
   if (action?.route) router.push(action.route)
 }
@@ -329,49 +352,53 @@ function applyOverviews(pageTasks, overviews = {}) {
   }
 }
 
-async function load(reset = true) {
-  if (loadingPage.value || (!reset && !hasMore.value)) return
+async function load() {
+  if (loadingPage.value) return
   loadingPage.value = true
-  const targetPage = reset ? 1 : page.value + 1
   const apiSort = sortBy.value === 'createdAsc' ? 'createdAsc' : 'createdDesc'
   try {
-    const data = await client.get('/tasks/my', {
-      params: {
-        keyword: filters.keyword || undefined,
-        sort: apiSort,
-        page: targetPage,
-        pageSize: 20
+    const loaded = []
+    const loadedIds = new Set()
+    details.value = {}
+    let targetPage = 1
+    let more = true
+    while (more) {
+      const data = await client.get('/tasks/my', {
+        params: {
+          keyword: filters.keyword || undefined,
+          sort: apiSort,
+          page: targetPage,
+          pageSize: 50
+        }
+      })
+      const nextTasks = data.list || []
+      applyOverviews(nextTasks, data.overviews)
+      for (const task of nextTasks) {
+        if (loadedIds.has(task.taskId)) continue
+        loadedIds.add(task.taskId)
+        loaded.push(task)
       }
-    })
-    const nextTasks = data.list || []
-    if (reset) {
-      tasks.value = nextTasks
-      details.value = {}
-    } else {
-      const loaded = new Set(tasks.value.map((task) => task.taskId))
-      tasks.value.push(...nextTasks.filter((task) => !loaded.has(task.taskId)))
+      more = Boolean(data.hasMore) && nextTasks.length > 0
+      targetPage += 1
     }
-    applyOverviews(nextTasks, data.overviews)
-    page.value = data.page || targetPage
-    total.value = data.total || 0
-    hasMore.value = data.hasMore ?? tasks.value.length < total.value
+    tasks.value = loaded
   } finally {
     loadingPage.value = false
   }
 }
 
 function applyFilters() {
-  load(true)
+  load()
 }
 
 function handleSortChange() {
   if (sortBy.value !== 'deadlineUrgent') {
-    load(true)
+    load()
   }
 }
 
 onMounted(async () => {
-  await load(true)
+  await load()
   await restoreFromRoute()
 })
 

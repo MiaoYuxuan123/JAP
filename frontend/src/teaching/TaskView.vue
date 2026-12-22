@@ -603,11 +603,11 @@ onMounted(load)
     </div>
 
     <el-pagination
-      v-if="filtered.length > pageSize"
+      v-if="filtered.length"
       v-model:current-page="page"
       :page-size="pageSize"
       :total="filtered.length"
-      layout="prev, pager, next" :pager-count="5"
+      layout="prev, pager, next, jumper"
       background
       class="teaching-pager"
     />
