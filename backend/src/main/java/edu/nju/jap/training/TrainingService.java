@@ -13,6 +13,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import javax.sql.DataSource;
 import java.sql.*;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -250,6 +253,342 @@ public class TrainingService implements ApplicationRunner {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "加载实训总览失败: " + ex.getMessage());
         }
         return out;
+    }
+
+    /**
+     * 学生本人专用的只读素养历史事件分页摘要（三源聚合：内置实训 + 课堂作业 + 自建案例自选练习）。
+     * 按 (submittedAtMs DESC, source DESC, rawId DESC) 稳定排序，仅返回安全元数据，不泄露标准答案、全文或他人数据。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getLiteracyEvents(User user, int rawLimit, String cursor) {
+        int limit = Math.max(1, Math.min(rawLimit <= 0 ? 60 : rawLimit, 100));
+        Long cursorMs = null;
+        String cursorSource = null;
+        Long cursorId = null;
+        if (cursor != null && !cursor.isBlank()) {
+            String[] parts = cursor.trim().split("\\|", 3);
+            if (parts.length == 3) {
+                try {
+                    cursorMs = Long.parseLong(parts[0]);
+                    cursorSource = parts[1];
+                    cursorId = Long.parseLong(parts[2]);
+                } catch (NumberFormatException ignored) {
+                    cursorMs = null;
+                    cursorSource = null;
+                    cursorId = null;
+                }
+            }
+        }
+
+        List<Map<String, Object>> combined = new ArrayList<>();
+        Map<String, String> sourceStatus = new LinkedHashMap<>();
+        sourceStatus.put("training", "ok");
+        sourceStatus.put("teaching", "ok");
+        sourceStatus.put("practice", "ok");
+        ZoneId shanghai = ZoneId.of("Asia/Shanghai");
+
+        try (Connection conn = dataSource.getConnection()) {
+            // 1. Built-in seed case training attempts
+            try {
+                String sql = "SELECT a.id, a.case_code, a.attempt_no, a.training_mode, a.total_score, " +
+                        "a.element_score, a.relation_score, a.structure_score, a.submitted_at, " +
+                        "a.student_payload_json, a.diff_report_json, m.gold_annotation_id, g.title AS case_title " +
+                        "FROM training_attempt a " +
+                        ATTEMPT_CASE_JOIN +
+                        "JOIN global_document g ON g.id = m.global_doc_id " +
+                        "WHERE a.user_id = ? " +
+                        "ORDER BY a.submitted_at DESC, a.id DESC";
+                Map<Long, Boolean> goldAttackCache = new HashMap<>();
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setLong(1, user.id);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            long id = rs.getLong("id");
+                            Timestamp ts = rs.getTimestamp("submitted_at");
+                            long ms = ts == null ? 0L : ts.getTime();
+                            String isoTime = ts == null ? "" : Instant.ofEpochMilli(ms).atZone(shanghai).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+                            String mode = String.valueOf(rs.getString("training_mode"));
+                            long goldAnnId = rs.getLong("gold_annotation_id");
+                            boolean hasAttack = goldAttackCache.computeIfAbsent(goldAnnId, aid -> hasGoldAttackRelation(conn, aid))
+                                    || jsonContainsAttackRelation(rs.getString("student_payload_json"))
+                                    || jsonContainsAttackRelation(rs.getString("diff_report_json"));
+
+                            Map<String, Object> ev = new LinkedHashMap<>();
+                            ev.put("eventId", "TRAINING:" + id);
+                            ev.put("source", "TRAINING");
+                            ev.put("rawId", id);
+                            ev.put("attemptId", id);
+                            ev.put("caseCode", rs.getString("case_code"));
+                            ev.put("seedCode", rs.getString("case_code"));
+                            ev.put("caseTitle", rs.getString("case_title"));
+                            ev.put("trainingMode", mode);
+                            ev.put("attemptNo", rs.getInt("attempt_no"));
+                            ev.put("submittedAt", isoTime);
+                            ev.put("submittedAtMs", ms);
+                            ev.put("totalScore", rs.getInt("total_score"));
+                            ev.put("elementScore", rs.getInt("element_score"));
+                            ev.put("relationScore", rs.getInt("relation_score"));
+                            ev.put("structureScore", rs.getInt("structure_score"));
+                            ev.put("hasAttackEvidence", hasAttack);
+                            ev.put("dimensions", resolveEventDimensions(mode, hasAttack));
+                            ev.put("allowRetry", true);
+                            ev.put("archived", false);
+                            ev.put("overdue", false);
+                            combined.add(ev);
+                        }
+                    }
+                }
+            } catch (SQLException ex) {
+                sourceStatus.put("training", "error");
+            }
+
+            // 2. Classroom teaching submissions
+            try {
+                Map<Long, Long> primaryCaseCache = new HashMap<>();
+                String sql = "SELECT sub.id, sub.assignment_id, sub.assignment_case_id, sub.version, " +
+                        "sub.total_score, sub.segment_score, sub.label_score, sub.relation_score, sub.submitted_at, " +
+                        "sub.answer_json, sub.report_json, " +
+                        "a.title AS assignment_title, a.mode AS assignment_mode, a.allow_retry, a.deadline, " +
+                        "a.material_id AS task_material_id, a.snapshot_json AS task_snapshot, " +
+                        "ac.material_id AS case_material_id, ac.snapshot_json AS case_snapshot, " +
+                        "tm.seed_code, tc.archived AS class_archived " +
+                        "FROM teaching_submission sub " +
+                        "JOIN teaching_assignment a ON a.id = sub.assignment_id " +
+                        "LEFT JOIN teaching_class tc ON tc.id = a.class_id " +
+                        "LEFT JOIN teaching_assignment_case ac ON ac.id = sub.assignment_case_id " +
+                        "LEFT JOIN teaching_material tm ON tm.id = COALESCE(ac.material_id, a.material_id) " +
+                        "WHERE sub.user_id = ? " +
+                        "ORDER BY sub.submitted_at DESC, sub.id DESC";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setLong(1, user.id);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            long id = rs.getLong("id");
+                            long assignmentId = rs.getLong("assignment_id");
+                            Object rawCaseIdObj = rs.getObject("assignment_case_id");
+                            Long rawCaseId = rawCaseIdObj instanceof Number n ? n.longValue() : null;
+                            Long effectiveCaseId = rawCaseId != null
+                                    ? rawCaseId
+                                    : primaryCaseCache.computeIfAbsent(assignmentId, aid -> resolvePrimaryTeachingCaseId(conn, aid));
+
+                            String aTitle = rs.getString("assignment_title");
+                            String snapJson = rs.getString("case_snapshot");
+                            if (snapJson == null || snapJson.isBlank()) snapJson = rs.getString("task_snapshot");
+                            String cTitle = "";
+                            if (snapJson != null && !snapJson.isBlank()) {
+                                try {
+                                    Map<String, Object> snap = objectMapper.readValue(snapJson, new TypeReference<>() {});
+                                    cTitle = String.valueOf(snap.getOrDefault("title", ""));
+                                } catch (Exception ignored) {
+                                }
+                            }
+
+                            Timestamp ts = rs.getTimestamp("submitted_at");
+                            long ms = ts == null ? 0L : ts.getTime();
+                            String isoTime = ts == null ? "" : Instant.ofEpochMilli(ms).atZone(shanghai).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+                            Timestamp deadlineTs = rs.getTimestamp("deadline");
+                            boolean overdue = deadlineTs != null && deadlineTs.getTime() < System.currentTimeMillis();
+                            boolean archived = rs.getObject("class_archived") instanceof Number n && n.intValue() != 0
+                                    || Boolean.TRUE.equals(rs.getObject("class_archived"));
+                            boolean allowRetry = rs.getObject("allow_retry") instanceof Number n ? n.intValue() != 0 : Boolean.TRUE.equals(rs.getObject("allow_retry"));
+                            String mode = String.valueOf(rs.getString("assignment_mode"));
+                            boolean hasAttack = jsonContainsAttackRelation(rs.getString("answer_json"))
+                                    || jsonContainsAttackRelation(rs.getString("report_json"))
+                                    || jsonContainsAttackRelation(snapJson);
+
+                            Object matIdObj = rs.getObject("case_material_id");
+                            if (matIdObj == null) matIdObj = rs.getObject("task_material_id");
+                            Long materialId = matIdObj instanceof Number n ? n.longValue() : null;
+
+                            Map<String, Object> ev = new LinkedHashMap<>();
+                            ev.put("eventId", "TEACHING:" + id);
+                            ev.put("source", "TEACHING");
+                            ev.put("rawId", id);
+                            ev.put("submissionId", id);
+                            ev.put("assignmentId", assignmentId);
+                            ev.put("assignmentCaseId", rawCaseId);
+                            ev.put("effectiveAssignmentCaseId", effectiveCaseId);
+                            ev.put("materialId", materialId);
+                            ev.put("seedCode", rs.getString("seed_code"));
+                            ev.put("caseTitle", cTitle.isBlank() ? aTitle : (aTitle + " · " + cTitle));
+                            ev.put("trainingMode", mode);
+                            ev.put("attemptNo", rs.getInt("version"));
+                            ev.put("submittedAt", isoTime);
+                            ev.put("submittedAtMs", ms);
+                            ev.put("totalScore", rs.getInt("total_score"));
+                            ev.put("elementScore", rs.getInt("label_score"));
+                            ev.put("relationScore", rs.getInt("relation_score"));
+                            ev.put("structureScore", rs.getInt("segment_score"));
+                            ev.put("hasAttackEvidence", hasAttack);
+                            ev.put("dimensions", resolveEventDimensions(mode, hasAttack));
+                            ev.put("allowRetry", allowRetry);
+                            ev.put("archived", archived);
+                            ev.put("overdue", overdue);
+                            combined.add(ev);
+                        }
+                    }
+                }
+            } catch (SQLException ex) {
+                sourceStatus.put("teaching", "error");
+            }
+
+            // 3. Self-practice attempts on custom / library materials (practice_attempt)
+            try {
+                String sql = "SELECT p.id, p.material_id, p.mode, p.title, p.version, " +
+                        "p.total_score, p.label_score, p.relation_score, p.segment_score, p.submitted_at, " +
+                        "p.standard_json, p.answer_json, p.report_json, tm.seed_code " +
+                        "FROM practice_attempt p " +
+                        "LEFT JOIN teaching_material tm ON tm.id = p.material_id " +
+                        "WHERE p.user_id = ? " +
+                        "ORDER BY p.submitted_at DESC, p.id DESC";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setLong(1, user.id);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            long id = rs.getLong("id");
+                            Timestamp ts = rs.getTimestamp("submitted_at");
+                            long ms = ts == null ? 0L : ts.getTime();
+                            String isoTime = ts == null ? "" : Instant.ofEpochMilli(ms).atZone(shanghai).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+                            String mode = String.valueOf(rs.getString("mode"));
+                            boolean hasAttack = jsonContainsAttackRelation(rs.getString("standard_json"))
+                                    || jsonContainsAttackRelation(rs.getString("answer_json"))
+                                    || jsonContainsAttackRelation(rs.getString("report_json"));
+
+                            Map<String, Object> ev = new LinkedHashMap<>();
+                            ev.put("eventId", "PRACTICE:" + id);
+                            ev.put("source", "PRACTICE");
+                            ev.put("rawId", id);
+                            ev.put("attemptId", id);
+                            ev.put("materialId", rs.getLong("material_id"));
+                            ev.put("seedCode", rs.getString("seed_code"));
+                            ev.put("caseTitle", rs.getString("title"));
+                            ev.put("trainingMode", mode);
+                            ev.put("attemptNo", rs.getInt("version"));
+                            ev.put("submittedAt", isoTime);
+                            ev.put("submittedAtMs", ms);
+                            ev.put("totalScore", rs.getInt("total_score"));
+                            ev.put("elementScore", rs.getInt("label_score"));
+                            ev.put("relationScore", rs.getInt("relation_score"));
+                            ev.put("structureScore", rs.getInt("segment_score"));
+                            ev.put("hasAttackEvidence", hasAttack);
+                            ev.put("dimensions", resolveEventDimensions(mode, hasAttack));
+                            ev.put("allowRetry", true);
+                            ev.put("archived", false);
+                            ev.put("overdue", false);
+                            combined.add(ev);
+                        }
+                    }
+                }
+            } catch (SQLException ex) {
+                sourceStatus.put("practice", "error");
+            }
+        } catch (SQLException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "加载素养历史事件失败: " + ex.getMessage());
+        }
+
+        // Deterministic descending sort: (submittedAtMs DESC, source DESC, rawId DESC)
+        combined.sort((a, b) -> {
+            int cmpMs = Long.compare((Long) b.get("submittedAtMs"), (Long) a.get("submittedAtMs"));
+            if (cmpMs != 0) return cmpMs;
+            int cmpSrc = String.valueOf(b.get("source")).compareTo(String.valueOf(a.get("source")));
+            if (cmpSrc != 0) return cmpSrc;
+            return Long.compare((Long) b.get("rawId"), (Long) a.get("rawId"));
+        });
+
+        int totalCount = combined.size();
+        List<Map<String, Object>> afterCursor = new ArrayList<>();
+        for (Map<String, Object> ev : combined) {
+            if (cursorMs != null && cursorSource != null && cursorId != null) {
+                long ms = (Long) ev.get("submittedAtMs");
+                String src = String.valueOf(ev.get("source"));
+                long id = (Long) ev.get("rawId");
+                int cmpMs = Long.compare(ms, cursorMs);
+                int cmpSrc = src.compareTo(cursorSource);
+                int cmpId = Long.compare(id, cursorId);
+                boolean strictlyOlder = cmpMs < 0 || (cmpMs == 0 && (cmpSrc < 0 || (cmpSrc == 0 && cmpId < 0)));
+                if (!strictlyOlder) continue;
+            }
+            afterCursor.add(ev);
+        }
+
+        boolean hasMore = afterCursor.size() > limit;
+        List<Map<String, Object>> page = hasMore ? new ArrayList<>(afterCursor.subList(0, limit)) : afterCursor;
+        String nextCursor = null;
+        if (hasMore && !page.isEmpty()) {
+            Map<String, Object> last = page.get(page.size() - 1);
+            nextCursor = last.get("submittedAtMs") + "|" + last.get("source") + "|" + last.get("rawId");
+        }
+
+        // Strip internal rawId before returning
+        for (Map<String, Object> ev : page) {
+            ev.remove("rawId");
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("events", page);
+        result.put("nextCursor", nextCursor);
+        result.put("hasMore", hasMore);
+        result.put("totalCount", totalCount);
+        result.put("sources", sourceStatus);
+        return result;
+    }
+
+    private Long resolvePrimaryTeachingCaseId(Connection conn, long assignmentId) {
+        String sql = "SELECT c.id FROM teaching_assignment_case c " +
+                "JOIN teaching_assignment a ON a.id = c.assignment_id " +
+                "WHERE c.assignment_id = ? " +
+                "ORDER BY CASE WHEN c.material_id = a.material_id THEN 0 ELSE 1 END, c.sort_order, c.id LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, assignmentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getLong(1);
+            }
+        } catch (SQLException ignored) {
+        }
+        return null;
+    }
+
+    private boolean hasGoldAttackRelation(Connection conn, long annotationId) {
+        if (annotationId <= 0) return false;
+        String sql = "SELECT 1 FROM relation r JOIN relation_type rt ON rt.id = r.relation_type_id " +
+                "WHERE r.annotation_id = ? AND rt.code = 'A' LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, annotationId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException ignored) {
+            return false;
+        }
+    }
+
+    private boolean jsonContainsAttackRelation(String json) {
+        if (json == null || json.isBlank()) return false;
+        return json.contains("\"type\":\"A\"")
+                || json.contains("\"type\": \"A\"")
+                || json.contains("\"A[")
+                || json.contains("反对关系")
+                || json.contains("反驳关系");
+    }
+
+    private List<String> resolveEventDimensions(String mode, boolean hasAttack) {
+        List<String> dims = new ArrayList<>();
+        String m = mode == null ? "" : mode.trim().toUpperCase(Locale.ROOT);
+        if ("LABEL".equals(m) || "ELEMENT_QUIZ".equals(m)) {
+            dims.add("element");
+        } else if ("RELATION".equals(m) || "RELATION_PUZZLE".equals(m)) {
+            dims.add("relation");
+        } else if ("SEGMENTATION".equals(m)) {
+            dims.add("structure");
+        } else {
+            dims.add("element");
+            dims.add("relation");
+            dims.add("structure");
+        }
+        if (hasAttack && !dims.contains("evaluation")) {
+            dims.add("evaluation");
+        }
+        return dims;
     }
 
     public List<Map<String, Object>> getExemplars() {

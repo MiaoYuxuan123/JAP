@@ -15,9 +15,7 @@ const key = `mingfa:workbench-guide:v1:${auth.user?.id ?? 'guest'}`
 const open = ref(false)
 const trigger = ref(null)
 const steps = computed(() => {
-  const preview = props.mode === 'XRAY'
   const paper = {
-    XRAY: '点击标出的句子，追踪支持它的要素。用原文上方的筛选按钮单独查看事实、规范或结论。',
     SEGMENTATION: '划选一个完整命题，点击「确认提取该片段」。需要调整边界时，删除原片段再重新划选。',
     ELEMENT_QUIZ: '点击原文中的标记，结合上下文判断这句话是在陈述事实、引用规范，还是给出结论。',
     RELATION_PUZZLE: '先读标记的句子，记下它们的编号，判断哪一句为另一句提供了依据。',
@@ -26,18 +24,16 @@ const steps = computed(() => {
   const tool = props.relationQuiz
     ? ['判断关系', '按题卡中的成员顺序判断关系类型。可以重新选择，提交前请检查未答项。']
     : ({
-        XRAY: ['对照论证图', '点击图中的要素回到原句。可放大查看局部，用「适应」恢复全图。'],
         SEGMENTATION: ['核对切分', '点击片段清单中的条目回看原文，检查遗漏和重复。误删时可用顶部的撤销按钮。'],
         ELEMENT_QUIZ: ['选择标签', '从分组中选择标签。用上一句、下一句回看答案，进度条显示已完成的数量。']
       })[props.mode] || ['建立关系', '先选关系类型，再依次选成员。例如 P1 支持 P2，先选 P1 再选 P2。核对方向后点击「添加关系」。']
-  const target = preview ? '.graph-stage-head' : props.mode === 'ELEMENT_QUIZ' ? '.quiz-head' : '.tool-head'
+  const target = props.mode === 'ELEMENT_QUIZ' ? '.quiz-head' : '.tool-head'
   return [
     ['.paper-header', '阅读原文', paper[props.mode]],
     [target, ...tool],
     ['.assistant-trigger', '查找相似案例', '输入争点、法条或文书片段查找参考资料。关闭助手后可以继续阅读或作答。'],
-    ['.wb-submit-btn', preview ? '开始练习' : '检查并提交', preview
-      ? '看完示范后，可从这里开始要素定性练习。'
-      : props.assignment ? '修改会自动保存为草稿。检查完成后点击「提交作答」，确认提交后再查看批改。' : '完成练习后提交，查看作答与参考标注的差异。']
+    ['.wb-submit-btn', '检查并提交',
+      props.assignment ? '修改会自动保存为草稿。检查完成后点击「提交作答」，确认提交后再查看批改。' : '完成练习后提交，查看作答与参考标注的差异。']
   ]
 })
 

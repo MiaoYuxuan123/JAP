@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Eye, Sparkles } from 'lucide-vue-next'
+import { Sparkles } from 'lucide-vue-next'
 import client from '../api/client'
 import ReasoningEditor from './ReasoningEditor.vue'
 import { isTeacher, tagTone, useRequest } from './shared'
@@ -23,8 +23,7 @@ const model = reactive({
   published: false,
   archived: false,
   revision: 1,
-  canEdit: !route.params.id,
-  studied: false
+  canEdit: !route.params.id
 })
 
 const editing = ref(!route.params.id)
@@ -52,7 +51,7 @@ function showSaved(data) {
   editing.value = false
 }
 
-function workbenchRoute(mode = 'XRAY') {
+function workbenchRoute(mode = 'ELEMENT_QUIZ') {
   if (model.seedCode) return { path: `/learn/workbench/${model.seedCode}`, query: { mode } }
   return { path: `/learn/material/${model.id || route.params.id}`, query: { mode } }
 }
@@ -141,15 +140,6 @@ async function openGold() {
     })
   })
 }
-
-async function studied() {
-  if (!ready.value || model.studied || teacher) return
-  await run(async () => {
-    await client.post(`/teaching/materials/${route.params.id}/study`)
-    model.studied = true
-    ElMessage.success('已标记为已学习')
-  })
-}
 </script>
 
 <template>
@@ -202,31 +192,14 @@ async function studied() {
             </button>
           </div>
 
-          <el-button
-            v-if="hasStandard"
-            class="topbar-btn ghost"
-            @click="router.push(workbenchRoute('XRAY'))"
-          >
-            <Eye :size="15" style="margin-right: 5px" /> 说理透视镜
-          </el-button>
-
           <template v-if="!teacher">
-            <el-button
-              v-if="ready"
-              :disabled="model.studied"
-              class="topbar-btn ghost"
-              :loading="busy"
-              @click="studied"
-            >
-              {{ model.studied ? '已学习' : '标记已学习' }}
-            </el-button>
             <el-button
               v-if="hasStandard"
               type="primary"
               class="submit-btn"
               @click="router.push(workbenchRoute('ELEMENT_QUIZ'))"
             >
-              <Sparkles :size="15" style="margin-right: 5px" /> 自选闯关练习
+              <Sparkles :size="15" style="margin-right: 5px" /> 自选练习
             </el-button>
           </template>
 

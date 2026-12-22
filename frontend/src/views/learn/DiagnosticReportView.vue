@@ -46,9 +46,6 @@
       </div>
 
       <div class="report-hero-actions">
-        <button type="button" class="mf-btn-outline" @click="router.push({ path: `/learn/workbench/${report.caseCode}`, query: { ...reportContext(route.query), mode: 'XRAY' } })">
-          查看说理透视镜
-        </button>
         <button v-if="state.history" type="button" class="mf-btn-primary" @click="switchVersion(latest)">查看最新版本</button>
         <button v-else-if="state.canRevise" type="button" class="mf-btn-primary" @click="reviseWithDraft">订正错题</button>
         <button v-else-if="!teacher && state.complete" type="button" class="mf-btn-primary" @click="router.push('/learning/cases')">练习其他案例</button>

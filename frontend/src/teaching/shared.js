@@ -6,9 +6,9 @@ export const relationLabels = { S: '支持', A: '反驳', J: '组合', M: '匹�
 const caseTagTones = ['blue', 'green', 'amber', 'purple', 'teal', 'berry']
 const semanticTagTones = {
   GM: 'blue', 'GM-L': 'blue', 'GM-I': 'blue', 'GM-C': 'blue', 'GM-U': 'blue', 'GM-M': 'blue', 'GM-O': 'blue',
-  SF: 'green', GF: 'teal', SM: 'amber',
+  SF: 'green', GF: 'purple', SM: 'amber',
   一般规范: 'blue', 法律条文: 'blue', 法律解释: 'blue', 合同及解释: 'blue', 合同规范: 'blue', 习惯与惯例: 'blue', 习惯惯例: 'blue', 道德与公序良俗: 'blue', 道德公序: 'blue', 其他规范判断: 'blue', 其他规范: 'blue',
-  个别事实判断: 'green', 个别事实: 'green', 一般事实判断: 'teal', 一般事实: 'teal', 个别规范判断: 'amber', 裁判结论: 'amber'
+  个别事实判断: 'green', 个别事实: 'green', 一般事实判断: 'purple', 一般事实: 'purple', 个别规范判断: 'amber', 裁判结论: 'amber'
 }
 const relationTones = { S: 'green', A: 'berry', J: 'purple', M: 'blue', I: 'teal' }
 export function tagTone(tag = '') {

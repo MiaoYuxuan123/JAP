@@ -306,17 +306,20 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
     expect(client.get).toHaveBeenCalledTimes(1)
   })
 
-  it('does not allow a second study request and includes isolated nodes', async () => {
+  it('omits redundant study and xray controls and includes isolated nodes', async () => {
     await mountAt('/learning/cases/1', student, {
-      ...sampleMaterial, studied: true, standard: { propositions: sampleMaterial.standard.propositions, relations: [] }
+      ...sampleMaterial, standard: { propositions: sampleMaterial.standard.propositions, relations: [] }
     })
-    expect(button('已学习').disabled).toBe(true)
+    expect(button('标记已学习')).toBeUndefined()
+    expect(button('已学习')).toBeUndefined()
+    expect(button('说理透视镜')).toBeUndefined()
+    expect(button('自选练习')).toBeTruthy()
     expect(root.querySelector('.graph-canvas-stub').dataset.unlinked).toBe('true')
   })
 
   it('does not offer practice with missing body text', async () => {
     await mountAt('/learning/cases/1', student, { ...sampleMaterial, body: '' })
-    expect(button('自选闯关练习')).toBeUndefined()
+    expect(button('自选练习')).toBeUndefined()
     expect(button('说理透视镜')).toBeUndefined()
   })
 
@@ -374,22 +377,13 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
     expect(router.currentRoute.value.fullPath).toBe('/annotate/2/3?goldMaterial=1')
   })
 
-  it('marks a case studied once and stays on the current page', async () => {
-    const post = vi.spyOn(client, 'post').mockResolvedValue(null)
-    await mountAt('/learning/cases/1', student)
-    button('标记已学习').click()
-    await flush()
-    expect(button('已学习').disabled).toBe(true)
-    expect(post).toHaveBeenCalledWith('/teaching/materials/1/study')
-    expect(router.currentRoute.value.path).toBe('/learning/cases/1')
-  })
-
   it('shows a readable document without a standard and hides practice links', async () => {
     await mountAt('/learning/cases/1', student, { ...sampleMaterial, standard: null })
     expect(root.querySelector('.source-text').textContent).toBe(sampleMaterial.body)
     expect(root.querySelector('.graph-placeholder')).toBeTruthy()
-    expect(button('自选闯关练习')).toBeUndefined()
+    expect(button('自选练习')).toBeUndefined()
     expect(button('说理透视镜')).toBeUndefined()
+    expect(button('标记已学习')).toBeUndefined()
   })
 
   it('retains each overlapping marker without duplicating the text', async () => {
@@ -401,7 +395,8 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
       ...sampleMaterial, body: '甲乙丙丁戊', standard: { propositions, relations: [] }
     })
     const source = root.querySelector('.source-text')
-    expect(source.textContent.replace(/P[12]/g, '')).toBe('甲乙丙丁戊')
+    expect([...source.querySelectorAll('.annotation-mark')].map(el => el.textContent)).toEqual(['P1', 'P2'])
+    expect([...source.querySelectorAll('.annotation-text')].map(el => el.textContent).join('')).toBe('甲乙丙丁戊')
     source.querySelector('mark[data-prop-id="P2"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await flush()
     expect([...source.querySelectorAll('.annotation-text.active')].map(el => el.textContent).join('')).toBe('丙丁戊')

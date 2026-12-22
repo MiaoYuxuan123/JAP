@@ -1515,7 +1515,7 @@ watch(
 
 .mr-rel-member-card.tone-sf { border-left-color: #1e8e3e; background: #f5fbf6; }
 .mr-rel-member-card.tone-sm { border-left-color: #b06000; background: #fffaf0; }
-.mr-rel-member-card.tone-gf { border-left-color: #00695c; background: #f3faf9; }
+.mr-rel-member-card.tone-gf { border-left-color: #8430ce; background: #faf6fe; }
 
 .mr-rm-head {
   display: flex;

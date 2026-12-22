@@ -117,7 +117,7 @@ function showNodeLabel(n) {
 }
 
 function path(id) { return `${teacher ? '/teaching/materials' : '/learning/cases'}/${id}` }
-function practiceRoute(m, mode = 'XRAY') {
+function practiceRoute(m, mode = 'ELEMENT_QUIZ') {
   if (m.seedCode) return { path: `/learn/workbench/${m.seedCode}`, query: { mode } }
   return { path: `/learn/material/${m.id}`, query: { mode } }
 }
@@ -215,8 +215,8 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
             <RouterLink :to="path(m.id)">
               <el-button type="primary" plain size="small">{{ teacher ? '查看 / 维护' : '查看示范标注' }}</el-button>
             </RouterLink>
-            <RouterLink v-if="m.hasStandard" :to="practiceRoute(m, teacher ? 'XRAY' : 'ELEMENT_QUIZ')">
-              <el-button size="small" :type="teacher ? '' : 'primary'">{{ teacher ? '透视预览' : '自选练习' }}</el-button>
+            <RouterLink v-if="!teacher && m.hasStandard" :to="practiceRoute(m, 'ELEMENT_QUIZ')">
+              <el-button size="small" type="primary">自选练习</el-button>
             </RouterLink>
             <el-button v-if="teacher && m.canEdit" size="small" type="danger" plain @click="removeMaterial(m)">删除</el-button>
           </div>
@@ -317,8 +317,8 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
               <RouterLink :to="path(selectedNode.id)">
                 <el-button type="primary" plain size="small">{{ teacher ? '查看 / 维护' : '查看示范标注' }}</el-button>
               </RouterLink>
-              <RouterLink v-if="selectedNode.hasStandard" :to="practiceRoute(selectedNode, 'XRAY')">
-                <el-button type="primary" size="small">说理透视</el-button>
+              <RouterLink v-if="!teacher && selectedNode.hasStandard" :to="practiceRoute(selectedNode, 'ELEMENT_QUIZ')">
+                <el-button type="primary" size="small">自选练习</el-button>
               </RouterLink>
             </div>
           </div>

@@ -558,6 +558,7 @@ const nodes = computed(() => [
                 class="annotation-mark"
                 :class="{
                   pending: !p.tag,
+                  [tagTone(p.tag)]: true,
                   active: isPropHighlighted(p.propId),
                   locating: locatingPropId === p.propId
                 }"
@@ -948,32 +949,37 @@ const nodes = computed(() => [
 }
 
 .material-source-text .annotation-mark {
-  background: #1a73e8;
+  background: var(--tone-fg, #1967d2);
   border-radius: 6px;
   box-shadow: none;
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
+.material-source-text .annotation-mark.tone-neutral,
 .material-source-text .annotation-mark.pending {
-  background: #b06000;
+  background: #64748b;
+  color: #fff;
 }
 
 .material-source-text .annotation-text {
   background: var(--tone-bg, #e8f0fe);
-  box-shadow: inset 0 -2px 0 var(--tone-fg, #1a73e8);
+  border-bottom: 0;
+  box-shadow: none;
   cursor: pointer;
   transition: background 0.14s ease, box-shadow 0.14s ease;
 }
 
+.material-source-text .annotation-text.tone-neutral,
 .material-source-text .annotation-text.pending {
-  background: #fef7e0;
-  box-shadow: inset 0 -2px 0 #f9ab00;
+  background: #e2e8f0;
+  border-bottom: 0;
+  box-shadow: none;
 }
 
 .material-source-text .annotation-text.active {
   background: #d2e3fc;
-  box-shadow: inset 0 -2px 0 #0b57d0, 0 0 0 2px rgba(26, 115, 232, 0.22);
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.24);
   border-radius: 4px;
 }
 
@@ -989,8 +995,8 @@ const nodes = computed(() => [
 
 .material-source-text .annotation-text.locating {
   color: #202124;
-  background: #ffe8ab;
-  box-shadow: inset 0 -2px 0 #b06000;
+  background: #fef3c7;
+  box-shadow: 0 0 0 2px rgba(240, 180, 41, 0.36);
 }
 
 .material-workbench [tabindex]:focus-visible {
