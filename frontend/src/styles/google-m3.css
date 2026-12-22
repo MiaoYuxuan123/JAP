@@ -288,10 +288,14 @@ body {
 
 .g-main {
   flex: 1;
-  padding: 24px 32px 48px;
-  max-width: 1360px;
+  padding: 16px clamp(16px, 1.3vw, 28px) 28px;
   width: 100%;
   margin: 0 auto;
+}
+
+.g-main:not(.teaching-full) > :is(.mf-task-hub, .mf-page, .teaching-page) {
+  max-width: none;
+  gap: 12px;
 }
 
 .g-main.teaching-full {
