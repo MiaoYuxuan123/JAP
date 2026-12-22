@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
     `email` VARCHAR(254) DEFAULT NULL COMMENT '已验证邮箱',
     `password_hash` VARCHAR(255) NOT NULL COMMENT '密码（演示环境可为明文）',
     `real_name` VARCHAR(100) NOT NULL COMMENT '真实姓名',
+    `avatar` MEDIUMTEXT DEFAULT NULL COMMENT '用户自定义头像',
     `role` VARCHAR(20) NOT NULL DEFAULT 'user' COMMENT 'admin / creator / user',
     `can_create_task` TINYINT NOT NULL DEFAULT 0 COMMENT '1=可创建任务',
     `last_seen` DATETIME DEFAULT NULL COMMENT '最后活跃时间',

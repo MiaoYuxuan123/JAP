@@ -3,10 +3,20 @@ import { computed } from 'vue'
 
 const props = defineProps({
   seed: { type: String, default: 'user' },
+  avatar: { type: String, default: '' },
   size: { type: Number, default: 32 }
 })
 
+const customImageSrc = computed(() => {
+  const value = String(props.avatar || '').trim()
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(value)) return value
+  if (/^(https?:\/\/|\/)/.test(value)) return value
+  return ''
+})
+
 const idx = computed(() => {
+  const presetMatch = String(props.avatar || '').trim().match(/^preset:([0-5])$/)
+  if (presetMatch) return Number(presetMatch[1])
   const s = props.seed || 'user'
   let hash = 0
   for (let i = 0; i < s.length; i++) {
@@ -27,8 +37,14 @@ const idx = computed(() => {
       flexShrink: 0
     }"
   >
+    <img
+      v-if="customImageSrc"
+      :src="customImageSrc"
+      alt=""
+      style="width: 100%; height: 100%; object-fit: cover; display: block;"
+    />
     <!-- 0: Blossom -->
-    <svg v-if="idx === 0" viewBox="0 0 64 64" style="width: 100%; height: 100%; display: block;">
+    <svg v-else-if="idx === 0" viewBox="0 0 64 64" style="width: 100%; height: 100%; display: block;">
       <circle cx="32" cy="32" r="32" fill="#d2f3fc" />
       <path d="M0 50 Q20 38 40 48 T64 46 L64 64 L0 64 Z" fill="#1e8e3e" opacity="0.85" />
       <path d="M8 42 Q28 24 54 14" stroke="#5c4033" stroke-width="3" fill="none" stroke-linecap="round" />

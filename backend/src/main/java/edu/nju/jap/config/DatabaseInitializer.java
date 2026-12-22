@@ -61,6 +61,7 @@ public class DatabaseInitializer implements ApplicationRunner {
             DatabasePopulatorUtils.execute(populator, dataSource);
             patchMysqlTrainingTables();
         }
+        ensureSysUserAvatarColumn(isH2);
 
         if (!isTableNonEmpty("training_case_meta")) {
             seedLawSchoolGoldCasesAndTasks();
@@ -84,6 +85,25 @@ public class DatabaseInitializer implements ApplicationRunner {
             return rs.next() && rs.getLong(1) > 0;
         } catch (Exception ex) {
             return false;
+        }
+    }
+
+    private void ensureSysUserAvatarColumn(boolean isH2) {
+        try (Connection conn = dataSource.getConnection();
+             Statement stmt = conn.createStatement()) {
+            if (isH2) {
+                stmt.execute("ALTER TABLE sys_user ADD COLUMN IF NOT EXISTS avatar TEXT");
+            } else {
+                try (ResultSet rs = stmt.executeQuery(
+                        "SELECT COUNT(*) FROM information_schema.COLUMNS " +
+                                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_user' AND COLUMN_NAME = 'avatar'")) {
+                    if (rs.next() && rs.getInt(1) == 0) {
+                        stmt.execute("ALTER TABLE sys_user ADD COLUMN avatar MEDIUMTEXT NULL COMMENT '用户自定义头像'");
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Ensure sys_user.avatar column skipped or failed: {}", ex.getMessage());
         }
     }
 

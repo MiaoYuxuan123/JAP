@@ -8,6 +8,7 @@ public class SysUser {
     private String email;
     private String passwordHash;
     private String realName;
+    private String avatar;
     private String role;
     private Integer canCreateTask;
     private LocalDateTime lastSeen;
@@ -25,6 +26,8 @@ public class SysUser {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public String getRealName() { return realName; }
     public void setRealName(String realName) { this.realName = realName; }
+    public String getAvatar() { return avatar; }
+    public void setAvatar(String avatar) { this.avatar = avatar; }
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
     public Integer getCanCreateTask() { return canCreateTask; }
