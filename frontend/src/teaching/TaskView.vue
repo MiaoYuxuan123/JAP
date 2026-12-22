@@ -549,6 +549,7 @@ onMounted(load)
           <RouterLink v-if="showDetailButton(t)" class="task-row-secondary" :to="detailLink(t)">
             详情
           </RouterLink>
+          <span v-else-if="!teacher" class="task-row-secondary is-hidden" aria-hidden="true">详情</span>
 
           <el-dropdown v-if="teacher" trigger="click" @command="(cmd) => handleTeacherCommand(cmd, t)">
             <button type="button" class="task-row-secondary" aria-label="更多操作">
@@ -977,6 +978,10 @@ onMounted(load)
   background: #f1f3f4;
 }
 
+.task-row-secondary.is-hidden {
+  visibility: hidden;
+}
+
 /* 错题本三级结构（任务 → 案例可折叠 → 错题） */
 .mistake-group-card {
   background: #ffffff;
@@ -1197,6 +1202,10 @@ onMounted(load)
 
   .task-row-actions {
     justify-content: flex-start;
+  }
+
+  .task-row-secondary.is-hidden {
+    display: none;
   }
 }
 @container (max-width: 600px) {
