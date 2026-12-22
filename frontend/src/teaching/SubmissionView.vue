@@ -253,6 +253,52 @@ function selectIssue(item) {
   }
 }
 
+const selectedActions = computed(() => {
+  const item = selectedItem.value
+  if (!item) return []
+  const actions = []
+  if (['boundary', 'missed', 'extra', 'label'].includes(item.category)) {
+    actions.push({
+      key: 'locate',
+      label: '定位原文',
+      icon: MapPin,
+      primary: false,
+      run: () => locateInFullPaper(item.targetPropId, item.sourceKind)
+    })
+  } else if (item.isRel) {
+    if (showGraphTab.value) {
+      actions.push({
+        key: 'graph',
+        label: '在完整图谱中查看',
+        icon: GitBranch,
+        primary: false,
+        run: () => jumpToGraphForIssue(item)
+      })
+    }
+    if (item.targetPropId) {
+      actions.push({
+        key: 'locate',
+        label: '定位原文',
+        icon: MapPin,
+        primary: false,
+        run: () => locateInFullPaper(item.targetPropId, item.sourceKind)
+      })
+    }
+  } else {
+    return actions
+  }
+  if (state.value.canRevise) {
+    actions.push({
+      key: 'revise',
+      label: '订正这一项',
+      icon: RotateCcw,
+      primary: true,
+      run: () => goRevise(item)
+    })
+  }
+  return actions
+})
+
 function goRevise(item = null) {
   if (!state.value.canRevise) return
   if (data.value.assignmentCaseId) {
@@ -588,19 +634,6 @@ onMounted(load)
                   <p class="diff-summary-line">{{ selectedItem.conciseReason }}</p>
                 </div>
 
-                <div class="diag-action-strip">
-                  <button
-                    type="button"
-                    class="mf-ghost-btn diag-inline-btn"
-                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
-                  >
-                    <MapPin :size="14" /> 定位原文
-                  </button>
-                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
-                    <RotateCcw :size="14" /> 订正这一项
-                  </button>
-                </div>
-
                 <details class="extra-details">
                   <summary>查看评分依据与原文语境</summary>
                   <div class="extra-details-body">
@@ -637,18 +670,6 @@ onMounted(load)
                   <span class="advice-title">说明</span>
                   <p>{{ selectedItem.conciseReason }} {{ selectedItem.advice }}</p>
                 </div>
-                <div class="diag-action-strip">
-                  <button
-                    type="button"
-                    class="mf-ghost-btn diag-inline-btn"
-                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
-                  >
-                    <MapPin :size="14" /> 定位原文
-                  </button>
-                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
-                    <RotateCcw :size="14" /> 订正这一项
-                  </button>
-                </div>
               </template>
 
               <!-- 情形 C：多余切割 -->
@@ -660,18 +681,6 @@ onMounted(load)
                 <div class="advice-box">
                   <span class="advice-title">判断依据</span>
                   <p>{{ selectedItem.conciseReason }} {{ selectedItem.advice }}</p>
-                </div>
-                <div class="diag-action-strip">
-                  <button
-                    type="button"
-                    class="mf-ghost-btn diag-inline-btn"
-                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
-                  >
-                    <MapPin :size="14" /> 定位原文
-                  </button>
-                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
-                    <RotateCcw :size="14" /> 订正这一项
-                  </button>
                 </div>
               </template>
 
@@ -697,19 +706,6 @@ onMounted(load)
                   <span class="advice-title">判断依据</span>
                   <p>{{ selectedItem.advice }}</p>
                 </div>
-
-                <div class="diag-action-strip">
-                  <button
-                    type="button"
-                    class="mf-ghost-btn diag-inline-btn"
-                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
-                  >
-                    <MapPin :size="14" /> 定位原文
-                  </button>
-                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
-                    <RotateCcw :size="14" /> 订正这一项
-                  </button>
-                </div>
               </template>
 
               <!-- 情形 E：逻辑关系错误 → 直接渲染局部论证微图谱 -->
@@ -723,28 +719,6 @@ onMounted(load)
                 <div class="advice-box">
                   <span class="advice-title">判断依据</span>
                   <p>{{ selectedItem.advice }}</p>
-                </div>
-
-                <div class="diag-action-strip">
-                  <button
-                    v-if="showGraphTab"
-                    type="button"
-                    class="mf-ghost-btn diag-inline-btn"
-                    @click="jumpToGraphForIssue(selectedItem)"
-                  >
-                    <GitBranch :size="14" /> 在完整图谱中查看
-                  </button>
-                  <button
-                    v-if="selectedItem.targetPropId"
-                    type="button"
-                    class="mf-ghost-btn diag-inline-btn"
-                    @click="locateInFullPaper(selectedItem.targetPropId, selectedItem.sourceKind)"
-                  >
-                    <MapPin :size="14" /> 定位原文
-                  </button>
-                  <button v-if="state.canRevise" type="button" class="mf-cta-btn diag-inline-btn" @click="goRevise(selectedItem)">
-                    <RotateCcw :size="14" /> 订正这一项
-                  </button>
                 </div>
               </template>
 
@@ -767,14 +741,27 @@ onMounted(load)
               </template>
             </div>
 
-            <div class="detail-nav">
-              <button type="button" class="mf-ghost-btn step-btn" :disabled="smartIssues.length <= 1" @click="stepIssue(-1)">
-                <ChevronLeft :size="14" /> 上一项
-              </button>
-              <span class="detail-counter">{{ selectedIndex + 1 }} / {{ smartIssues.length }}</span>
-              <button type="button" class="mf-ghost-btn step-btn" :disabled="smartIssues.length <= 1" @click="stepIssue(1)">
-                下一项 <ChevronRight :size="14" />
-              </button>
+            <div class="detail-foot">
+              <div v-if="selectedActions.length" class="diag-action-strip">
+                <button
+                  v-for="action in selectedActions"
+                  :key="action.key"
+                  type="button"
+                  :class="[action.primary ? 'mf-cta-btn' : 'mf-ghost-btn', 'diag-inline-btn']"
+                  @click="action.run()"
+                >
+                  <component :is="action.icon" :size="14" /> {{ action.label }}
+                </button>
+              </div>
+              <div class="detail-nav">
+                <button type="button" class="mf-ghost-btn step-btn" :disabled="smartIssues.length <= 1" @click="stepIssue(-1)">
+                  <ChevronLeft :size="14" /> 上一项
+                </button>
+                <span class="detail-counter">{{ selectedIndex + 1 }} / {{ smartIssues.length }}</span>
+                <button type="button" class="mf-ghost-btn step-btn" :disabled="smartIssues.length <= 1" @click="stepIssue(1)">
+                  下一项 <ChevronRight :size="14" />
+                </button>
+              </div>
             </div>
           </article>
         </div>
@@ -1295,15 +1282,23 @@ onMounted(load)
   color: #202124;
 }
 
-.detail-nav {
+.detail-foot {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid #eef0f3;
+}
+
+.detail-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .step-btn {
