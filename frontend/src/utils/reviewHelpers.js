@@ -41,12 +41,9 @@ export function formatRelationExpression(rel, relationList = [], propositions = 
     const propositionIds = new Set((propositions || []).map((prop) => prop.propId))
     const members = relationMemberIds(rel).map((memberId) => {
         const value = String(memberId || '')
-        if (propositionIds.has(value) || value.startsWith('P')) return value
-        if (value.startsWith('R')) {
-            const child = (relationList || []).find((item) => item.relId === value)
-            return child ? formatRelationExpression(child, relationList, propositions, new Set(visited)) : value
-        }
-        return value
+        if (propositionIds.has(value)) return value
+        const child = (relationList || []).find((item) => item.relId === value)
+        return child ? formatRelationExpression(child, relationList, propositions, new Set(visited)) : value
     })
     return `${rel.type || 'S'}(${members.join(',')})`
 }
@@ -61,14 +58,12 @@ function collectRelationPropNumbers(rel, relationList = [], propositions = [], v
     const numbers = []
     relationMemberIds(rel).forEach((memberId) => {
         const value = String(memberId || '')
-        if (propositionIds.has(value) || value.startsWith('P')) {
+        const child = (relationList || []).find((item) => item.relId === value)
+        if (child && !propositionIds.has(value)) {
+            numbers.push(...collectRelationPropNumbers(child, relationList, propositions, new Set(visited)))
+        } else if (propositionIds.has(value) || value.startsWith('P')) {
             const matched = value.match(/\d+/)
             numbers.push(matched ? Number(matched[0]) : Number.MAX_SAFE_INTEGER)
-            return
-        }
-        if (value.startsWith('R')) {
-            const child = (relationList || []).find((item) => item.relId === value)
-            numbers.push(...collectRelationPropNumbers(child, relationList, propositions, new Set(visited)))
         }
     })
     return [...new Set(numbers)].sort((a, b) => a - b)
@@ -79,8 +74,8 @@ function relationNestingDepth(rel, relationList = [], visited = new Set()) {
     visited.add(rel.relId)
     return relationMemberIds(rel).reduce((depth, memberId) => {
         const value = String(memberId || '')
-        if (!value.startsWith('R')) return depth
         const child = (relationList || []).find((item) => item.relId === value)
+        if (!child) return depth
         return Math.max(depth, 1 + relationNestingDepth(child, relationList, new Set(visited)))
     }, 0)
 }
@@ -142,13 +137,8 @@ export function relationSemanticKey(relation, relationList = [], propositions = 
     const members = relationMemberIds(relation).map((id) => {
         const value = String(id || '')
         if (propositionIds.has(value)) return value
-        if (value.startsWith('R')) {
-            const child = relationList.find((item) => item.relId === value)
-            return child
-                ? relationSemanticKey(child, relationList, propositions, new Set(visited))
-                : value
-        }
-        return value
+        const child = (relationList || []).find((item) => item.relId === value)
+        return child ? relationSemanticKey(child, relationList, propositions, new Set(visited)) : value
     })
     return `${relation.type}(${members.join(',')})`
 }
@@ -167,7 +157,7 @@ export function relationDuplicateKey(relation, relationList = [], propositions =
     const propositionIds = new Set((propositions || []).map((prop) => prop.propId))
     const members = relationMemberIds(relation).map((id) => {
         const value = String(id || '')
-        if (propositionIds.has(value) || value.startsWith('P')) return value
+        if (propositionIds.has(value)) return value
         const child = (relationList || []).find((item) => item.relId === value || item.stableKey === value)
         return child
             ? relationDuplicateKey(child, relationList, propositions, nextVisited)

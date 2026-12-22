@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { highlightGraphElements } from '../graphHighlight.js'
 import { buildElkGraph } from '../argumentGraphElkLayout.js'
 
 const propositions = [
@@ -26,6 +27,20 @@ function nodesByType(graph, type) {
 }
 
 describe('argumentGraphElkLayout', () => {
+  it('lays out and highlights a nested relation even when its ID starts with P', () => {
+    const relations = [
+      { relId: 'Proof', type: 'J', members: ['P1', 'P2'] },
+      { relId: 'Conclusion', type: 'S', members: ['Proof', 'P3'] }
+    ]
+    const { nodes, edges } = buildElkGraph(propositions, relations)
+    const group = nodes.find(n => n.data.relKey === 'Proof')
+    const conclusion = nodes.find(n => n.data.relKey === 'Conclusion')
+    expect(edges.some(edge => edge.source === group.id && edge.target === conclusion.id)).toBe(true)
+    const result = highlightGraphElements(nodes, edges, relations, propositions, 'Conclusion')
+    expect(result.focusNodeIds).toContain(group.id)
+    expect(result.nodes.find(n => n.data.stableId === 'P1').data.highlighted).toBe(true)
+  })
+
   it('reuses the J plus for M(J(P1,P2,P3), P4)', () => {
     const graph = buildElkGraph(propositions, [
       { relId: 'R1', type: 'J', members: ['P1', 'P2', 'P3'] },
