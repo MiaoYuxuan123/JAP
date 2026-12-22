@@ -221,7 +221,6 @@ function messageStatus(m) {
 }
 
 const noticeFilter = ref('all')
-const allMessagesVisible = ref(false)
 function toggleUnreadFilter() {
   noticeFilter.value = noticeFilter.value === 'unread' ? 'all' : 'unread'
 }
@@ -233,8 +232,6 @@ const studentMessages = computed(() => {
     return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime() || Number(b.id) - Number(a.id)
   })
 })
-const allMessages = computed(() => [...cleanMessages.value].sort((a, b) =>
-  new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime() || Number(b.id) - Number(a.id)))
 
 const studentKpis = computed(() => [
   { key: 'todo', label: '待办任务', icon: ClipboardList, value: pendingTasks.value.length, active: leftTab.value === 'todo', action: () => { leftTab.value = 'todo' } },
@@ -558,7 +555,6 @@ onMounted(load)
             </div>
             <div class="message-fade" aria-hidden="true" />
           </div>
-          <button v-if="allMessages.length" type="button" class="message-view-all" @click="allMessagesVisible = true">查看全部消息</button>
         </template>
 
         <div v-else class="panel-scroll">
@@ -634,35 +630,6 @@ onMounted(load)
           <span class="err-open">同类错误 {{ row.count }} 次 · 查看批改 →</span>
         </RouterLink>
       </template>
-    </el-drawer>
-
-    <el-drawer v-if="!teacher" v-model="allMessagesVisible" title="全部消息" direction="rtl" size="460px" destroy-on-close>
-      <div class="all-message-toolbar">
-        <span class="all-message-count">{{ allMessages.length }} 条消息<span v-if="unreadCount"> · {{ unreadCount }} 条未读</span></span>
-        <button v-if="unreadCount" type="button" class="student-readall" @click="markAllRead">全部已读</button>
-      </div>
-      <div v-if="!allMessages.length" class="all-message-empty">暂无消息</div>
-      <div v-else class="all-message-list">
-        <article v-for="m in allMessages" :key="m.id" class="student-notice all-message-item" :class="{ unread: isUnread(m) }">
-          <div class="student-notice-top">
-            <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
-            <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
-            <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
-            <time>{{ formatCompactTime(m.createdAt) }}</time>
-          </div>
-          <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
-          <div class="student-notice-foot">
-            <span class="student-notice-meta">
-              <template v-if="taskOf(m)">
-                <span class="student-notice-context">{{ messageContext(m) }}</span>
-                <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
-              </template>
-              <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
-            </span>
-            <button v-if="messageAction(m)" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
-          </div>
-        </article>
-      </div>
     </el-drawer>
 
     <el-dialog v-model="joinDialog" title="加入新班级" width="min(420px, 94vw)" @closed="joinError = ''">
@@ -1764,25 +1731,6 @@ onMounted(load)
   pointer-events: none;
 }
 
-.message-view-all {
-  flex: none;
-  height: 38px;
-  margin: 0 -20px -20px;
-  border: 0;
-  border-top: 1px solid var(--home-border);
-  border-radius: 0 0 14px 14px;
-  background: #ffffff;
-  color: var(--home-accent);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.message-view-all:hover {
-  background: #f8fbff;
-}
-
 .home-page.student-home .message-board > .home-empty {
   flex: 1;
 }
@@ -1931,32 +1879,6 @@ onMounted(load)
   background: #d3e3fd;
 }
 
-.all-message-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.all-message-count {
-  color: #5f6368;
-  font-size: 13px;
-}
-
-.all-message-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.all-message-empty {
-  padding: 40px 0;
-  color: #5f6368;
-  font-size: 13px;
-  text-align: center;
-}
-
 @media (max-width: 900px) {
   .home-page.student-home .teaching-two {
     grid-template-columns: 1fr;
@@ -1970,10 +1892,6 @@ onMounted(load)
     height: 56px;
     margin: -18px -18px 12px;
     padding: 0 18px;
-  }
-
-  .message-view-all {
-    margin: 0 -18px -18px;
   }
 
   .student-welcome {
