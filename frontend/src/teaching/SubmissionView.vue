@@ -587,20 +587,19 @@ onMounted(load)
         </div>
 
         <div v-else class="diag-split">
-          <!-- 左栏：错题序号 -->
-          <aside ref="issueList" class="hub-card diag-index-pane" aria-label="错题序号">
+          <!-- 左栏：错题序号 + 原文片段 -->
+          <aside ref="issueList" class="hub-card diag-index-pane" aria-label="错题列表">
             <button
               v-for="(item, idx) in smartIssues"
               :key="item.uid"
               type="button"
-              class="diag-index-dot"
+              class="diag-index-item"
               :class="{ active: selectedItem && selectedItem.uid === item.uid }"
               :aria-current="selectedItem?.uid === item.uid ? 'step' : undefined"
-              :aria-label="`第 ${idx + 1} 题：${item.categoryLabel}`"
-              :title="`第 ${idx + 1} 题：${item.categoryLabel}`"
               @click="selectIssue(item)"
             >
-              {{ idx + 1 }}
+              <span class="diag-index-dot">{{ idx + 1 }}</span>
+              <span class="diag-index-text">{{ item.preview }}</span>
             </button>
           </aside>
 
@@ -1170,7 +1169,7 @@ onMounted(load)
 
 .diag-split {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr);
+  grid-template-columns: 248px minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }
@@ -1178,38 +1177,74 @@ onMounted(load)
 .diag-index-pane {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 0;
+  align-items: stretch;
+  gap: 2px;
+  padding: 10px;
   max-height: calc(100vh - 260px);
   overflow-y: auto;
 }
 
+.diag-index-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.diag-index-item:hover {
+  background: #f8f9fa;
+}
+
+.diag-index-item.active {
+  background: #fce8e6;
+}
+
 .diag-index-dot {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 30px;
   height: 30px;
-  padding: 0;
   border: 1px solid #f3b4ae;
   border-radius: 50%;
   background: #fff;
   color: #b3261e;
-  font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
-  cursor: pointer;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.diag-index-dot:hover {
-  background: #fce8e6;
-}
-
-.diag-index-dot.active {
+.diag-index-item.active .diag-index-dot {
   background: #d93025;
   border-color: #d93025;
   color: #fff;
+}
+
+.diag-index-text {
+  flex: 1;
+  min-width: 0;
+  color: #5f6368;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.diag-index-item.active .diag-index-text {
+  color: #202124;
 }
 
 .mini-pill {
@@ -1925,12 +1960,11 @@ onMounted(load)
 }
 @media (max-width: 980px) {
   .diag-index-pane {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
     min-height: 0;
-    padding: 10px;
+    padding: 8px;
+    max-height: 26vh;
   }
+  .diag-index-text { -webkit-line-clamp: 1; }
   .sub-nav-bar .mf-lock-pills { border-radius: 16px; }
   .detail-nav { flex-wrap: wrap; }
   .diag-split,
@@ -1947,7 +1981,6 @@ onMounted(load)
     text-align: center;
     transform: rotate(90deg);
   }
-  .diag-index-pane,
   .diag-detail-pane {
     max-height: none;
   }
