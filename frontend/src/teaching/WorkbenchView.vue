@@ -147,9 +147,7 @@ function caseStateMeta(c) {
       hint: '未提交',
       primaryLabel: open ? '开始作答' : '查看文书',
       primaryKind: 'work',
-      primaryExport: false,
-      secondaryLabel: '',
-      secondaryKind: ''
+      primaryExport: false
     }
   }
 
@@ -164,9 +162,7 @@ function caseStateMeta(c) {
       hint: perfect ? '已满分' : '已达标',
       primaryLabel: c.submissionId ? '查看批改' : '查看文书',
       primaryKind: c.submissionId ? 'report' : 'work',
-      primaryExport: true,
-      secondaryLabel: canRetry ? '再次作答' : '',
-      secondaryKind: 'work'
+      primaryExport: true
     }
   }
 
@@ -179,11 +175,9 @@ function caseStateMeta(c) {
       pct: hasScore ? score : 0,
       tone: hasScore ? (score >= 60 ? 'warn' : 'low') : 'empty',
       hint: hasScore ? '建议目标 85 分' : '已提交',
-      primaryLabel: '继续订正',
-      primaryKind: 'work',
-      primaryExport: false,
-      secondaryLabel: c.submissionId ? '查看批改' : '',
-      secondaryKind: 'report'
+      primaryLabel: c.submissionId ? '查看批改' : '查看文书',
+      primaryKind: c.submissionId ? 'report' : 'work',
+      primaryExport: false
     }
   }
 
@@ -197,9 +191,7 @@ function caseStateMeta(c) {
     hint: '已提交',
     primaryLabel: c.submissionId ? '查看批改' : '查看文书',
     primaryKind: c.submissionId ? 'report' : 'work',
-    primaryExport: true,
-    secondaryLabel: '',
-    secondaryKind: ''
+    primaryExport: true
   }
 }
 
@@ -343,9 +335,6 @@ onMounted(load)
         <div class="mf-task-head" style="margin-top: 4px">
           <span class="task-role-tag role-annotate">{{ modeLabels[task.mode] || task.mode }}</span>
           <span class="task-role-tag role-creator">{{ task.className }}</span>
-          <span v-if="!teacher" class="task-status-tag" :class="task.status === '已完成' ? 'status-done' : 'status-progress'">
-            {{ task.status || '待完成' }}
-          </span>
           <h1 class="mf-hub-title banner-title">{{ task.title }}</h1>
         </div>
       </div>
@@ -633,14 +622,6 @@ onMounted(load)
               >
                 {{ caseStateMeta(c).primaryLabel }} →
               </button>
-              <button
-                v-if="caseStateMeta(c).secondaryLabel"
-                type="button"
-                class="mf-ghost-btn"
-                @click="runCaseAction(c, caseStateMeta(c).secondaryKind)"
-              >
-                {{ caseStateMeta(c).secondaryLabel }}
-              </button>
             </div>
           </article>
         </section>
@@ -728,7 +709,7 @@ onMounted(load)
 /* 学生案例行卡片（与 DataSelectView mf-doc-card 一致） */
 .mf-doc-card.no-check {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px 248px;
+  grid-template-columns: minmax(0, 1fr) 260px 136px;
   align-items: center;
   gap: 20px;
   background: #ffffff;
@@ -743,11 +724,6 @@ onMounted(load)
 
 .mf-doc-card.no-check .mf-cta-btn {
   width: 136px;
-  padding: 0;
-}
-
-.mf-doc-card.no-check .mf-ghost-btn {
-  width: 104px;
   padding: 0;
 }
 
