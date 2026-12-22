@@ -130,7 +130,7 @@ body {
   border-radius: var(--g-radius-pill);
   border: 1px solid transparent;
   background: var(--g-surface-variant);
-  padding: 0 18px 0 44px;
+  padding: 0 46px 0 44px;
   font-size: 14px;
   color: var(--g-text-primary);
   outline: none;
@@ -141,6 +141,33 @@ body {
   background: var(--g-surface);
   border-color: var(--g-border);
   box-shadow: var(--g-shadow-sm);
+}
+
+.g-search-kbd {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  background: var(--g-surface);
+  color: var(--g-text-muted);
+  font-family: var(--g-font);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.g-search-input:focus + .g-search-kbd {
+  opacity: 0;
 }
 
 .g-topbar-right {

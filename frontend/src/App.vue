@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import BrandLogo from './BrandLogo.vue'
@@ -8,6 +8,7 @@ import { Home, BookOpen, ClipboardList, UserRound, Users, FolderOpen, Settings, 
 import './teaching/teaching.css'
 const auth = useAuthStore(), route = useRoute(), router = useRouter()
 const query = ref('')
+const searchInput = ref(null)
 const teacher = computed(() => auth.user?.role === 'admin' || auth.user?.canCreateTask)
 const admin = computed(() => auth.user?.role === 'admin')
 const guideLink = ['/learn/guide', '说理指南', Compass]
@@ -28,6 +29,16 @@ function search() {
   const path = teacher.value ? '/teaching/materials' : '/learning/cases'
   router.push({ path, query: { q: query.value } })
 }
+function focusSearchShortcut(event) {
+  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
+  const target = event.target
+  if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
+  if (!searchInput.value) return
+  event.preventDefault()
+  searchInput.value.focus()
+}
+onMounted(() => window.addEventListener('keydown', focusSearchShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', focusSearchShortcut))
 watch(() => [auth.user?.role, auth.user?.canCreateTask], () => {
   if ((route.meta.adminOnly && !admin.value) || (route.meta.teachingOnly && !teacher.value)) router.replace(teacher.value ? '/teaching' : '/learning')
   else if (teacher.value && route.path.startsWith('/learning') && !route.path.startsWith('/learning/submissions')) router.replace('/teaching')
@@ -39,7 +50,7 @@ watch(() => [auth.user?.role, auth.user?.canCreateTask], () => {
   <div v-else class="g-shell teaching-shell">
     <header v-if="!focused" class="g-topbar">
       <RouterLink class="g-brand" :to="teacher ? '/teaching' : '/learning'"><BrandLogo /><span class="g-brand-title">明法智辩</span></RouterLink>
-      <form class="g-search-wrap" @submit.prevent="search"><Search :size="18" class="g-search-icon" /><input v-model="query" class="g-search-input" type="search" aria-label="搜索案例" placeholder="搜索案号、争点或文书标签" /></form>
+      <form class="g-search-wrap" @submit.prevent="search"><Search :size="18" class="g-search-icon" /><input ref="searchInput" v-model="query" class="g-search-input" type="search" aria-label="搜索案号、争点或标签" placeholder="搜索案号 / 争点 / 标签" /><kbd class="g-search-kbd" aria-hidden="true">/</kbd></form>
       <div class="g-topbar-right"><RouterLink class="g-avatar-btn" to="/account"><GoogleAvatar :seed="auth.user?.username || 'user'" :size="28" /><span>{{ auth.user?.realName }}</span></RouterLink><button class="g-icon-btn" aria-label="退出登录" @click="logout"><LogOut :size="18" /></button></div>
     </header>
     <div class="g-body">
