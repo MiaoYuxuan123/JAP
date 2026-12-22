@@ -1,122 +1,376 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import {
+  ArrowRight,
+  BadgeCheck,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  Compass,
+  Lock,
+  Mail,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
+  Users
+} from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
-import { Camera, UserRound, BadgeCheck, Mail, Building2, Lock, Pencil, Save, CheckCircle2, Users } from 'lucide-vue-next'
 import client from '../api/client'
-import { isTeacher } from './shared'
 import GoogleAvatar from '../components/GoogleAvatar.vue'
 import EmailBindingPanel from '../components/EmailBindingPanel.vue'
+import { classroomData, scoreOf } from '../views/learn/utils/literacyMetrics'
+import { computeDimensionsAsOf, normalizeAndSortEvents } from '../views/learn/utils/literacyTimeline'
 
 const auth = useAuthStore()
-const editing = ref(false)
-const busy = ref(false)
-const saved = ref(false)
-const error = ref('')
-const emailDialog = ref(false)
-const teacher = isTeacher()
-const canJoinClass = !teacher && auth.user?.role !== 'admin'
+const route = useRoute()
+const router = useRouter()
 
-const classDialog = ref(false)
+const isAdmin = computed(() => auth.user?.role === 'admin')
+const isTeacherRole = computed(() => isAdmin.value || Boolean(auth.user?.canCreateTask))
+const isStudent = computed(() => !isTeacherRole.value)
+const canJoinClass = computed(() => isStudent.value)
+const roleLabel = computed(() => (isAdmin.value ? '管理员' : isTeacherRole.value ? '授课教师' : '法学实训学生'))
+
+// ── 姓名编辑状态 ──
+const editingName = ref(false)
+const nameBusy = ref(false)
+const savedNotice = ref('')
+const profileError = ref('')
+const nameForm = reactive({
+  realName: auth.user?.realName || ''
+})
+
+// ── 邮箱与密码弹窗状态 ──
+const emailDialog = ref(false)
+const passwordDialog = ref(false)
+const passwordBusy = ref(false)
+const passwordError = ref('')
+const passwordForm = reactive({
+  password: '',
+  confirm: ''
+})
+
+// ── 班级状态 ──
 const classes = ref([])
+const classesLoading = ref(false)
 const classesLoaded = ref(false)
 const classCode = ref('')
 const classBusy = ref(false)
 const classError = ref('')
 
-const form = reactive({
-  realName: auth.user?.realName || '',
-  email: auth.user?.email || '',
-  password: ''
-})
+// ── 学生法理素养状态（三源聚合：课堂作业 + 内置实训 + 自建案例练习） ──
+const radarLoading = ref(false)
+const radarError = ref('')
+const capabilityProfile = ref({})
+const rawEvents = ref([])
+const teachingMistakes = ref([])
+const hasMoreHistory = ref(false)
+const hoveredDim = ref('')
+const ringsEntered = ref(false)
+const displayedOverall = ref(0)
+let radarSeq = 0
+let disposed = false
+let noticeTimer = null
+let enterRaf1 = null
+let enterRaf2 = null
+let countRaf = null
 
+const demoMode = computed(() => String(route.query.literacyDemo || '') === '1')
+
+const userEmail = computed(() => auth.user?.email || '')
 const classSummary = computed(() => {
-  if (!classesLoaded.value) return '查看所属班级'
-  if (!classes.value.length) return teacher ? '暂无班级' : '暂未加入班级'
-  return classes.value.map(c => c.name).join('、')
+  if (!classesLoaded.value) return '加载中…'
+  if (!classes.value.length) return isTeacherRole.value ? '暂无班级' : '暂未加入班级'
+  return classes.value.map((c) => c.name).join('、')
 })
 
-const profile = ref({})
-const studentCoords = computed(() => {
-  const e = (Math.max(profile.value.elementCapability || 0, 8) / 100) * 90
-  const rel = (Math.max(profile.value.relationCapability || 0, 8) / 100) * 90
-  const s = (Math.max(profile.value.structureCapability || 0, 8) / 100) * 90
-  const ev = (Math.max(profile.value.evaluationCapability || 0, 8) / 100) * 90
-  return [
-    { x: 140, y: 125 - e },
-    { x: 140 + rel, y: 125 },
-    { x: 140, y: 125 + s },
-    { x: 140 - ev, y: 125 }
-  ]
+const normalizedEvents = computed(() => normalizeAndSortEvents(rawEvents.value))
+const hasActivity = computed(
+  () => normalizedEvents.value.length > 0 || Number(capabilityProfile.value.attemptCount || 0) > 0
+)
+
+// ── 同心圆弧配置：3 项核心百分制能力（外→内）+ 1 项独立进阶特征（抗辩审视） ──
+const RING_CENTER = 120
+const CORE_RING_DEFS = [
+  {
+    key: 'element',
+    label: '要素定性',
+    desc: '规范 / 事实 / 结论判别',
+    topic: 'label',
+    radius: 93,
+    gradId: 'ringGradElement',
+    colorStart: '#4e93ff',
+    colorEnd: '#1a73e8',
+    trackColor: '#e8f0fe',
+    accent: '#1a73e8',
+    delayMs: 0
+  },
+  {
+    key: 'relation',
+    label: '论证连线',
+    desc: '支持 / 组合 / 匹配逻辑构建',
+    topic: 'relation',
+    radius: 74,
+    gradId: 'ringGradRelation',
+    colorStart: '#34c77b',
+    colorEnd: '#137333',
+    trackColor: '#e6f4ea',
+    accent: '#137333',
+    delayMs: 120
+  },
+  {
+    key: 'structure',
+    label: '命题切分',
+    desc: '原文边界划定准确度',
+    topic: 'segment',
+    radius: 55,
+    gradId: 'ringGradStructure',
+    colorStart: '#fbbc04',
+    colorEnd: '#e37400',
+    trackColor: '#fef7e0',
+    accent: '#b06000',
+    delayMs: 240
+  }
+]
+
+const derivedByKey = computed(() => {
+  const computedDims = computeDimensionsAsOf(normalizedEvents.value, {
+    profile: capabilityProfile.value,
+    isLatest: true,
+    hasMoreHistory: hasMoreHistory.value
+  })
+  return new Map(computedDims.map((d) => [d.key, d]))
 })
-const studentPolygon = computed(() => studentCoords.value.map(p => `${p.x},${p.y}`).join(' '))
-function diamondPoints(r) {
-  return `140,${125 - r} ${140 + r},125 140,${125 + r} ${140 - r},125`
-}
-async function loadProfile() {
-  try {
-    const res = await client.get('/training/dashboard')
-    const data = res?.capabilityProfile ? res : (res?.data?.data || res?.data || {})
-    profile.value = data.capabilityProfile || {}
-  } catch {
-    profile.value = {}
+
+const coreRings = computed(() =>
+  CORE_RING_DEFS.map((def) => {
+    const derived = derivedByKey.value.get(def.key) || {}
+    const profileRaw = capabilityProfile.value?.[`${def.key}Capability`]
+    const profileScore = profileRaw != null && Number(profileRaw) > 0 ? scoreOf(profileRaw) : null
+    const value = derived.value != null ? derived.value : profileScore
+    const assessed = value != null
+    const circumference = Number((2 * Math.PI * def.radius).toFixed(2))
+    const pct = assessed ? Math.max(4, Math.min(100, value)) : 0
+    const targetOffset = Number((circumference * (1 - pct / 100)).toFixed(2))
+    const strokeDashoffset = ringsEntered.value && hasActivity.value && assessed ? targetOffset : circumference
+
+    return {
+      ...def,
+      value,
+      assessed,
+      caseCount: Number(derived.caseCount || 0),
+      circumference,
+      strokeDashoffset,
+      statusText: !assessed
+        ? '待首练解锁'
+        : value >= 85
+          ? '表现优秀'
+          : value >= 65
+            ? '稳步提升'
+            : '建议优先巩固'
+    }
+  })
+)
+
+const overallScore = computed(() => {
+  const assessed = coreRings.value.filter((d) => d.assessed && d.value != null)
+  if (!assessed.length) return null
+  const sum = assessed.reduce((acc, item) => acc + item.value, 0)
+  return Math.round(sum / assessed.length)
+})
+
+const stageLabel = computed(() => {
+  if (overallScore.value == null) return '待评估'
+  if (overallScore.value >= 88) return '融会贯通'
+  if (overallScore.value >= 75) return '稳步进阶'
+  if (overallScore.value >= 60) return '初具章法'
+  return '夯实基础'
+})
+
+const centerDisplay = computed(() => {
+  const activeRing = coreRings.value.find((r) => r.key === hoveredDim.value)
+  if (activeRing) {
+    return {
+      value: activeRing.assessed ? String(activeRing.value) : '—',
+      unit: activeRing.assessed ? '%' : '',
+      title: activeRing.label,
+      badge: activeRing.statusText,
+      tone: scoreTone(activeRing)
+    }
   }
-}
-
-function cancelEdit() {
-  form.realName = auth.user?.realName || ''
-  form.password = ''
-  error.value = ''
-  editing.value = false
-}
-
-watch(() => auth.user, (user) => {
-  if (user) {
-    form.realName = user.realName || ''
-    form.email = user.email || form.email
+  return {
+    value: overallScore.value != null ? String(displayedOverall.value) : '—',
+    unit: overallScore.value != null ? '%' : '',
+    title: '综合法理指数',
+    badge: stageLabel.value,
+    tone: overallScore.value == null ? 'pending' : overallScore.value >= 85 ? 'good' : overallScore.value >= 65 ? 'mid' : 'low'
   }
-}, { immediate: true })
+})
 
-async function save() {
-  error.value = ''
-  saved.value = false
-  if (!form.realName.trim()) {
-    error.value = '请先填写您的姓名后再保存。'
+function animateOverallCount(target) {
+  if (countRaf) cancelAnimationFrame(countRaf)
+  if (target == null) {
+    displayedOverall.value = 0
     return
   }
-  busy.value = true
-  try {
-    await auth.updateProfile({
-      realName: form.realName.trim(),
-      password: form.password || undefined
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (prefersReduced || typeof requestAnimationFrame !== 'function') {
+    displayedOverall.value = target
+    return
+  }
+  const start = performance.now()
+  const duration = 680
+  const from = 0
+  const step = (now) => {
+    if (disposed) return
+    const t = Math.min(1, (now - start) / duration)
+    const eased = 1 - Math.pow(1 - t, 3)
+    displayedOverall.value = Math.round(from + (target - from) * eased)
+    if (t < 1) {
+      countRaf = requestAnimationFrame(step)
+    }
+  }
+  countRaf = requestAnimationFrame(step)
+}
+
+function triggerRingEntrance() {
+  if (enterRaf1) cancelAnimationFrame(enterRaf1)
+  if (enterRaf2) cancelAnimationFrame(enterRaf2)
+  ringsEntered.value = false
+  if (typeof requestAnimationFrame !== 'function') {
+    ringsEntered.value = true
+    return
+  }
+  enterRaf1 = requestAnimationFrame(() => {
+    enterRaf2 = requestAnimationFrame(() => {
+      if (!disposed) ringsEntered.value = true
     })
-    form.password = ''
-    editing.value = false
-    saved.value = true
-    setTimeout(() => { saved.value = false }, 2500)
-  } catch {
-    error.value = '保存资料没有成功，请检查填写内容后重试，或刷新页面再试。'
+  })
+}
+
+watch(
+  overallScore,
+  (val) => {
+    animateOverallCount(val)
+  },
+  { immediate: true }
+)
+
+const distinctDocCount = computed(() => {
+  const keys = new Set(normalizedEvents.value.map((e) => e.docKey).filter(Boolean))
+  return Math.max(keys.size, Number(capabilityProfile.value.completedCases || 0))
+})
+
+const totalAttemptCount = computed(() =>
+  Math.max(normalizedEvents.value.length, Number(capabilityProfile.value.attemptCount || 0))
+)
+
+const unmasteredMistakeCount = computed(() => {
+  if (teachingMistakes.value.length) {
+    return teachingMistakes.value.filter((m) => !m.mastered).length
+  }
+  return Array.isArray(capabilityProfile.value.mistakes) ? capabilityProfile.value.mistakes.length : 0
+})
+
+function scoreTone(dim) {
+  if (!dim.assessed) return 'pending'
+  if (dim.value >= 85) return 'good'
+  if (dim.value >= 65) return 'mid'
+  return 'low'
+}
+
+function showSavedNotice(text = '已保存') {
+  savedNotice.value = text
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => {
+    savedNotice.value = ''
+  }, 2600)
+}
+
+function startEditName() {
+  nameForm.realName = auth.user?.realName || ''
+  profileError.value = ''
+  editingName.value = true
+}
+
+function cancelEditName() {
+  nameForm.realName = auth.user?.realName || ''
+  profileError.value = ''
+  editingName.value = false
+}
+
+async function saveName() {
+  profileError.value = ''
+  const trimmed = nameForm.realName.trim()
+  if (!trimmed) {
+    profileError.value = '请先填写您的真实姓名后再保存。'
+    return
+  }
+  nameBusy.value = true
+  try {
+    await auth.updateProfile({ realName: trimmed })
+    editingName.value = false
+    showSavedNotice('姓名已更新')
+  } catch (e) {
+    profileError.value = e?.response?.data?.message || e?.message || '保存姓名失败，请稍后重试。'
   } finally {
-    busy.value = false
+    nameBusy.value = false
   }
 }
 
-function onDepartmentRowClick() {
-  if (!editing.value) openClasses()
+function openPasswordDialog() {
+  passwordForm.password = ''
+  passwordForm.confirm = ''
+  passwordError.value = ''
+  passwordDialog.value = true
 }
 
-async function openClasses() {
-  classDialog.value = true
-  classError.value = ''
-  await loadClasses()
+async function savePassword() {
+  passwordError.value = ''
+  const pwd = passwordForm.password
+  if (!pwd || pwd.length < 6 || pwd.length > 128) {
+    passwordError.value = '新密码长度需在 6–128 位之间。'
+    return
+  }
+  if (pwd !== passwordForm.confirm) {
+    passwordError.value = '两次输入的新密码不一致，请重新确认。'
+    return
+  }
+  passwordBusy.value = true
+  try {
+    await auth.updateProfile({
+      realName: (auth.user?.realName || nameForm.realName || '').trim(),
+      password: pwd
+    })
+    passwordDialog.value = false
+    passwordForm.password = ''
+    passwordForm.confirm = ''
+    ElMessage.success('登录密码已更新')
+    showSavedNotice('密码已更新')
+  } catch (e) {
+    passwordError.value = e?.response?.data?.message || e?.message || '修改密码失败，请稍后重试。'
+  } finally {
+    passwordBusy.value = false
+  }
 }
 
 async function loadClasses() {
+  classesLoading.value = true
+  classError.value = ''
   try {
-    classes.value = await client.get('/teaching/classes') || []
+    classes.value = (await client.get('/teaching/classes', { _silentError: true })) || []
     classesLoaded.value = true
-  } catch {
-    classError.value = '班级信息加载失败，请稍后重试。'
+  } catch (e) {
+    classError.value = e?.response?.data?.message || '班级信息加载失败，请稍后重试。'
+  } finally {
+    classesLoading.value = false
   }
 }
 
@@ -130,422 +384,1564 @@ async function joinClass() {
     classCode.value = ''
     ElMessage.success('已加入班级')
     await loadClasses()
-  } catch {
-    classError.value = '加入失败，请检查班级码是否正确。'
+  } catch (e) {
+    classError.value = e?.response?.data?.message || '加入失败，请检查班级码是否正确。'
   } finally {
     classBusy.value = false
   }
 }
+
+async function loadRadarData() {
+  if (!isStudent.value) return
+  const seq = ++radarSeq
+  radarLoading.value = true
+  radarError.value = ''
+  hasMoreHistory.value = false
+  ringsEntered.value = false
+  try {
+    if (demoMode.value) {
+      const demo = classroomData()
+      if (disposed || seq !== radarSeq) return
+      capabilityProfile.value = demo.capabilityProfile || {}
+      rawEvents.value = demo.events || []
+      teachingMistakes.value = demo.teachingMistakes || []
+      triggerRingEntrance()
+      return
+    }
+
+    const [dashRes, eventsRes, mistakesRes] = await Promise.allSettled([
+      client.get('/training/dashboard', { _silentError: true }),
+      client.get('/training/literacy/events', { params: { limit: 60 }, _silentError: true }),
+      client.get('/teaching/mistakes', { _silentError: true })
+    ])
+    if (disposed || seq !== radarSeq) return
+
+    const dashOk = dashRes.status === 'fulfilled'
+    const eventsOk = eventsRes.status === 'fulfilled'
+    if (!dashOk && !eventsOk) {
+      throw dashRes.reason || eventsRes.reason
+    }
+
+    if (dashOk) {
+      const d = dashRes.value
+      const data = d?.capabilityProfile ? d : d?.data?.data || d?.data || {}
+      capabilityProfile.value = data.capabilityProfile || {}
+      if (!eventsOk) {
+        rawEvents.value = Array.isArray(data.myAttempts) ? data.myAttempts : []
+        hasMoreHistory.value = Number(capabilityProfile.value.attemptCount || 0) > rawEvents.value.length
+      }
+    }
+
+    if (eventsOk) {
+      const ev = eventsRes.value
+      const evData = Array.isArray(ev?.events) ? ev : ev?.data?.data || ev?.data || {}
+      rawEvents.value = Array.isArray(evData.events) ? evData.events : []
+      hasMoreHistory.value = Boolean(evData.hasMore && evData.nextCursor)
+    }
+
+    teachingMistakes.value =
+      mistakesRes.status === 'fulfilled' && Array.isArray(mistakesRes.value) ? mistakesRes.value : []
+
+    triggerRingEntrance()
+  } catch (e) {
+    if (disposed || seq !== radarSeq) return
+    radarError.value = e?.response?.data?.message || '素养概览加载失败，请稍后重试。'
+  } finally {
+    if (!disposed && seq === radarSeq) radarLoading.value = false
+  }
+}
+
+function goMistakes(topic = '') {
+  const query = {}
+  if (topic) query.topic = topic
+  router.push({ path: '/learning/mistakes', query })
+}
+
+watch(
+  () => auth.user,
+  (user) => {
+    if (user && !editingName.value) {
+      nameForm.realName = user.realName || ''
+    }
+  },
+  { immediate: true }
+)
+
+watch(demoMode, () => {
+  if (isStudent.value) loadRadarData()
+})
+
 onMounted(() => {
   loadClasses()
-  if (!teacher) loadProfile()
+  if (isStudent.value) loadRadarData()
+})
+
+onBeforeUnmount(() => {
+  disposed = true
+  clearTimeout(noticeTimer)
+  if (enterRaf1) cancelAnimationFrame(enterRaf1)
+  if (enterRaf2) cancelAnimationFrame(enterRaf2)
+  if (countRaf) cancelAnimationFrame(countRaf)
 })
 </script>
 
 <template>
-  <div style="max-width: 760px; margin: 0 auto; padding: 8px 0 32px; display: flex; flex-direction: column; gap: 18px;">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-      <h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #1f1f1f;">个人中心</h1>
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <span v-if="saved" style="display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #1e8e3e; background: #e6f4ea; padding: 4px 12px; border-radius: 999px;">
-          <CheckCircle2 :size="14" /> 已保存
-        </span>
-        <button
-          v-if="!editing"
-          type="button"
-          style="height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #dadce0; background: #fff; color: #1a73e8; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"
-          @click="editing = true"
-        >
-          <Pencil :size="15" /> 编辑资料
-        </button>
+  <div class="profile-page" :class="{ 'is-student': isStudent }">
+    <!-- 顶部：纯净个人身份摘要卡（修改操作统一收口于下方「账号与安全」） -->
+    <header class="profile-hero">
+      <div class="hero-identity">
+        <GoogleAvatar :seed="auth.user?.username || 'user'" :size="64" class="hero-avatar" />
+        <div class="hero-text">
+          <div class="hero-name-line">
+            <h1 class="hero-name">{{ auth.user?.realName || auth.user?.username || '未命名用户' }}</h1>
+            <span class="role-badge" :class="isAdmin ? 'is-admin' : isTeacherRole ? 'is-teacher' : 'is-student'">
+              <BadgeCheck :size="13" />
+              {{ roleLabel }}
+            </span>
+            <span v-if="savedNotice" class="saved-pill" role="status">
+              <CheckCircle2 :size="13" />
+              {{ savedNotice }}
+            </span>
+          </div>
+          <div class="hero-meta">
+            <span>@{{ auth.user?.username || '-' }}</span>
+            <span class="meta-dot" aria-hidden="true">·</span>
+            <span :class="{ 'is-bound': Boolean(userEmail) }">
+              {{ userEmail ? `已绑定 ${userEmail}` : '未绑定安全邮箱' }}
+            </span>
+            <template v-if="!isAdmin">
+              <span class="meta-dot" aria-hidden="true">·</span>
+              <span>{{ classSummary }}</span>
+            </template>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <p v-if="profileError" class="profile-alert" role="alert">{{ profileError }}</p>
+
+    <!-- 主体：学生双栏 Bento（左：同心圆弧素养仪表盘 / 右：班级+账号安全）；教师/管理员清爽双卡 -->
+    <div class="profile-grid" :class="{ 'has-radar': isStudent }">
+      <!-- 左栏：学生法理素养概览 -->
+      <section v-if="isStudent" class="bento-card radar-card" aria-label="法理素养概览">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">法理素养概览</h2>
+            <p class="card-sub">汇总课堂作业、内置实训与自主练习，悬停圆环或能力项可查看掌握详情</p>
+          </div>
+          <span v-if="hasActivity" class="stage-summary-pill" :class="`tone-${centerDisplay.tone}`">
+            {{ stageLabel }}
+          </span>
+        </div>
+
+        <div v-if="radarLoading" class="radar-skeleton">
+          <el-skeleton :rows="6" animated />
+        </div>
+
+        <div v-else-if="radarError" class="radar-error-box" role="alert">
+          <p>{{ radarError }}</p>
+          <button type="button" class="p-btn p-btn-outline" @click="loadRadarData">
+            <RefreshCw :size="14" />
+            重新加载
+          </button>
+        </div>
+
         <template v-else>
-          <button
-            type="button"
-            :disabled="busy"
-            style="height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #dadce0; background: #fff; color: #5f6368; font-size: 14px; font-weight: 500; cursor: pointer;"
-            @click="cancelEdit"
-          >
-            取消
-          </button>
-          <button
-            type="button"
-            :disabled="busy || !form.realName.trim()"
-            style="height: 36px; padding: 0 18px; border-radius: 999px; border: none; background: #1a73e8; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"
-            @click="save"
-          >
-            <Save :size="15" /> {{ busy ? '保存中...' : '保存更改' }}
-          </button>
+          <!-- 主舞台：左侧同心能量环 + 右侧精简维度列表 -->
+          <div class="literacy-stage">
+            <div class="rings-panel">
+              <svg
+                viewBox="0 0 240 240"
+                class="rings-svg"
+                role="img"
+                aria-label="三项核心法理能力同心圆弧仪表盘"
+              >
+                <defs>
+                  <linearGradient
+                    v-for="ring in coreRings"
+                    :id="ring.gradId"
+                    :key="ring.gradId"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="100%"
+                  >
+                    <stop offset="0%" :stop-color="ring.colorStart" />
+                    <stop offset="100%" :stop-color="ring.colorEnd" />
+                  </linearGradient>
+                </defs>
+
+                <!-- 极细慢速旋转外圈刻度装饰 -->
+                <circle
+                  :cx="RING_CENTER"
+                  :cy="RING_CENTER"
+                  r="109"
+                  class="rings-ambient-orbit"
+                  :class="{ 'is-spinning': hasActivity }"
+                />
+
+                <!-- 三道同心能力环（从 12 点钟方向顺时针展开） -->
+                <g
+                  v-for="ring in coreRings"
+                  :key="ring.key"
+                  class="ring-group"
+                  :class="{
+                    'is-active': hoveredDim === ring.key,
+                    'is-dimmed': hoveredDim && hoveredDim !== ring.key
+                  }"
+                  @mouseenter="hoveredDim = ring.key"
+                  @mouseleave="hoveredDim = ''"
+                >
+                  <!-- 背景灰轨 -->
+                  <circle
+                    :cx="RING_CENTER"
+                    :cy="RING_CENTER"
+                    :r="ring.radius"
+                    class="ring-track"
+                    :stroke="ring.trackColor"
+                  />
+                  <!-- 动态进度弧 -->
+                  <circle
+                    v-if="hasActivity && ring.assessed"
+                    :cx="RING_CENTER"
+                    :cy="RING_CENTER"
+                    :r="ring.radius"
+                    class="ring-arc"
+                    :class="`ring-color-${ring.key}`"
+                    :stroke="`url(#${ring.gradId})`"
+                    :stroke-dasharray="ring.circumference"
+                    :stroke-dashoffset="ring.strokeDashoffset"
+                    :style="{ transitionDelay: `${ring.delayMs}ms` }"
+                    :transform="`rotate(-90 ${RING_CENTER} ${RING_CENTER})`"
+                  />
+                </g>
+
+                <!-- 中心柔光底盘 -->
+                <circle :cx="RING_CENTER" :cy="RING_CENTER" r="42" class="rings-core-plate" />
+              </svg>
+
+              <!-- 中心实时聚焦读数（随悬停切换综合分 / 分项分） -->
+              <div class="rings-center-readout" aria-live="polite">
+                <div class="center-value" :class="`tone-${centerDisplay.tone}`">
+                  <strong>{{ centerDisplay.value }}</strong>
+                  <small v-if="centerDisplay.unit">{{ centerDisplay.unit }}</small>
+                </div>
+                <span class="center-label">{{ centerDisplay.title }}</span>
+                <span class="center-badge" :class="`tone-${centerDisplay.tone}`">{{ centerDisplay.badge }}</span>
+              </div>
+            </div>
+
+            <!-- 右侧：3 项核心能力精简可视化行 -->
+            <div class="dim-stack">
+              <div
+                v-for="ring in coreRings"
+                :key="ring.key"
+                class="dim-row"
+                :class="{ 'is-active': hoveredDim === ring.key }"
+                tabindex="0"
+                @mouseenter="hoveredDim = ring.key"
+                @mouseleave="hoveredDim = ''"
+                @focus="hoveredDim = ring.key"
+                @blur="hoveredDim = ''"
+              >
+                <div class="dim-row-head">
+                  <span class="dim-dot" :class="`dot-${ring.key}`" aria-hidden="true" />
+                  <div class="dim-row-titles">
+                    <div class="dim-row-name-line">
+                      <span class="dim-row-name">{{ ring.label }}</span>
+                    </div>
+                    <span class="dim-row-desc">{{ ring.desc }}</span>
+                  </div>
+                  <div class="dim-row-right">
+                    <span class="dim-row-score" :class="'tone-' + scoreTone(ring)">
+                      {{ ring.assessed ? `${ring.value}%` : '待评估' }}
+                    </span>
+                  </div>
+                </div>
+                <div class="dim-bar-track" aria-hidden="true">
+                  <span
+                    class="dim-bar-fill"
+                    :class="`bar-${ring.key}`"
+                    :style="{
+                      width: ringsEntered && hasActivity && ring.assessed ? `${ring.value}%` : '0%',
+                      transitionDelay: `${ring.delayMs}ms`
+                    }"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- 零提交空态引导浮层 -->
+            <div v-if="!hasActivity" class="radar-empty-overlay">
+              <div class="radar-empty-inner">
+                <span class="empty-icon-wrap"><Sparkles :size="18" /></span>
+                <strong>完成首篇实训，点亮法理素养环</strong>
+                <p>完成案例定性、论证连线或综合解构后，这里将自动评估你的法理思维强弱项。</p>
+                <button type="button" class="p-btn p-btn-primary" @click="router.push('/learning/cases')">
+                  <Compass :size="15" />
+                  前往案例库练习
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部三项精简核心指标 -->
+          <div class="radar-kpi-strip">
+            <div class="kpi-cell">
+              <span class="kpi-label">已解构文书</span>
+              <strong class="kpi-val">{{ distinctDocCount }} <small>篇</small></strong>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">累计提交与订正</span>
+              <strong class="kpi-val">{{ totalAttemptCount }} <small>轮</small></strong>
+            </div>
+            <button type="button" class="kpi-cell kpi-cell-btn" @click="goMistakes()">
+              <span class="kpi-label">待巩固错题</span>
+              <strong class="kpi-val" :class="{ 'has-mistakes': unmasteredMistakeCount > 0 }">
+                {{ unmasteredMistakeCount }} <small>项</small>
+                <ArrowRight :size="14" class="kpi-arrow" />
+              </strong>
+            </button>
+          </div>
         </template>
+      </section>
+
+      <!-- 右栏：我的班级 + 账号与安全 -->
+      <div class="side-stack">
+        <!-- 我的班级卡片（学生与教师可见） -->
+        <section v-if="!isAdmin" class="bento-card class-card" aria-label="我的班级">
+          <div class="card-head compact">
+            <div class="card-head-title-row">
+              <Building2 :size="17" class="card-head-icon" />
+              <h2 class="card-title">我的班级</h2>
+              <span v-if="classesLoaded" class="count-pill">{{ classes.length }}</span>
+            </div>
+            <button
+              v-if="isTeacherRole"
+              type="button"
+              class="text-link-btn"
+              @click="router.push('/teaching/classes')"
+            >
+              管理班级
+              <ArrowRight :size="14" />
+            </button>
+          </div>
+
+          <p v-if="classError" class="inline-error" role="alert">{{ classError }}</p>
+
+          <div v-if="classesLoading && !classesLoaded" class="class-skeleton">
+            <el-skeleton :rows="2" animated />
+          </div>
+
+          <div v-else-if="classes.length" class="class-list">
+            <div v-for="c in classes" :key="c.id" class="class-item">
+              <div class="class-item-left">
+                <Users :size="15" class="class-item-icon" />
+                <strong>{{ c.name }}</strong>
+              </div>
+              <span class="class-member-count">{{ c.studentCount ?? 0 }} 名同学</span>
+            </div>
+          </div>
+
+          <p v-else class="class-empty">
+            {{ isTeacherRole ? '暂无创建中的班级，前往「班级与学生」即可新建。' : '暂未加入班级，输入教师提供的班级码即可一键加入。' }}
+          </p>
+
+          <form v-if="canJoinClass" class="class-join-form" @submit.prevent="joinClass">
+            <el-input
+              v-model="classCode"
+              placeholder="输入教师提供的班级码"
+              maxlength="32"
+              clearable
+              aria-label="班级码"
+            />
+            <el-button
+              type="primary"
+              native-type="submit"
+              :disabled="!classCode.trim()"
+              :loading="classBusy"
+            >
+              加入班级
+            </el-button>
+          </form>
+        </section>
+
+        <!-- 账号与安全卡片 -->
+        <section class="bento-card account-card" aria-label="账号与安全">
+          <div class="card-head compact">
+            <div class="card-head-title-row">
+              <ShieldCheck :size="17" class="card-head-icon" />
+              <h2 class="card-title">账号与安全</h2>
+            </div>
+          </div>
+
+          <div class="info-list">
+            <!-- 真实姓名 -->
+            <div class="info-row">
+              <div class="info-key">
+                <UserRound :size="16" class="info-icon" />
+                <span>真实姓名</span>
+              </div>
+              <form v-if="editingName" class="inline-name-form" @submit.prevent="saveName">
+                <input
+                  v-model="nameForm.realName"
+                  type="text"
+                  class="profile-input"
+                  maxlength="64"
+                  aria-label="真实姓名"
+                  placeholder="请输入真实姓名"
+                />
+                <div class="inline-name-actions">
+                  <button type="button" class="p-btn p-btn-ghost p-btn-sm" :disabled="nameBusy" @click="cancelEditName">
+                    取消
+                  </button>
+                  <button
+                    type="submit"
+                    class="p-btn p-btn-primary p-btn-sm"
+                    :disabled="nameBusy || !nameForm.realName.trim()"
+                  >
+                    <Save :size="13" />
+                    {{ nameBusy ? '保存中…' : '保存' }}
+                  </button>
+                </div>
+              </form>
+              <div v-else class="info-val-wrap">
+                <span class="info-val">{{ auth.user?.realName || '未设置' }}</span>
+                <button type="button" class="row-action-btn" data-testid="edit-name-btn" @click="startEditName">修改</button>
+              </div>
+            </div>
+
+            <!-- 登录账号 -->
+            <div class="info-row">
+              <div class="info-key">
+                <BookOpen :size="16" class="info-icon" />
+                <span>登录账号</span>
+              </div>
+              <span class="info-val mono">{{ auth.user?.username || '-' }}</span>
+            </div>
+
+            <!-- 绑定邮箱（默认态直接可操作） -->
+            <div class="info-row">
+              <div class="info-key">
+                <Mail :size="16" class="info-icon" />
+                <span>安全邮箱</span>
+              </div>
+              <div class="info-val-wrap">
+                <span class="info-val" :class="{ 'is-muted': !userEmail }">
+                  {{ userEmail || '未绑定（用于找回密码）' }}
+                </span>
+                <button type="button" class="row-action-btn" @click="emailDialog = true">
+                  {{ userEmail ? '更换' : '去绑定' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- 登录密码 -->
+            <div class="info-row is-last">
+              <div class="info-key">
+                <Lock :size="16" class="info-icon" />
+                <span>登录密码</span>
+              </div>
+              <div class="info-val-wrap">
+                <span class="info-val is-muted">••••••••</span>
+                <button type="button" class="row-action-btn" data-testid="edit-password-btn" @click="openPasswordDialog">修改</button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
 
-    <p v-if="error" style="margin: 0; color: #d93025; font-size: 13px;">{{ error }}</p>
-
-    <!-- Single Unified Google Account Personal Info Card -->
-    <section style="background: #ffffff; border: 1px solid #dadce0; border-radius: 16px; overflow: hidden;">
-      <!-- Profile Picture Row -->
-      <div class="g-info-row">
-        <div class="g-info-left">
-          <Camera :size="18" color="#5f6368" />
-          <span class="g-info-label">头像</span>
-        </div>
-        <GoogleAvatar :seed="auth.user?.username || 'user'" :size="52" />
-      </div>
-
-      <!-- Name Row -->
-      <div class="g-info-row">
-        <div class="g-info-left">
-          <UserRound :size="18" color="#5f6368" />
-          <span class="g-info-label">姓名</span>
-        </div>
-        <input v-if="editing" v-model="form.realName" class="g-info-input" maxlength="64" />
-        <span v-else class="g-info-val">{{ form.realName || '未设置' }}</span>
-      </div>
-
-      <!-- Role / Username Row -->
-      <div class="g-info-row">
-        <div class="g-info-left">
-          <BadgeCheck :size="18" color="#5f6368" />
-          <span class="g-info-label">账号与身份</span>
-        </div>
-        <span class="g-info-val">
-          {{ auth.user?.username }} · {{ auth.user?.role === 'admin' ? '管理员' : auth.user?.canCreateTask ? '教师' : '学生' }}
-        </span>
-      </div>
-
-      <!-- Email Row -->
-      <div class="g-info-row">
-        <div class="g-info-left">
-          <Mail :size="18" color="#5f6368" />
-          <span class="g-info-label">邮箱</span>
-        </div>
-        <input
-          v-if="editing"
-          class="g-info-input g-info-input-clickable"
-          :value="form.email"
-          readonly
-          placeholder="点击修改邮箱（需验证）"
-          @click="emailDialog = true"
-        />
-        <span v-else class="g-info-val" :style="{ color: form.email ? '#1f1f1f' : '#80868b' }">
-          {{ form.email || '未设置' }}
-        </span>
-      </div>
-
-      <!-- Class Row -->
-      <div class="g-info-row g-info-row-clickable" @click="openClasses">
-        <div class="g-info-left">
-          <Building2 :size="18" color="#5f6368" />
-          <span class="g-info-label">所属班级</span>
-        </div>
-        <div class="g-info-right">
-          <span class="g-info-val" :style="{ color: classes.length ? '#1f1f1f' : '#80868b' }">
-            {{ classSummary }}
-          </span>
-          <button type="button" class="g-class-chip" @click.stop="openClasses">
-            <Users :size="14" /> 我的班级
-          </button>
-        </div>
-      </div>
-
-      <!-- Password Row -->
-      <div class="g-info-row" style="border-bottom: none;">
-        <div class="g-info-left">
-          <Lock :size="18" color="#5f6368" />
-          <span class="g-info-label">密码</span>
-        </div>
-        <input
-          v-if="editing"
-          v-model="form.password"
-          type="password"
-          class="g-info-input"
-          placeholder="留空则不修改"
-          autocomplete="new-password"
-        />
-        <span v-else class="g-info-val" style="color: #80868b;">••••••••</span>
-      </div>
-    </section>
-
-    <section v-if="!teacher" class="g-radar-card">
-      <h2 class="g-radar-title">四维法律思维能力雷达</h2>
-      <div class="g-radar-inner">
-        <div class="g-radar-wrap">
-          <svg viewBox="0 0 280 260" class="g-radar-svg" aria-label="四维能力雷达图">
-            <polygon v-for="scale in [0.25, 0.5, 0.75, 1]" :key="scale" :points="diamondPoints(scale * 90)" class="radar-grid-poly" />
-            <line x1="140" y1="35" x2="140" y2="215" class="radar-axis" />
-            <line x1="50" y1="125" x2="230" y2="125" class="radar-axis" />
-            <polygon :points="studentPolygon" class="radar-data-poly" />
-            <circle v-for="(pt, idx) in studentCoords" :key="idx" :cx="pt.x" :cy="pt.y" r="4.5" class="radar-dot" />
-            <text x="140" y="20" text-anchor="middle" class="radar-label">要素与法源辨析 {{ profile.elementCapability || 0 }}%</text>
-            <text x="234" y="118" text-anchor="start" class="radar-label">涵摄判断</text>
-            <text x="234" y="132" text-anchor="start" class="radar-label">{{ profile.relationCapability || 0 }}%</text>
-            <text x="140" y="242" text-anchor="middle" class="radar-label">图谱建构 {{ profile.structureCapability || 0 }}%</text>
-            <text x="46" y="118" text-anchor="end" class="radar-label">抗辩审视</text>
-            <text x="46" y="132" text-anchor="end" class="radar-label">{{ profile.evaluationCapability || 0 }}%</text>
-          </svg>
-        </div>
-        <div class="g-radar-summary">
-          <div><span>已解构权威文书</span><strong>{{ profile.completedCases || 0 }} / {{ profile.totalCases || 8 }} 篇</strong></div>
-          <div><span>累计提交与订正</span><strong>{{ profile.attemptCount || 0 }} 轮</strong></div>
-        </div>
-      </div>
-    </section>
-
-    <el-dialog v-model="emailDialog" title="修改邮箱" width="460px" @closed="auth.syncIdentity().catch(() => {})">
+    <!-- 邮箱绑定与更换弹窗 -->
+    <el-dialog
+      v-model="emailDialog"
+      title="安全邮箱设置"
+      width="min(460px, 92vw)"
+      @closed="auth.syncIdentity().catch(() => {})"
+    >
       <EmailBindingPanel :active="emailDialog && auth.isLoggedIn" />
     </el-dialog>
 
-    <el-dialog v-model="classDialog" title="我的班级" width="480px" class="g-class-dialog">
-      <p v-if="classError" class="g-class-error">{{ classError }}</p>
-      <div v-if="classes.length" class="g-class-list">
-        <div v-for="c in classes" :key="c.id" class="g-class-item">
-          <strong>{{ c.name }}</strong>
-          <span>{{ c.studentCount ?? 0 }} 名同学</span>
+    <!-- 独立修改密码弹窗（含二次确认与长度校验） -->
+    <el-dialog v-model="passwordDialog" title="修改登录密码" width="min(440px, 92vw)" class="pwd-dialog">
+      <el-form label-position="top" @submit.prevent="savePassword">
+        <p v-if="passwordError" class="inline-error" role="alert">{{ passwordError }}</p>
+        <el-form-item label="新密码">
+          <el-input
+            v-model="passwordForm.password"
+            type="password"
+            show-password
+            maxlength="128"
+            placeholder="请输入 6–128 位新密码"
+            autocomplete="new-password"
+          />
+        </el-form-item>
+        <el-form-item label="确认新密码">
+          <el-input
+            v-model="passwordForm.confirm"
+            type="password"
+            show-password
+            maxlength="128"
+            placeholder="请再次输入新密码"
+            autocomplete="new-password"
+          />
+        </el-form-item>
+        <p class="pwd-hint">修改成功后将自动更新当前登录凭证，无需重新登录。</p>
+        <div class="pwd-actions">
+          <el-button :disabled="passwordBusy" @click="passwordDialog = false">取消</el-button>
+          <el-button
+            type="primary"
+            native-type="submit"
+            :loading="passwordBusy"
+            :disabled="!passwordForm.password || !passwordForm.confirm"
+          >
+            确认修改
+          </el-button>
         </div>
-      </div>
-      <p v-else-if="classesLoaded" class="g-class-empty">
-        {{ teacher ? '暂无班级。' : '还没有加入班级' }}
-      </p>
-      <form v-if="canJoinClass" class="g-class-join" @submit.prevent="joinClass">
-        <el-input v-model="classCode" placeholder="输入教师提供的班级码" maxlength="32" clearable />
-        <el-button type="primary" native-type="submit" :disabled="!classCode.trim()" :loading="classBusy">加入班级</el-button>
-      </form>
+      </el-form>
     </el-dialog>
   </div>
 </template>
 
 <style scoped>
-.g-info-row {
+.profile-page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 4px 0 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.profile-page.is-student {
+  max-width: 1140px;
+}
+
+/* ── 顶部紧凑身份卡 ── */
+.profile-hero {
+  background: #ffffff;
+  border: 1px solid #dfe3e8;
+  border-radius: 20px;
+  padding: 20px 24px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 16px 24px;
-  border-bottom: 1px solid #eceef0;
   gap: 16px;
 }
 
-.g-info-left {
+.hero-identity {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-width: 160px;
+  gap: 16px;
+  min-width: 0;
+  flex: 1;
 }
 
-.g-info-label {
-  font-size: 13px;
+.hero-avatar {
+  flex: none;
+}
+
+.hero-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hero-name-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hero-name {
+  margin: 0;
+  font-family: var(--g-font);
+  font-size: 22px;
+  font-weight: 600;
+  color: #1f1f1f;
+  line-height: 1.25;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 500;
+}
+
+.role-badge.is-student {
+  background: #e8f0fe;
+  color: #1967d2;
+}
+
+.role-badge.is-teacher {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.role-badge.is-admin {
+  background: #f3e8fd;
+  color: #7627bb;
+}
+
+.saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e6f4ea;
+  color: #137333;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.hero-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
   color: #5f6368;
 }
 
-.g-info-val {
-  font-size: 14px;
-  color: #1f1f1f;
+.hero-meta .is-bound {
+  color: #3c4043;
 }
 
-.g-info-input {
-  width: 100%;
-  max-width: 340px;
+.meta-dot {
+  color: #bdc1c6;
+}
+
+/* ── 统一按钮体系 ── */
+.p-btn {
   height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid #dadce0;
-  font-size: 14px;
-  color: #1f1f1f;
-  outline: none;
-}
-
-.g-info-input:focus {
-  border-color: #1a73e8;
-}
-
-.g-info-input-clickable {
-  cursor: pointer;
-}
-
-.g-info-row-clickable {
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.g-info-row-clickable:hover {
-  background: #f8f9fa;
-}
-
-.g-info-right {
-  display: flex;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex: 1;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.p-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.p-btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.p-btn-primary {
+  background: #1a73e8;
+  color: #ffffff;
+}
+
+.p-btn-primary:hover:not(:disabled) {
+  background: #1557b0;
+}
+
+.p-btn-outline {
+  background: #ffffff;
+  border-color: #dadce0;
+  color: #3c4043;
+}
+
+.p-btn-outline:hover:not(:disabled) {
+  background: #f1f3f4;
+  border-color: #c6cacf;
+}
+
+.p-btn-ghost {
+  background: transparent;
+  color: #5f6368;
+}
+
+.p-btn-ghost:hover:not(:disabled) {
+  background: #f1f3f4;
+  color: #1f1f1f;
+}
+
+.profile-alert {
+  margin: 0;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: #fce8e6;
+  color: #b3261e;
+  font-size: 13.5px;
+}
+
+/* ── 主体 Bento 网格 ── */
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.profile-grid.has-radar {
+  grid-template-columns: minmax(0, 1.48fr) minmax(320px, 1fr);
+}
+
+.side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
   min-width: 0;
 }
 
-.g-info-right .g-info-input {
-  max-width: 280px;
+.bento-card {
+  background: #ffffff;
+  border: 1px solid #dfe3e8;
+  border-radius: 20px;
+  padding: 20px 22px;
+  min-width: 0;
 }
 
-.g-class-chip {
-  flex: none;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid #dadce0;
-  background: #fff;
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.card-head.compact {
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.card-head-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-head-icon {
   color: #1a73e8;
+  flex: none;
+}
+
+.card-title {
+  margin: 0;
+  font-family: var(--g-font);
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f1f1f;
+  line-height: 1.35;
+}
+
+.card-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #5f6368;
+  line-height: 1.5;
+}
+
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #f1f3f4;
+  color: #444746;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-summary-pill {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  background: #f1f3f4;
+  color: #5f6368;
+}
+
+.stage-summary-pill.tone-good {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.stage-summary-pill.tone-mid {
+  background: #e8f0fe;
+  color: #1967d2;
+}
+
+.stage-summary-pill.tone-low {
+  background: #fef7e0;
+  color: #b06000;
+}
+
+.text-link-btn {
+  border: none;
+  background: transparent;
+  color: #1967d2;
   font-size: 13px;
   font-weight: 500;
-  cursor: pointer;
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.text-link-btn:hover {
+  background: #e8f0fe;
+}
+
+/* ── 方案一：同心圆弧能量环 + 精简右侧明细 ── */
+.radar-skeleton {
+  padding: 12px 0;
+}
+
+.radar-error-box {
+  padding: 28px 16px;
+  text-align: center;
+  color: #5f6368;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.radar-error-box p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #b3261e;
+}
+
+.literacy-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 22% 50%, #f5f9ff 0%, #fafcff 52%, #ffffff 100%);
+  border: 1px solid #e8eef7;
+}
+
+.rings-panel {
+  position: relative;
+  width: 236px;
+  height: 236px;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+}
+
+.rings-svg {
+  width: 236px;
+  height: 236px;
+  display: block;
+  overflow: visible;
+}
+
+.rings-ambient-orbit {
+  fill: none;
+  stroke: #d7e3f4;
+  stroke-width: 1;
+  stroke-dasharray: 2 8;
+  transform-origin: 120px 120px;
+}
+
+.rings-ambient-orbit.is-spinning {
+  animation: orbitSpin 42s linear infinite;
+}
+
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ring-group {
+  cursor: default;
+  transition: opacity 0.24s ease;
+}
+
+.ring-group.is-dimmed {
+  opacity: 0.26;
+}
+
+.ring-track {
+  fill: none;
+  stroke-width: 13;
+  transition: stroke-width 0.22s ease;
+}
+
+.ring-arc {
+  fill: none;
+  stroke-width: 13;
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-width 0.22s ease,
+    filter 0.22s ease;
+}
+
+.ring-group.is-active .ring-track,
+.ring-group.is-active .ring-arc {
+  stroke-width: 15;
+}
+
+.ring-group.is-active .ring-color-element {
+  filter: drop-shadow(0 0 6px rgba(26, 115, 232, 0.34));
+}
+
+.ring-group.is-active .ring-color-relation {
+  filter: drop-shadow(0 0 6px rgba(19, 115, 51, 0.3));
+}
+
+.ring-group.is-active .ring-color-structure {
+  filter: drop-shadow(0 0 6px rgba(227, 116, 0, 0.3));
+}
+
+.rings-core-plate {
+  fill: rgba(255, 255, 255, 0.92);
+  stroke: #eef3fa;
+  stroke-width: 1;
+}
+
+.rings-center-readout {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  padding: 0 38px;
+}
+
+.center-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.18s ease;
+}
+
+.center-value strong {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.center-value small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.center-value.tone-good {
+  color: #137333;
+}
+
+.center-value.tone-mid {
+  color: #174ea6;
+}
+
+.center-value.tone-low {
+  color: #b06000;
+}
+
+.center-value.tone-pending {
+  color: #80868b;
+}
+
+.center-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5f6368;
+  margin-top: 2px;
+}
+
+.center-badge {
+  margin-top: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: #f1f3f4;
+  color: #5f6368;
+  max-width: 108px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.center-badge.tone-good {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.center-badge.tone-mid {
+  background: #e8f0fe;
+  color: #1967d2;
+}
+
+.center-badge.tone-low {
+  background: #fef7e0;
+  color: #b06000;
+}
+
+/* ── 右侧：3 项核心能力行 ── */
+.dim-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dim-row {
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #eceff4;
+  border-radius: 14px;
+  padding: 11px 13px;
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  outline: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dim-row:hover,
+.dim-row.is-active {
+  background: #f5f9ff;
+  border-color: #a8c7fa;
+  box-shadow: 0 3px 10px rgba(26, 115, 232, 0.08);
+}
+
+.dim-row-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dim-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.dim-dot.dot-element {
+  background: #1a73e8;
+  box-shadow: 0 0 0 3px #e8f0fe;
+}
+
+.dim-dot.dot-relation {
+  background: #1e8e3e;
+  box-shadow: 0 0 0 3px #e6f4ea;
+}
+
+.dim-dot.dot-structure {
+  background: #e37400;
+  box-shadow: 0 0 0 3px #fef7e0;
+}
+
+.dim-row-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dim-row-name-line {
+  display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.g-class-chip:hover {
-  background: #f1f3f4;
-}
-
-.g-class-error {
-  margin: 0 0 12px;
-  color: #d93025;
-  font-size: 13px;
-}
-
-.g-class-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.g-class-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  background: #f8f9fa;
-  border: 1px solid #eceef0;
-  border-radius: 12px;
-}
-
-.g-class-item strong {
-  font-size: 14px;
+.dim-row-name {
+  font-size: 13.5px;
+  font-weight: 600;
   color: #1f1f1f;
 }
 
-.g-class-item span {
-  font-size: 13px;
+.dim-row-desc {
+  font-size: 12px;
   color: #5f6368;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.g-class-empty {
-  margin: 0 0 16px;
-  color: #5f6368;
-  font-size: 13px;
-}
-
-.g-class-join {
-  display: flex;
-  gap: 10px;
-}
-
-.g-class-join :deep(.el-input) {
-  flex: 1;
-}
-
-.g-class-join :deep(.el-button) {
-  flex: none;
+.weak-tag {
+  padding: 1px 7px;
   border-radius: 999px;
+  background: #fef7e0;
+  color: #b06000;
+  font-size: 11px;
+  font-weight: 500;
 }
 
-.g-radar-card {
-  background: #ffffff;
-  border: 1px solid #dadce0;
-  border-radius: 16px;
-  padding: 20px 24px 22px;
+.dim-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
 }
 
-.g-radar-title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 600;
+.dim-row-score {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dim-row-score.tone-good {
+  color: #137333;
+}
+
+.dim-row-score.tone-mid {
+  color: #1967d2;
+}
+
+.dim-row-score.tone-low {
+  color: #b06000;
+}
+
+.dim-row-score.tone-pending {
+  font-size: 12px;
+  font-weight: 500;
+  color: #80868b;
+}
+
+.dim-bar-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #edf1f7;
+  overflow: hidden;
+}
+
+.dim-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dim-bar-fill.bar-element {
+  background: linear-gradient(90deg, #4e93ff, #1a73e8);
+}
+
+.dim-bar-fill.bar-relation {
+  background: linear-gradient(90deg, #34c77b, #137333);
+}
+
+.dim-bar-fill.bar-structure {
+  background: linear-gradient(90deg, #fbbc04, #e37400);
+}
+
+/* 零提交引导浮层 */
+.radar-empty-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(3px);
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.radar-empty-inner {
+  max-width: 310px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.empty-icon-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #e8f0fe;
+  color: #1967d2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radar-empty-inner strong {
+  font-size: 15px;
   color: #1f1f1f;
 }
 
-.g-radar-inner {
-  max-width: 360px;
-  margin: 0 auto;
+.radar-empty-inner p {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #5f6368;
 }
 
-.g-radar-wrap {
-  display: flex;
-  justify-content: center;
-  margin: 4px 0 8px;
-}
-
-.g-radar-svg {
-  width: 100%;
-  max-width: 320px;
-}
-
-.radar-grid-poly {
-  fill: none;
-  stroke: #e0e3e7;
-  stroke-width: 1;
-}
-
-.radar-axis {
-  stroke: #dadce0;
-  stroke-dasharray: 3 3;
-}
-
-.radar-data-poly {
-  fill: rgba(26, 115, 232, 0.16);
-  stroke: #1a73e8;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.radar-dot {
-  fill: #1a73e8;
-  stroke: #fff;
-  stroke-width: 1.5;
-}
-
-.radar-label {
-  font-size: 11px;
-  font-weight: 600;
-  fill: #3c4043;
-}
-
-.g-radar-summary {
+/* ── 底部三项核心指标 ── */
+.radar-kpi-strip {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   padding-top: 14px;
   border-top: 1px solid #eceef0;
 }
 
-.g-radar-summary span {
+.kpi-cell {
+  background: #f8f9fa;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.kpi-cell-btn {
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.kpi-cell-btn:hover {
+  background: #eef4ff;
+  border-color: #c2d7fa;
+}
+
+.kpi-label {
   display: block;
+  font-size: 12px;
+  color: #5f6368;
+  margin-bottom: 4px;
+}
+
+.kpi-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f1f1f;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-val small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #5f6368;
+}
+
+.kpi-val.has-mistakes {
+  color: #b06000;
+}
+
+.kpi-arrow {
+  margin-left: 4px;
+  color: #1967d2;
+  align-self: center;
+}
+
+/* ── 右栏：我的班级 ── */
+.inline-error {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fce8e6;
+  color: #b3261e;
+  font-size: 12.5px;
+}
+
+.class-skeleton {
+  padding: 6px 0 10px;
+}
+
+.class-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.class-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #f8f9fa;
+  border: 1px solid #eceef0;
+}
+
+.class-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.class-item-icon {
+  color: #1a73e8;
+  flex: none;
+}
+
+.class-item strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f1f1f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.class-member-count {
+  font-size: 12.5px;
+  color: #5f6368;
+  white-space: nowrap;
+}
+
+.class-empty {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8f9fa;
+  font-size: 13px;
+  color: #5f6368;
+  line-height: 1.55;
+}
+
+.class-join-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.class-join-form :deep(.el-input) {
+  flex: 1;
+}
+
+.class-join-form :deep(.el-input__wrapper) {
+  border-radius: 10px;
+}
+
+.class-join-form :deep(.el-button) {
+  flex: none;
+  border-radius: 10px;
+}
+
+/* ── 右栏：账号与安全 ── */
+.info-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #eceef0;
+}
+
+.info-row.is-last {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.info-key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #5f6368;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.info-icon {
+  color: #747775;
+  flex: none;
+}
+
+.info-val-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.info-val {
+  font-size: 14px;
+  color: #1f1f1f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.info-val.mono {
+  font-family: var(--font-mono, monospace);
+  color: #3c4043;
+}
+
+.info-val.is-muted {
+  color: #80868b;
+}
+
+.row-action-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid #dadce0;
+  background: #ffffff;
+  color: #1967d2;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.row-action-btn:hover {
+  background: #e8f0fe;
+  border-color: #c2d7fa;
+}
+
+.inline-name-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-input {
+  width: 100%;
+  max-width: 240px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #c6cacf;
+  font-size: 14px;
+  color: #1f1f1f;
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.profile-input:focus {
+  border-color: #1a73e8;
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.16);
+}
+
+.inline-name-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── 修改密码弹窗 ── */
+.pwd-hint {
+  margin: -4px 0 16px;
   font-size: 12.5px;
   color: #5f6368;
 }
 
-.g-radar-summary strong {
-  font-size: 18px;
-  color: #1f1f1f;
+.pwd-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-:global(.g-class-dialog .el-input__wrapper) {
-  border-radius: 999px;
+:global(.pwd-dialog .el-input__wrapper) {
+  border-radius: 10px !important;
 }
 
-:global(.g-class-dialog .el-input__wrapper.is-focus),
-:global(.g-class-dialog .el-input__wrapper:focus-within) {
-  outline: 2px solid #1a73e8;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 1px #dadce0 inset !important;
+@media (prefers-reduced-motion: reduce) {
+  .rings-ambient-orbit.is-spinning {
+    animation: none;
+  }
+  .ring-arc,
+  .dim-bar-fill,
+  .dim-row {
+    transition: none;
+  }
+}
+
+/* ── 响应式 ── */
+@media (max-width: 1020px) {
+  .profile-grid.has-radar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .literacy-stage {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .profile-hero {
+    padding: 16px;
+  }
+
+  .bento-card {
+    padding: 16px;
+  }
+
+  .radar-kpi-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .info-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .info-val-wrap,
+  .inline-name-form {
+    width: 100%;
+    justify-content: space-between;
+    align-items: stretch;
+  }
+
+  .profile-input {
+    max-width: none;
+  }
 }
 </style>

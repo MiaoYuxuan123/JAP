@@ -44,7 +44,7 @@ client.interceptors.response.use(
                 return Promise.reject(new Error(body.message || '未授权'))
             }
             // Public recovery forms own error display and ignore superseded link responses.
-            if (!isRecoveryRequest(response.config)) ElMessage.error(body.message || '请求失败')
+            if (!isRecoveryRequest(response.config) && !response.config?._silentError) ElMessage.error(body.message || '请求失败')
             return Promise.reject(new Error(body.message || '请求失败'))
         }
         return body?.data ?? body
@@ -57,7 +57,7 @@ client.interceptors.response.use(
             return Promise.reject(error)
         }
         const message = error.response?.data?.message || error.message || '网络异常'
-        if (!isRecoveryRequest(error.config)) ElMessage.error(message)
+        if (!isRecoveryRequest(error.config) && !error.config?._silentError) ElMessage.error(message)
         return Promise.reject(error)
     }
 )

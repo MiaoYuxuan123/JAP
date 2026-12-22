@@ -27,6 +27,16 @@ public class TrainingController {
         return ApiResponse.ok(trainingService.getDashboard(user));
     }
 
+    @GetMapping("/literacy/events")
+    public ApiResponse<Map<String, Object>> literacyEvents(
+            @RequestParam(defaultValue = "60") int limit,
+            @RequestParam(required = false) String cursor,
+            HttpServletRequest request
+    ) {
+        User user = currentUserService.requireCurrent(request);
+        return ApiResponse.ok(trainingService.getLiteracyEvents(user, limit, cursor));
+    }
+
     @GetMapping("/cases")
     public ApiResponse<List<Map<String, Object>>> cases(HttpServletRequest request) {
         User user = currentUserService.requireCurrent(request);
