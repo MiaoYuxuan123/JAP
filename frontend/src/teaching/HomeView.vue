@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { Bell, BookOpen, CheckCircle2, ClipboardList } from 'lucide-vue-next'
 import { isFullScore } from './reportNavigation'
 import { useAuthStore } from '../stores/auth'
 import client from '../api/client'
@@ -172,6 +173,26 @@ function messageContext(m) {
   if (!task) return ''
   return [task.className, modeLabels[task.mode] || task.mode].filter(Boolean).join(' · ')
 }
+function messageCopy(m) {
+  const task = taskOf(m)
+  const type = String(m.type || '')
+  if (type === 'TEACHING_TASK' && task?.cases?.length) {
+    const titles = task.cases.map((c) => c.title).filter(Boolean).join('、')
+    return `案例：${titles}。请逐案完成。`
+  }
+  if (type === 'TEACHING_REMINDER' && task?.cases?.length) {
+    const pending = task.cases.filter(needsAnswer)
+    const list = pending.length ? pending : task.cases
+    const titles = list.map((c) => c.title).filter(Boolean).join('、')
+    return `案例：${titles}。尚有 ${pending.length || 1} 个案例未提交，请及时完成。`
+  }
+  const raw = String(m.content || '').trim()
+  if (type === 'TEACHING_COMMENT') {
+    const legacy = raw.match(/案例「([^」]+)」\s*·\s*V(\d+)\s*\n([\s\S]+)$/)
+    if (legacy) return `案例：${legacy[1]}（V${legacy[2]}）· ${legacy[3].trim()}`
+  }
+  return raw
+}
 
 const noticeFilter = ref('all')
 const allMessagesVisible = ref(false)
@@ -198,10 +219,10 @@ const allMessages = computed(() => [...cleanMessages.value].sort((a, b) =>
   new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime() || Number(b.id) - Number(a.id)))
 
 const studentKpis = computed(() => [
-  { key: 'todo', label: '待办任务', value: pendingTasks.value.length, active: leftTab.value === 'todo', action: () => { leftTab.value = 'todo' } },
-  { key: 'rate', label: '任务完成率', value: `${data.value.completionRate || 0}%`, active: false, action: null },
-  { key: 'learned', label: '已学习案例', value: data.value.learnedCases || 0, active: false, action: () => router.push('/learning/cases') },
-  { key: 'unread', label: '未读消息', value: unreadCount.value, active: noticeFilter.value === 'unread', action: unreadCount.value ? toggleUnreadFilter : null }
+  { key: 'todo', label: '待办任务', icon: ClipboardList, value: pendingTasks.value.length, active: leftTab.value === 'todo', action: () => { leftTab.value = 'todo' } },
+  { key: 'rate', label: '任务完成率', icon: CheckCircle2, value: `${data.value.completionRate || 0}%`, active: false, action: null },
+  { key: 'learned', label: '已学习案例', icon: BookOpen, value: data.value.learnedCases || 0, active: false, action: () => router.push('/learning/cases') },
+  { key: 'unread', label: '未读消息', icon: Bell, value: unreadCount.value, active: noticeFilter.value === 'unread', action: unreadCount.value ? toggleUnreadFilter : null }
 ])
 
 function studentTaskRoute(t) {
@@ -325,10 +346,13 @@ onMounted(load)
           :key="kpi.key"
           :type="kpi.action ? 'button' : undefined"
           class="student-kpi"
-          :class="{ 'is-clickable': kpi.action, 'is-active': kpi.active }"
+          :class="[{ 'is-clickable': kpi.action, 'is-active': kpi.active }, `kpi-${kpi.key}`]"
           @click="kpi.action && kpi.action()"
         >
-          <span>{{ kpi.label }}</span>
+          <span class="student-kpi-label">
+            <component :is="kpi.icon" class="student-kpi-icon" :size="16" :stroke-width="1.9" aria-hidden="true" />
+            <span class="student-kpi-label-text">{{ kpi.label }}</span>
+          </span>
           <strong>{{ kpi.value }}</strong>
         </component>
       </div>
@@ -501,7 +525,7 @@ onMounted(load)
                     <strong>{{ m.title }}</strong>
                     <time>{{ formatCompactTime(m.createdAt) }}</time>
                   </div>
-                  <p class="student-notice-copy">{{ m.content }}</p>
+                  <p class="student-notice-copy">{{ messageCopy(m) }}</p>
                   <div v-if="taskOf(m)" class="student-notice-meta">
                     <span class="student-notice-context">{{ messageContext(m) }}</span>
                     <span v-if="messageStatusChip(m)" class="tonal-tag" :class="`tone-${messageStatusChip(m).tone}`">{{ messageStatusChip(m).text }}</span>
@@ -608,7 +632,7 @@ onMounted(load)
             <strong>{{ m.title }}</strong>
             <time>{{ formatCompactTime(m.createdAt) }}</time>
           </div>
-          <p class="student-notice-copy">{{ m.content }}</p>
+          <p class="student-notice-copy">{{ messageCopy(m) }}</p>
           <div v-if="taskOf(m)" class="student-notice-meta">
             <span class="student-notice-context">{{ messageContext(m) }}</span>
             <span v-if="messageStatusChip(m)" class="tonal-tag" :class="`tone-${messageStatusChip(m).tone}`">{{ messageStatusChip(m).text }}</span>
@@ -1262,7 +1286,7 @@ onMounted(load)
 .student-kpi {
   position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
@@ -1272,6 +1296,21 @@ onMounted(load)
   color: var(--home-text-secondary);
   font-family: inherit;
   text-align: left;
+}
+
+.student-kpi::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 10px;
+  background: transparent;
+  pointer-events: none;
+  transition: background 0.15s ease;
+}
+
+.student-kpi > * {
+  position: relative;
+  z-index: 1;
 }
 
 .student-kpi + .student-kpi::before {
@@ -1284,14 +1323,36 @@ onMounted(load)
   background: var(--home-border);
 }
 
-.student-kpi span {
-  overflow: hidden;
+.student-kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   color: var(--home-text-secondary);
   font-size: 13px;
   font-weight: 500;
+}
+
+.student-kpi-label-text {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.student-kpi-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border-radius: 9px;
+  box-sizing: border-box;
+  background: var(--home-tonal);
+}
+
+.student-kpi.kpi-todo .student-kpi-icon { color: #0b57d0; background: #e8f0fe; }
+.student-kpi.kpi-rate .student-kpi-icon { color: #137333; background: #e6f4ea; }
+.student-kpi.kpi-learned .student-kpi-icon { color: #b06000; background: #fef7e0; }
+.student-kpi.kpi-unread .student-kpi-icon { color: #b3261e; background: #fce8e6; }
 
 .student-kpi strong {
   flex: none;
@@ -1305,20 +1366,25 @@ onMounted(load)
 
 .student-kpi.is-clickable {
   cursor: pointer;
-  transition: background 0.15s ease;
 }
 
-.student-kpi.is-clickable:hover {
+.student-kpi.is-clickable:hover::after {
   background: var(--home-tonal);
 }
 
-.student-kpi.is-active {
+.student-kpi.is-active::after,
+.student-kpi.is-active:hover::after {
   background: #eef4ff;
 }
 
-.student-kpi.is-active span,
+.student-kpi.is-active .student-kpi-label,
+.student-kpi.is-active .student-kpi-icon,
 .student-kpi.is-active strong {
   color: var(--home-accent);
+}
+
+.student-kpi.is-active .student-kpi-icon {
+  background: #dbe7ff;
 }
 
 .home-page.student-home .join-onboarding-bar {
@@ -1667,6 +1733,7 @@ onMounted(load)
   min-height: 0;
   gap: 10px;
   padding-right: 2px;
+  padding-bottom: 28px;
 }
 
 .message-fade {
@@ -1674,8 +1741,8 @@ onMounted(load)
   left: 0;
   right: 2px;
   bottom: 0;
-  height: 40px;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #ffffff 88%);
+  height: 28px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.94) 82%, #ffffff 100%);
   pointer-events: none;
 }
 

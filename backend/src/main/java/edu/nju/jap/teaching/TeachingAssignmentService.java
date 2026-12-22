@@ -78,14 +78,13 @@ public class TeachingAssignmentService {
     void assign(long task,long user,String title){
         if(s.db.queryForObject("SELECT COUNT(*) FROM teaching_assignee WHERE assignment_id=? AND user_id=?",Integer.class,task,user)>0)return;
         s.db.update("INSERT INTO teaching_assignee(assignment_id,user_id) VALUES(?,?)",task,user);
-        notify(user,"TEACHING_TASK","新任务："+title,taskLine(taskInfo(task))+caseNames(task)+"。请打开该任务逐案完成。",task);
+        notify(user,"TEACHING_TASK","新任务："+title,"案例："+caseTitles(task)+"。请逐案完成。",task);
     }
-    static final DateTimeFormatter DUE=DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.of("Asia/Shanghai"));
-    Map<String,Object> taskInfo(long id){return s.one("SELECT a.title,a.mode,a.deadline,c.name class_name FROM teaching_assignment a JOIN teaching_class c ON a.class_id=c.id WHERE a.id=?",id);}
+    String caseTitles(long task){
+        var rows=s.list("SELECT snapshot_json FROM teaching_assignment_case WHERE assignment_id=? ORDER BY sort_order,id",task);
+        return rows.stream().map(r->String.valueOf(s.map(r.get("snapshotJson")).get("title"))).reduce((x,y)->x+"、"+y).orElse("");
+    }
     String modeLabel(String mode){return switch(mode){case "SEGMENTATION"->"文本切割";case "LABEL"->"标签选择";case "RELATION"->"关系选择";case "FULL_GRAPH"->"综合解构";default->mode==null||mode.isBlank()?"训练任务":mode;};}
-    String dueText(Object deadline){return deadline instanceof Timestamp t?DUE.format(t.toInstant()):"不限时";}
-    String taskLine(Map<String,Object> a){return "任务「"+a.get("title")+"」· 班级「"+a.get("className")+"」· "+modeLabel(str(a,"mode"))+" · 截止 "+dueText(a.get("deadline"));}
-    String caseNames(long task){var rows=s.list("SELECT snapshot_json FROM teaching_assignment_case WHERE assignment_id=? ORDER BY sort_order,id",task);if(rows.isEmpty())return "";return " · 案例："+rows.stream().map(r->String.valueOf(s.map(r.get("snapshotJson")).get("title"))).reduce((x,y)->x+"、"+y).orElse("");}
     List<Map<String,Object>> caseSummaries(long assignmentId,User u){
         var rows=s.list("SELECT id,material_id,sort_order,snapshot_json FROM teaching_assignment_case WHERE assignment_id=? ORDER BY sort_order,id",assignmentId);
         var latest=teacher(u)?List.<Map<String,Object>>of():s.list("SELECT id,assignment_case_id,total_score,version,teacher_comment FROM teaching_submission WHERE assignment_id=? AND user_id=? ORDER BY version DESC,id DESC",assignmentId,u.id);
@@ -307,9 +306,9 @@ public class TeachingAssignmentService {
             throw error(409,"这份答卷的评语已更新。请复制你的草稿，刷新后核对最新评语。");
         }
         s.db.update("UPDATE teaching_submission SET teacher_comment=? WHERE id=?",comment,id);
-        var info=taskInfo(num(sub.get("assignmentId")));
+        var info=s.one("SELECT title FROM teaching_assignment WHERE id=?",num(sub.get("assignmentId")));
         String caseTitle=String.valueOf(sub.getOrDefault("caseTitle",""));
-        notify(num(sub.get("userId")),"TEACHING_COMMENT","收到教师评语："+info.get("title"),taskLine(info)+" · 案例「"+caseTitle+"」 · V"+sub.get("version")+"\n"+comment,num(sub.get("assignmentId")),Math.toIntExact(id));
+        notify(num(sub.get("userId")),"TEACHING_COMMENT","收到教师评语："+info.get("title"),"案例："+caseTitle+"（V"+sub.get("version")+"）· "+comment,num(sub.get("assignmentId")),Math.toIntExact(id));
     }
     public List<Map<String,Object>> mistakes(User u){
         var rows=s.list("SELECT m.*,a.title,a.mode assignment_mode,ac.snapshot_json case_snapshot FROM teaching_mistake m JOIN teaching_assignment a ON m.assignment_id=a.id LEFT JOIN teaching_assignment_case ac ON m.assignment_case_id=ac.id WHERE m.user_id=? ORDER BY m.updated_at DESC,m.id DESC",u.id);
@@ -474,7 +473,13 @@ public class TeachingAssignmentService {
     public void remind(){
         // Separate tables keep teaching reminders apart from the legacy workflow.
         var rows=s.list("SELECT a.id,a.title,a.mode,a.deadline,c.name class_name,aa.user_id FROM teaching_assignment a JOIN teaching_assignee aa ON a.id=aa.assignment_id JOIN teaching_class c ON a.class_id=c.id WHERE c.archived=0 AND aa.reminded=0 AND a.deadline>CURRENT_TIMESTAMP AND a.deadline<? AND (SELECT COUNT(DISTINCT sub.assignment_case_id) FROM teaching_submission sub WHERE sub.assignment_id=a.id AND sub.user_id=aa.user_id)<(SELECT COUNT(*) FROM teaching_assignment_case ac WHERE ac.assignment_id=a.id)",Timestamp.from(Instant.now().plusSeconds(86400)));
-        for(var r:rows)if(s.db.update("UPDATE teaching_assignee SET reminded=1 WHERE assignment_id=? AND user_id=? AND reminded=0",r.get("id"),r.get("userId"))==1)
-            notify(num(r.get("userId")),"TEACHING_REMINDER","任务即将截止："+r.get("title"),taskLine(r)+caseNames(num(r.get("id")))+"。还有案例未提交，将在24小时内截止。",num(r.get("id")));
+        for(var r:rows){
+            long id=num(r.get("id")), uid=num(r.get("userId"));
+            if(s.db.update("UPDATE teaching_assignee SET reminded=1 WHERE assignment_id=? AND user_id=? AND reminded=0",id,uid)!=1)continue;
+            var pending=s.list("SELECT snapshot_json FROM teaching_assignment_case ac WHERE ac.assignment_id=? AND NOT EXISTS (SELECT 1 FROM teaching_submission sub WHERE sub.assignment_id=ac.assignment_id AND sub.assignment_case_id=ac.id AND sub.user_id=?) ORDER BY ac.sort_order,ac.id",id,uid);
+            if(pending.isEmpty())continue;
+            String names=pending.stream().map(p->String.valueOf(s.map(p.get("snapshotJson")).get("title"))).reduce((x,y)->x+"、"+y).orElse("");
+            notify(uid,"TEACHING_REMINDER","任务即将截止："+r.get("title"),"案例："+names+"。尚有 "+pending.size()+" 个案例未提交，请及时完成。",id);
+        }
     }
 }
