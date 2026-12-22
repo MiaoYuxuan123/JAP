@@ -131,7 +131,7 @@ async function toggleArchive(c) {
     )
   } catch { return }
   await run(async () => {
-    await client.put(`/teaching/classes/${c.id}`, { name: c.name, joinCode: c.joinCode || '', archived: nextArchived })
+    await client.put(`/teaching/classes/${c.id}`, { archived: nextArchived })
     ElMessage.success(nextArchived ? '班级已归档（历史记录已保留）' : '班级已恢复')
   })
   if (!error.value) await load()
