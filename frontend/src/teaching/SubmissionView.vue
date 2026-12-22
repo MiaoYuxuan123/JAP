@@ -1185,7 +1185,7 @@ onMounted(load)
   display: grid;
   grid-template-columns: 62px minmax(0, 1fr);
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .diag-index-pane {
