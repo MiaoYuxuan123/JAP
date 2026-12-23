@@ -36,6 +36,7 @@ public class TeachingMaterialService {
                 row.put("propCount",count);
                 row.put("relCount",TeachingGrader.rows(standard.get("relations")).size());
                 row.put("hasStandard",count>0);
+                if (corpus) row.put("standard",standard);
             }
         }
         return rows;

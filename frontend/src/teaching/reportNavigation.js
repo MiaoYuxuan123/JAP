@@ -40,7 +40,7 @@ export function reportOrigin(route, teacher) {
     return origin(teacher ? '/teaching/materials' : '/learning/cases',
       teacher ? '返回案例素材库' : '返回案例学习', libraryContext(route.query))
   }
-  if (route.path.startsWith('/learn/report/') || route.path.startsWith('/learn/workbench/')) {
+  if (route.path.startsWith('/learn/report/') || route.path.startsWith('/learning/practice-reports/') || route.path.startsWith('/learn/workbench/')) {
     if (from === 'history') {
       return {
         section: teacher ? '/teaching/tasks' : '/learning/cases',
@@ -48,7 +48,9 @@ export function reportOrigin(route, teacher) {
         to: teacher ? '/teach/history' : '/learn/history'
       }
     }
-    return teacher ? origin('/teaching/materials', '返回案例素材库') : origin('/learning/cases', '返回案例学习')
+    return teacher
+      ? origin('/teaching/materials', '返回案例素材库')
+      : origin('/learning/cases', '返回练习记录', { tab: 'history' })
   }
   return { section: teacher ? '/teaching/tasks' : '/learning/tasks', label: teacher ? '返回答卷统计' : '返回任务详情' }
 }

@@ -1,0 +1,223 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { setImmediate } from 'node:timers'
+import client from '../../api/client'
+import { useAuthStore } from '../../stores/auth'
+import HomeView from '../HomeView.vue'
+
+const stubs = {
+  ElDialog: defineComponent({
+    props: ['modelValue', 'title'],
+    setup(props, { slots }) {
+      return () => (props.modelValue ? h('section', { class: 'dialog-stub' }, slots.default?.()) : null)
+    }
+  }),
+  ElDrawer: defineComponent({
+    props: ['modelValue', 'title'],
+    setup(props, { slots }) {
+      return () => (props.modelValue ? h('aside', { class: 'drawer-stub' }, slots.default?.()) : null)
+    }
+  }),
+  ElInput: defineComponent({
+    props: ['modelValue', 'placeholder'],
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+      return () =>
+        h('input', {
+          value: props.modelValue,
+          placeholder: props.placeholder,
+          onInput: (e) => emit('update:modelValue', e.target.value)
+        })
+    }
+  }),
+  ElButton: defineComponent({
+    props: ['disabled', 'nativeType'],
+    emits: ['click'],
+    setup(props, { slots, emit }) {
+      return () =>
+        h(
+          'button',
+          {
+            type: props.nativeType || 'button',
+            disabled: props.disabled,
+            onClick: (e) => emit('click', e)
+          },
+          slots.default?.()
+        )
+    }
+  })
+}
+
+const flush = async () => {
+  await new Promise(setImmediate)
+  await nextTick()
+  await new Promise(setImmediate)
+  await nextTick()
+}
+
+describe('HomeView KPI strip and unified teacher/student notice cards', () => {
+  let app, root, router, auth
+  let dashboardPayload, messagesPayload
+
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.clearAllMocks()
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    auth = useAuthStore()
+
+    dashboardPayload = {
+      classes: [{ id: 1, name: '2024法学一班' }],
+      totalStudents: 28,
+      completionRate: 75,
+      avgScore: 88,
+      learnedCases: 4,
+      tasks: [
+        {
+          id: 11,
+          title: '第一周劳务合同实训',
+          className: '2024法学一班',
+          mode: 'FULL_GRAPH',
+          deadline: '2026-12-30T23:59:00+08:00',
+          status: '进行中',
+          cases: [{ id: 101, title: '余某诉徐某劳务合同纠纷案', status: '未开始' }]
+        }
+      ],
+      recent: [],
+      pendingComments: [],
+      topErrors: []
+    }
+    messagesPayload = { list: [] }
+
+    client.defaults.adapter = async (config) => {
+      const url = String(config.url || '')
+      if (url.includes('/messages')) {
+        return { config, status: 200, statusText: 'OK', headers: {}, data: { code: 200, data: messagesPayload } }
+      }
+      return { config, status: 200, statusText: 'OK', headers: {}, data: { code: 200, data: dashboardPayload } }
+    }
+
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/learning', component: HomeView },
+        { path: '/teaching', component: HomeView },
+        { path: '/learning/tasks', component: { template: '<div />' } },
+        { path: '/learning/cases', component: { template: '<div />' } },
+        { path: '/teaching/tasks', component: { template: '<div />' } },
+        { path: '/teaching/classes', component: { template: '<div />' } }
+      ]
+    })
+  })
+
+  afterEach(() => {
+    if (app) app.unmount()
+    if (root) root.remove()
+  })
+
+  async function mountPage(path) {
+    await router.push(path)
+    await router.isReady()
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp(HomeView)
+    app.directive('loading', {})
+    app.use(router)
+    for (const [name, comp] of Object.entries(stubs)) {
+      app.component(name, comp)
+    }
+    app.mount(root)
+    await flush()
+  }
+
+  it('keeps student todo KPI neutral on initial load and highlights unread KPI only when filter is toggled', async () => {
+    auth.user = { id: 3, username: 'student1', realName: '林知夏', role: 'user', canCreateTask: false }
+    messagesPayload = {
+      list: [
+        {
+          id: 1,
+          type: 'TEACHING_TASK',
+          title: '新任务：第一周劳务合同实训',
+          content: '案例：《余某诉徐某劳务合同纠纷案》。请逐案完成。',
+          taskId: 11,
+          isRead: false,
+          createdAt: '2026-12-22T10:00:00+08:00'
+        }
+      ]
+    }
+
+    await mountPage('/learning')
+
+    const todoKpi = root.querySelector('.student-kpi.kpi-todo')
+    const unreadKpi = root.querySelector('.student-kpi.kpi-unread')
+    expect(todoKpi).not.toBeNull()
+    expect(todoKpi.classList.contains('is-active')).toBe(false)
+    expect(unreadKpi.classList.contains('is-active')).toBe(false)
+
+    unreadKpi.click()
+    await nextTick()
+    expect(todoKpi.classList.contains('is-active')).toBe(false)
+    expect(unreadKpi.classList.contains('is-active')).toBe(true)
+  })
+
+  it('renders teacher notices with unified student-notice cards, badges, cleaned titles, and context metadata', async () => {
+    auth.user = { id: 2, username: 'teacher1', realName: '陈老师', role: 'user', canCreateTask: true }
+    messagesPayload = {
+      list: [
+        {
+          id: 21,
+          type: 'SUBMISSION',
+          title: '待裁定',
+          content: '文书【余某诉徐某劳务合同纠纷案】已全员提交，状态变更为待裁定',
+          taskId: 88,
+          dataId: 9,
+          isRead: false,
+          createdAt: '2026-12-22T11:00:00+08:00'
+        },
+        {
+          id: 22,
+          type: 'ARBITRATION',
+          title: '不予采纳',
+          content: '您的标注【劳务纠纷】未被采纳，原因：关系缺失',
+          taskId: 89,
+          isRead: true,
+          createdAt: '2026-12-22T10:30:00+08:00'
+        },
+        {
+          id: 23,
+          type: 'TEACHING_TASK',
+          title: '新任务：第一周劳务合同实训',
+          content: '案例：《余某诉徐某劳务合同纠纷案》。请逐案完成。',
+          taskId: 11,
+          isRead: true,
+          createdAt: '2026-12-22T09:00:00+08:00'
+        }
+      ]
+    }
+
+    await mountPage('/teaching')
+
+    const notices = [...root.querySelectorAll('.student-notice')]
+    expect(notices).toHaveLength(3)
+
+    // Unread SUBMISSION notice comes first
+    expect(notices[0].querySelector('.student-notice-badge').textContent).toBe('协同提交')
+    expect(notices[0].querySelector('.student-notice-badge').classList.contains('tone-amber')).toBe(true)
+    expect(notices[0].querySelector('.student-notice-context').textContent).toBe('协同标注任务 #88')
+    expect(notices[0].querySelector('.msg-jump').textContent).toContain('去裁定')
+
+    // Rejected ARBITRATION notice gets red tone badge
+    expect(notices[1].querySelector('.student-notice-badge').textContent).toBe('裁定退回')
+    expect(notices[1].querySelector('.student-notice-badge').classList.contains('tone-red')).toBe(true)
+
+    // TEACHING_TASK strips redundant prefix and shows class/mode context + deadline status
+    expect(notices[2].querySelector('.student-notice-badge').textContent).toBe('新任务')
+    expect(notices[2].querySelector('.student-notice-top strong').textContent).toBe('第一周劳务合同实训')
+    expect(notices[2].querySelector('.student-notice-context').textContent).toBe('2024法学一班 · 综合解构')
+    expect(notices[2].querySelector('.student-notice-status').textContent).toContain('截止')
+  })
+})

@@ -1,6 +1,7 @@
 <script setup>
 import PracticeHistory from './PracticeHistory.vue'
-import { computed, onMounted, ref } from 'vue'
+import SimilarCaseGraph from './SimilarCaseGraph.vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
@@ -8,118 +9,40 @@ import { isTeacher, tagTone, useRequest } from './shared'
 
 const route = useRoute(), teacher = isTeacher(), { busy, error, run } = useRequest()
 const router = useRouter()
-const historyTab = computed(() => !teacher && route.query.tab === 'history')
-const query = ref(String(route.query.q || '')), tag = ref(''), view = ref('list'), results = ref([]), graph = ref({ nodes: [], edges: [] }), materials = ref([]), selected = ref(null), page = ref(1)
+const activeTab = computed(() => {
+  if (!teacher && route.query.tab === 'history') return 'history'
+  if (route.query.view === 'graph') return 'graph'
+  return 'list'
+})
+const query = ref(String(route.query.q || '')), tag = ref(''), results = ref([]), graph = ref({ nodes: [], edges: [] }), materials = ref([]), focusCaseId = ref(route.query.focus || null), page = ref(1)
 const pageSize = 12
 const paged = computed(() => results.value.slice((page.value - 1) * pageSize, page.value * pageSize))
-const hoveredNodeId = ref(null)
-const focusOnlyEdges = ref(false)
 const searchBusy = ref(false)
 const graphBusy = ref(false)
 let searchSeq = 0
 let graphSeq = 0
 
 const tags = computed(() => [...new Set(materials.value.flatMap(m => m.tags))])
+const libraryBasePath = computed(() => (teacher ? '/teaching/materials' : '/learning/cases'))
 
-const activeFocusId = computed(() => hoveredNodeId.value ?? selected.value)
-
-const nodes = computed(() => {
-  const list = graph.value.nodes || []
-  const cx = 440, cy = 230, rx = 215, ry = 152
-  return list.map((n, i, all) => {
-    const angle = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(all.length, 1)
-    const cos = Math.cos(angle)
-    const sin = Math.sin(angle)
-    const x = cx + cos * rx
-    const y = cy + sin * ry
-    const labelDist = 30
-    const lx = cx + cos * (rx + labelDist)
-    const ly = cy + sin * (ry + labelDist)
-    const anchor = Math.abs(cos) < 0.22 ? 'middle' : cos > 0 ? 'start' : 'end'
-    const shortTitle = n.title.length > 13 ? `${n.title.slice(0, 12)}…` : n.title
-    return { ...n, index: i + 1, x, y, lx, ly, anchor, shortTitle }
-  })
-})
-
-const nodeMap = computed(() => new Map(nodes.value.map(n => [n.id, n])))
-
-// 合并无向展示连线（同一对文书保留较高相似度，避免双向重绘成一团）
-const allVisualEdges = computed(() => {
-  const byPair = new Map()
-  for (const e of graph.value.edges || []) {
-    const a = String(e.source), b = String(e.target)
-    const key = a < b ? `${a}|${b}` : `${b}|${a}`
-    const prev = byPair.get(key)
-    if (!prev || Number(e.score || 0) > Number(prev.score || 0)) {
-      byPair.set(key, { ...e, pairKey: key })
-    }
-  }
-  return [...byPair.values()].map(e => {
-    const from = nodeMap.value.get(e.source)
-    const to = nodeMap.value.get(e.target)
-    const score = Number(e.score || 0)
-    return {
-      ...e,
-      from,
-      to,
-      score,
-      mx: from && to ? (from.x + to.x) / 2 : 0,
-      my: from && to ? (from.y + to.y) / 2 : 0,
-      pct: Math.round(score * 100)
-    }
-  }).filter(e => e.from && e.to)
-})
-
-const neighborSet = computed(() => {
-  const fid = activeFocusId.value
-  const set = new Set()
-  if (fid == null) return set
-  set.add(fid)
-  for (const e of allVisualEdges.value) {
-    if (e.source === fid) set.add(e.target)
-    if (e.target === fid) set.add(e.source)
-  }
-  return set
-})
-
-const visibleEdges = computed(() => {
-  const fid = activeFocusId.value
-  return allVisualEdges.value
-    .filter(e => !focusOnlyEdges.value || fid == null || e.source === fid || e.target === fid)
-    .map(e => {
-      const highlighted = fid != null && (e.source === fid || e.target === fid)
-      const dimmed = fid != null && !highlighted
-      const width = highlighted ? (2.2 + e.score * 4.2) : (1.1 + e.score * 2.4)
-      return { ...e, highlighted, dimmed, width }
-    })
-    .sort((a, b) => Number(a.highlighted) - Number(b.highlighted))
-})
-
-const selectedNode = computed(() => nodeMap.value.get(selected.value) || null)
-const isDenseGraph = computed(() => nodes.value.length > 12)
-
-const related = computed(() => {
-  const sid = selected.value
-  if (sid == null) return []
-  return allVisualEdges.value
-    .filter(e => e.source === sid || e.target === sid)
-    .map(e => {
-      const targetId = e.source === sid ? e.target : e.source
-      return { ...e, target: targetId, node: nodeMap.value.get(targetId) }
-    })
-    .filter(e => e.node)
-    .sort((a, b) => b.score - a.score)
-})
-
-function showNodeLabel(n) {
-  if (!isDenseGraph.value) return true
-  return selected.value === n.id || hoveredNodeId.value === n.id || neighborSet.value.has(n.id)
-}
-
-function path(id) { return `${teacher ? '/teaching/materials' : '/learning/cases'}/${id}` }
+function path(id) { return `${libraryBasePath.value}/${id}` }
 function practiceRoute(m, mode = 'ELEMENT_QUIZ') {
   if (m.seedCode) return { path: `/learn/workbench/${m.seedCode}`, query: { mode } }
   return { path: `/learn/material/${m.id}`, query: { mode } }
+}
+
+function switchTab(next) {
+  if (next === activeTab.value) return
+  if (next === 'history') {
+    router.push({ path: libraryBasePath.value, query: { tab: 'history' } })
+  } else if (next === 'graph') {
+    const nextFocus = (tag.value && results.value.length) ? results.value[0].id : focusCaseId.value
+    const q = { view: 'graph' }
+    if (nextFocus != null && nextFocus !== '') q.focus = String(nextFocus)
+    router.push({ path: libraryBasePath.value, query: q })
+  } else {
+    router.push({ path: libraryBasePath.value })
+  }
 }
 
 async function search() {
@@ -137,8 +60,10 @@ async function search() {
   }
 }
 
-async function showGraph() {
-  view.value = 'graph'
+async function loadGraph(preferredFocusId = null) {
+  if (preferredFocusId != null && preferredFocusId !== '') {
+    focusCaseId.value = preferredFocusId
+  }
   const seq = ++graphSeq
   graphBusy.value = true
   error.value = ''
@@ -146,8 +71,8 @@ async function showGraph() {
     const res = await client.get('/teaching/graph')
     if (seq !== graphSeq) return
     graph.value = res
-    if (!res.nodes?.some(n => n.id === selected.value)) {
-      selected.value = res.nodes?.[0]?.id ?? null
+    if (!res.nodes?.some(n => String(n.id) === String(focusCaseId.value))) {
+      focusCaseId.value = res.nodes?.[0]?.id ?? null
     }
   } catch (e) {
     if (seq === graphSeq) error.value = e.response?.data?.message || e.message || '图谱加载失败，请重试'
@@ -155,49 +80,109 @@ async function showGraph() {
     if (seq === graphSeq) graphBusy.value = false
   }
 }
+
+async function loadList() {
+  await run(async () => { materials.value = await client.get('/teaching/materials') })
+  await search()
+}
+
 async function removeMaterial(m) {
   try { await ElMessageBox.confirm(`删除「${m.title}」后不可恢复。已被班级任务使用的案例不能删除。`, '删除案例', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }) } catch { return }
   await run(async () => { await client.delete(`/teaching/materials/${m.id}`); ElMessage.success('案例已删除') })
-  await run(async () => { materials.value = await client.get('/teaching/materials') }); await search()
+  await loadList()
 }
-onMounted(async () => { await run(async () => { materials.value = await client.get('/teaching/materials') }); await search() })
+
+watch(
+  () => [activeTab.value, route.query.focus],
+  ([tab, nextFocus]) => {
+    if (tab === 'graph') {
+      loadGraph(nextFocus || null)
+    } else if (tab === 'list' && !materials.value.length) {
+      loadList()
+    }
+  }
+)
+
+onMounted(async () => {
+  if (activeTab.value === 'graph') {
+    await loadGraph(route.query.focus || null)
+  } else if (activeTab.value === 'list') {
+    await loadList()
+  }
+})
 </script>
 
 <template>
-  <div class="teaching-page" v-loading="busy || (view === 'list' ? searchBusy : graphBusy)">
-    <header class="teaching-heading">
-      <div>
-        <h1>案例库</h1>
-      </div>
-      <RouterLink v-if="teacher" to="/teaching/materials/new"><el-button type="primary">新建案例</el-button></RouterLink>
-      <div v-if="!teacher" class="mf-lock-pills" role="group" aria-label="案例学习内容">
-        <button class="mf-lock-pill" :class="{ active: !historyTab }" @click="router.push('/learning/cases')">浏览案例</button>
-        <button class="mf-lock-pill" :class="{ active: historyTab }" @click="router.push('/learning/cases?tab=history')">练习记录</button>
-      </div>
-    </header>
-    <PracticeHistory v-if="historyTab" @browse="router.push('/learning/cases')" />
-    <template v-else>
-    <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
-
-    <section class="teaching-card">
-      <form class="teaching-actions" @submit.prevent="search">
-        <el-input v-model="query" clearable placeholder="案号、标题、正文关键词" aria-label="搜索案例" style="max-width:420px" />
-        <el-select v-model="tag" clearable placeholder="文书标签" style="width:180px">
-          <el-option v-for="t in tags" :key="t" :label="t" :value="t" />
-        </el-select>
-        <el-button type="primary" native-type="submit" @click="view = 'list'">搜索</el-button>
-        <div class="mf-lock-pills lib-view-switch" role="tablist" aria-label="切换案例列表与相似文书图谱">
-          <button type="button" class="mf-lock-pill" :class="{ active: view === 'list' }" @click="view = 'list'">
-            列表 <span class="mf-lock-count">{{ results.length }}</span>
+  <div class="teaching-page" v-loading="busy || (activeTab === 'list' ? searchBusy : activeTab === 'graph' ? graphBusy : false)">
+    <header class="teaching-heading lib-header">
+      <h1>案例库</h1>
+      <div class="lib-header-controls">
+        <div class="mf-lock-pills" role="tablist" aria-label="案例库功能视图">
+          <button
+            type="button"
+            role="tab"
+            class="mf-lock-pill"
+            :class="{ active: activeTab === 'list' }"
+            :aria-selected="activeTab === 'list'"
+            @click="switchTab('list')"
+          >
+            案例列表
+            <span v-if="activeTab === 'list' && results.length" class="mf-lock-count">{{ results.length }}</span>
           </button>
-          <button type="button" class="mf-lock-pill" :class="{ active: view === 'graph' }" @click="showGraph">
+          <button
+            type="button"
+            role="tab"
+            class="mf-lock-pill"
+            :class="{ active: activeTab === 'graph' }"
+            :aria-selected="activeTab === 'graph'"
+            @click="switchTab('graph')"
+          >
             相似文书图谱
           </button>
+          <button
+            v-if="!teacher"
+            type="button"
+            role="tab"
+            class="mf-lock-pill"
+            :class="{ active: activeTab === 'history' }"
+            :aria-selected="activeTab === 'history'"
+            @click="switchTab('history')"
+          >
+            练习记录
+          </button>
         </div>
-      </form>
-    </section>
+        <RouterLink v-if="teacher" to="/teaching/materials/new">
+          <el-button type="primary">新建案例</el-button>
+        </RouterLink>
+      </div>
+    </header>
 
-    <template v-if="view === 'list'">
+    <PracticeHistory v-if="activeTab === 'history'" @browse="switchTab('list')" />
+
+    <template v-else-if="activeTab === 'graph'">
+      <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+      <SimilarCaseGraph
+        :graph="graph"
+        :initial-focus-id="focusCaseId"
+        :teacher="teacher"
+        :case-path="path"
+        :practice-route="practiceRoute"
+      />
+    </template>
+
+    <template v-else>
+      <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
+
+      <section class="teaching-card">
+        <form class="teaching-actions" @submit.prevent="search">
+          <el-input v-model="query" clearable placeholder="案号、标题、正文关键词" aria-label="搜索案例" style="max-width:420px" />
+          <el-select v-model="tag" clearable placeholder="文书标签" style="width:180px">
+            <el-option v-for="t in tags" :key="t" :label="t" :value="t" />
+          </el-select>
+          <el-button type="primary" native-type="submit">搜索</el-button>
+        </form>
+      </section>
+
       <div class="teaching-grid">
         <article v-for="m in paged" :key="m.id" class="teaching-card lib-card">
           <div>
@@ -232,127 +217,6 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
         </div>
       </section>
     </template>
-
-    <!-- 升级版：焦点-语境相似文书关系网络 -->
-    <section v-else class="sim-graph-layout">
-      <div class="teaching-card sim-canvas-card">
-        <div class="teaching-heading" style="margin-bottom: 10px !important">
-          <div>
-            <h2 style="margin: 0">相似文书关联网络</h2>
-            <p class="muted">{{ graph.method }}。连线越粗表示案情与法源语义越接近。</p>
-          </div>
-          <el-switch v-model="focusOnlyEdges" active-text="仅看聚焦关联" inactive-text="显示全网" size="small" />
-        </div>
-
-        <svg v-if="nodes.length" class="sim-svg" viewBox="0 0 880 460" role="img" aria-label="相似文书知识图谱">
-          <!-- 背景引导环 -->
-          <ellipse cx="440" cy="230" rx="215" ry="152" class="sim-orbit" />
-
-          <!-- 动态粗细与高亮连线 -->
-          <g>
-            <line
-              v-for="e in visibleEdges"
-              :key="e.pairKey"
-              :x1="e.from.x"
-              :y1="e.from.y"
-              :x2="e.to.x"
-              :y2="e.to.y"
-              :stroke-width="e.width"
-              class="sim-edge"
-              :class="{ highlighted: e.highlighted, dimmed: e.dimmed }"
-            />
-          </g>
-
-          <!-- 聚焦连线的相似度百分比标签 -->
-          <g v-for="e in visibleEdges.filter(x => x.highlighted)" :key="`lbl-${e.pairKey}`" class="sim-edge-badge">
-            <rect :x="e.mx - 20" :y="e.my - 10" width="40" height="20" rx="10" />
-            <text :x="e.mx" :y="e.my + 4" text-anchor="middle">{{ e.pct }}%</text>
-          </g>
-
-          <!-- 案例节点与外扩放射状标签 -->
-          <g
-            v-for="n in nodes"
-            :key="n.id"
-            class="sim-node"
-            :class="{
-              selected: selected === n.id,
-              neighbor: selected !== n.id && neighborSet.has(n.id),
-              dimmed: activeFocusId != null && !neighborSet.has(n.id)
-            }"
-            role="button"
-            tabindex="0"
-            :aria-label="n.title"
-            @click="selected = n.id"
-            @mouseenter="hoveredNodeId = n.id"
-            @mouseleave="hoveredNodeId = null"
-            @keydown.enter="selected = n.id"
-            @keydown.space.prevent="selected = n.id"
-          >
-            <title>{{ n.title }}</title>
-            <circle :cx="n.x" :cy="n.y" :r="selected === n.id ? 22 : 17" class="sim-node-circle" />
-            <text :x="n.x" :y="n.y + 4" text-anchor="middle" class="sim-node-num">{{ n.index }}</text>
-            <text v-if="showNodeLabel(n)" :x="n.lx" :y="n.ly + 4" :text-anchor="n.anchor" class="sim-node-label">{{ n.shortTitle }}</text>
-          </g>
-        </svg>
-        <p v-else class="teaching-empty">暂无可建立关联的案例。</p>
-
-        <div class="sim-legend">
-          <span><i class="lg-dot primary" /> 当前选中案例</span>
-          <span><i class="lg-dot neighbor" /> 直接相似案例</span>
-          <span><i class="lg-line" /> 线宽 = 语义与标签综合相似度</span>
-        </div>
-      </div>
-
-      <!-- 右侧：当前选中案例 & 相似文书排序详情 -->
-      <aside class="teaching-card sim-detail-card">
-        <template v-if="selectedNode">
-          <div class="sim-selected-head">
-            <span class="sim-sel-badge">当前聚焦 #{{ selectedNode.index }}</span>
-            <h3>{{ selectedNode.title }}</h3>
-            <p v-if="selectedNode.caseNo" class="muted" style="margin: 2px 0 8px">{{ selectedNode.caseNo }}</p>
-            <div v-if="selectedNode.tags?.length" class="lib-tag-row" style="margin: 0 0 10px">
-              <el-tag v-for="t in selectedNode.tags" :key="t" :class="['case-tag', tagTone(t)]" disable-transitions>{{ t }}</el-tag>
-            </div>
-            <div class="teaching-actions">
-              <RouterLink :to="path(selectedNode.id)">
-                <el-button type="primary" plain size="small">{{ teacher ? '查看 / 维护' : '查看示范标注' }}</el-button>
-              </RouterLink>
-              <RouterLink v-if="!teacher && selectedNode.hasStandard" :to="practiceRoute(selectedNode, 'ELEMENT_QUIZ')">
-                <el-button type="primary" size="small">自选练习</el-button>
-              </RouterLink>
-            </div>
-          </div>
-
-          <h4 class="sim-rel-heading">最相似文书（{{ related.length }}）</h4>
-          <div v-if="related.length" class="sim-rel-list">
-            <div
-              v-for="e in related"
-              :key="e.target"
-              class="sim-rel-card"
-              @click="selected = e.target"
-              @mouseenter="hoveredNodeId = e.target"
-              @mouseleave="hoveredNodeId = null"
-            >
-              <div class="sim-rel-top">
-                <RouterLink :to="path(e.target)" @click.stop>{{ e.node.title }}</RouterLink>
-                <strong>{{ (e.score * 100).toFixed(1) }}%</strong>
-              </div>
-              <div class="sim-rel-track">
-                <i :style="{ width: `${Math.max(10, Math.round(e.score * 100))}%` }" />
-              </div>
-              <p class="sim-rel-meta">
-                <span v-if="e.sharedTags?.length">共享标签：{{ e.sharedTags.join('、') }}</span>
-                <span v-if="e.sharedTags?.length && e.keywords?.length"> · </span>
-                <span v-if="e.keywords?.length">关键词：{{ e.keywords.join('、') }}</span>
-              </p>
-            </div>
-          </div>
-          <p v-else class="muted">当前案例暂无高相似关联文书。</p>
-        </template>
-        <p v-else class="teaching-empty">点击左侧图谱中的任意节点查看相似文书分析。</p>
-      </aside>
-    </section>
-    </template>
   </div>
 </template>
 
@@ -363,8 +227,17 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
 .teaching-page h1 {
   margin-bottom: 0;
 }
-.lib-view-switch {
-  margin-left: auto;
+.lib-header {
+  gap: 12px;
+}
+.lib-header-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.lib-header-controls a {
+  text-decoration: none;
 }
 .lib-actions {
   justify-content: center;
@@ -410,208 +283,7 @@ onMounted(async () => { await run(async () => { materials.value = await client.g
   margin: 0 0 8px !important;
   font-size: 12px !important;
 }
-.lib-actions a,
-.sim-selected-head a {
+.lib-actions a {
   text-decoration: none;
-}
-
-/* 相似文书网络可视化 */
-.sim-graph-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
-  gap: 18px;
-  align-items: start;
-}
-.sim-svg {
-  width: 100%;
-  height: auto;
-  min-height: 360px;
-  background: radial-gradient(circle at center, #ffffff 0%, #f5f9ff 100%);
-  border: 1px solid #e0e3e7;
-  border-radius: 14px;
-  display: block;
-}
-.sim-orbit {
-  fill: none;
-  stroke: #e2e8f0;
-  stroke-dasharray: 4 5;
-  stroke-width: 1;
-}
-.sim-edge {
-  stroke: #b6cbe8;
-  stroke-linecap: round;
-  opacity: 0.55;
-  transition: opacity 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease;
-}
-.sim-edge.highlighted {
-  stroke: #1a73e8;
-  opacity: 0.92;
-}
-.sim-edge.dimmed {
-  opacity: 0.12;
-}
-.sim-edge-badge rect {
-  fill: #ffffff;
-  stroke: #1a73e8;
-  stroke-width: 1.2;
-}
-.sim-edge-badge text {
-  font-size: 10.5px;
-  font-weight: 700;
-  fill: #0b57d0;
-}
-.sim-node {
-  cursor: pointer;
-  transition: opacity 0.2s ease;
-}
-.sim-node.dimmed {
-  opacity: 0.28;
-}
-.sim-node-circle {
-  fill: #eef4fe;
-  stroke: #669df6;
-  stroke-width: 2;
-  transition: fill 0.18s ease, stroke 0.18s ease, stroke-width 0.18s ease;
-}
-.sim-node.neighbor .sim-node-circle {
-  fill: #d2e3fc;
-  stroke: #1a73e8;
-  stroke-width: 2.5;
-}
-.sim-node.selected .sim-node-circle {
-  fill: #1a73e8;
-  stroke: #0b57d0;
-  stroke-width: 3.5;
-}
-.sim-node-num {
-  font-size: 12px;
-  font-weight: 700;
-  fill: #174ea6;
-  pointer-events: none;
-}
-.sim-node.selected .sim-node-num {
-  fill: #ffffff;
-}
-.sim-node-label {
-  font-size: 12px;
-  font-weight: 500;
-  fill: #3c4043;
-}
-.sim-node.selected .sim-node-label {
-  font-weight: 700;
-  fill: #0b57d0;
-}
-.sim-legend {
-  margin-top: 10px;
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  color: #5f6368;
-}
-.sim-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.lg-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: inline-block;
-}
-.lg-dot.primary { background: #1a73e8; }
-.lg-dot.neighbor { background: #d2e3fc; border: 1.5px solid #1a73e8; }
-.lg-line {
-  width: 18px;
-  height: 3px;
-  border-radius: 999px;
-  background: #1a73e8;
-  display: inline-block;
-}
-
-.sim-selected-head {
-  padding-bottom: 14px;
-  border-bottom: 1px solid #eef0f3;
-}
-.sim-selected-head h3 {
-  margin: 6px 0 4px !important;
-  font-size: 16px;
-}
-.sim-sel-badge {
-  display: inline-block;
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: #e8f0fe;
-  color: #174ea6;
-}
-.sim-rel-heading {
-  margin: 14px 0 10px;
-  font-size: 14px;
-  color: #1f1f1f;
-}
-.sim-rel-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: 340px;
-  overflow-y: auto;
-}
-.sim-rel-card {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #e8eaed;
-  background: #fafbfc;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.sim-rel-card:hover {
-  border-color: #1a73e8;
-  background: #f0f6ff;
-}
-.sim-rel-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-.sim-rel-top a {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #0b57d0;
-  text-decoration: none;
-}
-.sim-rel-top strong {
-  font-size: 13px;
-  color: #174ea6;
-  white-space: nowrap;
-}
-.sim-rel-track {
-  height: 5px;
-  border-radius: 999px;
-  background: #e2e8f0;
-  overflow: hidden;
-  margin-bottom: 6px;
-}
-.sim-rel-track i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #669df6, #1a73e8);
-}
-.sim-rel-meta {
-  margin: 0;
-  font-size: 12px;
-  color: #5f6368;
-  line-height: 1.45;
-}
-
-@media (max-width: 1020px) {
-  .sim-graph-layout {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Sparkles } from 'lucide-vue-next'
+import { GitCompareArrows, Sparkles } from 'lucide-vue-next'
 import client from '../api/client'
 import ReasoningEditor from './ReasoningEditor.vue'
 import { isTeacher, tagTone, useRequest } from './shared'
@@ -191,6 +191,14 @@ async function openGold() {
               原文与图谱
             </button>
           </div>
+
+          <el-button
+            v-if="ready"
+            class="topbar-btn ghost"
+            @click="router.push({ path: libraryPath, query: { view: 'graph', focus: String(model.id) } })"
+          >
+            <GitCompareArrows :size="15" style="margin-right: 5px" /> 找相似案例
+          </el-button>
 
           <template v-if="!teacher">
             <el-button

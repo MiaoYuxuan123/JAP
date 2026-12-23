@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -29,6 +30,9 @@ import java.time.ZoneOffset;
 @Service
 public class UserService {
     private static final String RESET_PASSWORD = "123456";
+    private static final int MAX_AVATAR_LENGTH = 280_000;
+    private static final Pattern AVATAR_PRESET_PATTERN = Pattern.compile("^preset:[0-5]$");
+    private static final Pattern AVATAR_DATA_URL_PATTERN = Pattern.compile("^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$");
     private final SysUserMapper sysUserMapper;
     private final TaskMapper taskMapper;
     private final TaskStageSyncService taskStageSyncService;
@@ -111,8 +115,8 @@ public class UserService {
                 || actor.credentialVersion != (old.getCredentialVersion() == null ? 0 : old.getCredentialVersion()))) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "登录已过期");
         }
-        if (!admin && body.keySet().stream().anyMatch(key -> !"realName".equals(key) && !"password".equals(key))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅可修改自己的姓名和密码");
+        if (!admin && body.keySet().stream().anyMatch(key -> !"realName".equals(key) && !"password".equals(key) && !"avatar".equals(key))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅可修改自己的姓名、头像和密码");
         }
         if (admin) {
             String username = requiredUsername(MapBodyUtils.text(body, "username", old.getUsername()));
@@ -124,6 +128,9 @@ public class UserService {
             old.setStatus("在线".equals(statusText) ? 1 : 0);
         }
         old.setRealName(MapBodyUtils.text(body, "realName", old.getRealName()));
+        if (body.containsKey("avatar")) {
+            old.setAvatar(normalizeAvatar(body.get("avatar")));
+        }
         sysUserMapper.update(old);
         String newPassword = MapBodyUtils.text(body, "password", "");
         if (!newPassword.isBlank()) {
@@ -134,6 +141,19 @@ public class UserService {
         if (actor.id != id) return null;
         User updated = DomainConverter.toUser(requirePo(id));
         return new LoginResponse(jwtService.renewToken(updated, request.getHeader("Authorization")), UserVO.from(updated));
+    }
+
+    private String normalizeAvatar(Object raw) {
+        if (raw == null) return null;
+        String value = String.valueOf(raw).trim();
+        if (value.isEmpty()) return null;
+        if (AVATAR_PRESET_PATTERN.matcher(value).matches()) {
+            return value;
+        }
+        if (value.length() > MAX_AVATAR_LENGTH || !AVATAR_DATA_URL_PATTERN.matcher(value).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "头像格式不支持或图片过大，请上传 200KB 以内的常见图片");
+        }
+        return value;
     }
 
     private void syncUserTasks(long userId) {

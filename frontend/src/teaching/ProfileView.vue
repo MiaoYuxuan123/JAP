@@ -11,10 +11,13 @@ import {
   Compass,
   Lock,
   Mail,
+  Pencil,
   RefreshCw,
+  RotateCcw,
   Save,
   ShieldCheck,
   Sparkles,
+  Upload,
   UserRound,
   Users
 } from 'lucide-vue-next'
@@ -43,6 +46,21 @@ const profileError = ref('')
 const nameForm = reactive({
   realName: auth.user?.realName || ''
 })
+
+// ── 头像编辑状态 ──
+const AVATAR_PRESETS = [
+  { value: 'preset:0', label: '樱花枝' },
+  { value: 'preset:1', label: '晴雪山峦' },
+  { value: 'preset:2', label: '落日城景' },
+  { value: 'preset:3', label: '静谧星夜' },
+  { value: 'preset:4', label: '碧海扬帆' },
+  { value: 'preset:5', label: '极光松林' }
+]
+const avatarDialog = ref(false)
+const avatarBusy = ref(false)
+const avatarError = ref('')
+const avatarDraft = ref('')
+const avatarFileInput = ref(null)
 
 // ── 邮箱与密码弹窗状态 ──
 const emailDialog = ref(false)
@@ -83,11 +101,6 @@ let countRaf = null
 const demoMode = computed(() => String(route.query.literacyDemo || '') === '1')
 
 const userEmail = computed(() => auth.user?.email || '')
-const classSummary = computed(() => {
-  if (!classesLoaded.value) return '加载中…'
-  if (!classes.value.length) return isTeacherRole.value ? '暂无班级' : '暂未加入班级'
-  return classes.value.map((c) => c.name).join('、')
-})
 
 const normalizedEvents = computed(() => normalizeAndSortEvents(rawEvents.value))
 const hasActivity = computed(
@@ -326,6 +339,99 @@ async function saveName() {
   }
 }
 
+function openAvatarDialog() {
+  avatarDraft.value = auth.user?.avatar || ''
+  avatarError.value = ''
+  avatarDialog.value = true
+}
+
+function triggerAvatarUpload() {
+  avatarFileInput.value?.click()
+}
+
+function compressAvatarImage(file) {
+  return new Promise((resolve, reject) => {
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif']
+    if (!allowedTypes.includes(String(file.type || '').toLowerCase())) {
+      reject(new Error('仅支持 JPG、PNG、WebP 或 GIF 格式的图片。'))
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      reject(new Error('原始图片不能超过 10MB，请选择更小的图片。'))
+      return
+    }
+    const objectUrl = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const size = 256
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          reject(new Error('当前浏览器不支持图片裁剪。'))
+          return
+        }
+        const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height)
+        const sx = Math.floor(((img.naturalWidth || img.width) - side) / 2)
+        const sy = Math.floor(((img.naturalHeight || img.height) - side) / 2)
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size)
+
+        let dataUrl = canvas.toDataURL('image/webp', 0.86)
+        if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 240_000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.84)
+        }
+        if (dataUrl.length > 240_000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.7)
+        }
+        if (dataUrl.length > 260_000) {
+          reject(new Error('图片压缩后仍超出大小限制，请换一张图片。'))
+          return
+        }
+        resolve(dataUrl)
+      } catch (err) {
+        reject(new Error('图片处理失败，请更换图片后重试。'))
+      } finally {
+        URL.revokeObjectURL(objectUrl)
+      }
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error('无法读取该图片文件，请检查文件是否损坏。'))
+    }
+    img.src = objectUrl
+  })
+}
+
+async function onAvatarFileChange(event) {
+  const file = event?.target?.files?.[0]
+  if (event?.target) event.target.value = ''
+  if (!file) return
+  avatarError.value = ''
+  try {
+    avatarDraft.value = await compressAvatarImage(file)
+  } catch (e) {
+    avatarError.value = e?.message || '图片处理失败，请重试。'
+  }
+}
+
+async function saveAvatar() {
+  if (avatarBusy.value) return
+  avatarError.value = ''
+  avatarBusy.value = true
+  try {
+    await auth.updateProfile({ avatar: avatarDraft.value || '' })
+    avatarDialog.value = false
+    ElMessage.success('头像已更新')
+    showSavedNotice('头像已更新')
+  } catch (e) {
+    avatarError.value = e?.response?.data?.message || e?.message || '保存头像失败，请稍后重试。'
+  } finally {
+    avatarBusy.value = false
+  }
+}
+
 function openPasswordDialog() {
   passwordForm.password = ''
   passwordForm.confirm = ''
@@ -516,7 +622,23 @@ onBeforeUnmount(() => {
     <!-- 顶部：纯净个人身份摘要卡（修改操作统一收口于下方「账号与安全」） -->
     <header class="profile-hero">
       <div class="hero-identity">
-        <GoogleAvatar :seed="auth.user?.username || 'user'" :size="64" class="hero-avatar" />
+        <div class="hero-avatar-wrap">
+          <GoogleAvatar
+            :seed="auth.user?.username || 'user'"
+            :avatar="auth.user?.avatar || ''"
+            :size="64"
+            class="hero-avatar"
+          />
+          <button
+            type="button"
+            class="avatar-edit-btn"
+            aria-label="更换头像"
+            title="更换头像"
+            @click="openAvatarDialog"
+          >
+            <Pencil :size="12" />
+          </button>
+        </div>
         <div class="hero-text">
           <div class="hero-name-line">
             <h1 class="hero-name">{{ auth.user?.realName || auth.user?.username || '未命名用户' }}</h1>
@@ -528,17 +650,6 @@ onBeforeUnmount(() => {
               <CheckCircle2 :size="13" />
               {{ savedNotice }}
             </span>
-          </div>
-          <div class="hero-meta">
-            <span>@{{ auth.user?.username || '-' }}</span>
-            <span class="meta-dot" aria-hidden="true">·</span>
-            <span :class="{ 'is-bound': Boolean(userEmail) }">
-              {{ userEmail ? `已绑定 ${userEmail}` : '未绑定安全邮箱' }}
-            </span>
-            <template v-if="!isAdmin">
-              <span class="meta-dot" aria-hidden="true">·</span>
-              <span>{{ classSummary }}</span>
-            </template>
           </div>
         </div>
       </div>
@@ -934,6 +1045,77 @@ onBeforeUnmount(() => {
         </div>
       </el-form>
     </el-dialog>
+
+    <!-- 更换头像弹窗 -->
+    <el-dialog
+      v-model="avatarDialog"
+      title="更换头像"
+      width="440px"
+      append-to-body
+      destroy-on-close
+      :close-on-click-modal="!avatarBusy"
+    >
+      <div class="avatar-dialog-body">
+        <div class="avatar-preview-row">
+          <GoogleAvatar
+            :seed="auth.user?.username || 'user'"
+            :avatar="avatarDraft"
+            :size="84"
+            class="avatar-preview-circle"
+          />
+          <div class="avatar-upload-col">
+            <input
+              ref="avatarFileInput"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              class="sr-only-input"
+              @change="onAvatarFileChange"
+            />
+            <div class="avatar-upload-actions">
+              <button type="button" class="p-btn p-btn-outline p-btn-sm" :disabled="avatarBusy" @click="triggerAvatarUpload">
+                <Upload :size="14" />
+                上传自定义图片
+              </button>
+              <button
+                type="button"
+                class="p-btn p-btn-outline p-btn-sm"
+                :disabled="avatarBusy || !avatarDraft"
+                @click="avatarDraft = ''"
+              >
+                <RotateCcw :size="13" />
+                恢复默认
+              </button>
+            </div>
+            <p class="avatar-upload-hint">支持 JPG / PNG / WebP / GIF，自动居中裁剪为正方形头像</p>
+          </div>
+        </div>
+
+        <div class="avatar-preset-section">
+          <span class="avatar-preset-title">或选择内置插画头像</span>
+          <div class="avatar-preset-grid">
+            <button
+              v-for="preset in AVATAR_PRESETS"
+              :key="preset.value"
+              type="button"
+              class="avatar-preset-item"
+              :class="{ 'is-selected': avatarDraft === preset.value }"
+              :disabled="avatarBusy"
+              @click="avatarDraft = preset.value"
+            >
+              <GoogleAvatar :seed="auth.user?.username || 'user'" :avatar="preset.value" :size="44" />
+              <span>{{ preset.label }}</span>
+            </button>
+          </div>
+        </div>
+
+        <p v-if="avatarError" class="pwd-error" role="alert">{{ avatarError }}</p>
+
+        <div class="pwd-actions">
+          <el-button :disabled="avatarBusy" @click="avatarDialog = false">取消</el-button>
+          <el-button type="primary" :loading="avatarBusy" @click="saveAvatar">保存头像</el-button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -970,8 +1152,141 @@ onBeforeUnmount(() => {
   flex: 1;
 }
 
+.hero-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
 .hero-avatar {
   flex: none;
+}
+
+.avatar-edit-btn {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid #ffffff;
+  background: #f8fafc;
+  color: #3c4043;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.avatar-edit-btn:hover {
+  background: #e8f0fe;
+  color: #1a73e8;
+  transform: scale(1.06);
+  box-shadow: 0 2px 6px rgba(26, 115, 232, 0.24);
+}
+
+.avatar-edit-btn:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}
+
+.sr-only-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.avatar-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.avatar-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar-preview-circle {
+  box-shadow: 0 0 0 3px #e8f0fe;
+}
+
+.avatar-upload-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.avatar-upload-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avatar-upload-hint {
+  margin: 0;
+  font-size: 12px;
+  color: #5f6368;
+  line-height: 1.45;
+}
+
+.avatar-preset-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.avatar-preset-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #5f6368;
+}
+
+.avatar-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.avatar-preset-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid #e8eaed;
+  background: #fafbfc;
+  color: #3c4043;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.avatar-preset-item:hover:not(:disabled) {
+  border-color: #aecbfa;
+  background: #f4f8ff;
+}
+
+.avatar-preset-item.is-selected {
+  border-color: #1a73e8;
+  background: #e8f0fe;
+  color: #1967d2;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.14);
 }
 
 .hero-text {
@@ -1032,23 +1347,6 @@ onBeforeUnmount(() => {
   color: #137333;
   font-size: 12px;
   font-weight: 500;
-}
-
-.hero-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 13px;
-  color: #5f6368;
-}
-
-.hero-meta .is-bound {
-  color: #3c4043;
-}
-
-.meta-dot {
-  color: #bdc1c6;
 }
 
 /* ── 统一按钮体系 ── */

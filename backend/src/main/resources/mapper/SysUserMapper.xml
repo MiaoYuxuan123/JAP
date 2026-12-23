@@ -7,6 +7,7 @@
         <result property="email" column="email"/>
         <result property="passwordHash" column="password_hash"/>
         <result property="realName" column="real_name"/>
+        <result property="avatar" column="avatar"/>
         <result property="role" column="role"/>
         <result property="canCreateTask" column="can_create_task"/>
         <result property="lastSeen" column="last_seen"/>
@@ -42,7 +43,7 @@
         VALUES (#{username}, #{passwordHash}, #{realName}, #{role}, #{canCreateTask}, #{status}, #{isDeleted})
     </insert>
     <update id="update">
-        UPDATE sys_user SET username=#{username}, real_name=#{realName}, role=#{role},
+        UPDATE sys_user SET username=#{username}, real_name=#{realName}, avatar=#{avatar}, role=#{role},
         can_create_task=#{canCreateTask}, status=#{status}, is_deleted=#{isDeleted} WHERE id=#{id}
     </update>
     <update id="updatePassword">

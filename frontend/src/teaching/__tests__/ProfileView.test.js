@@ -203,8 +203,11 @@ describe('ProfileView (Clean Hero + Concentric Literacy Rings + Bento Personal C
 
     await mountPage('/account')
 
-    // No duplicate top-right action buttons in hero header
-    expect(root.querySelector('.profile-hero button')).toBeNull()
+    // Only the avatar edit button exists in hero header, and the secondary hero-meta line is removed
+    const heroButtons = root.querySelectorAll('.profile-hero button')
+    expect(heroButtons).toHaveLength(1)
+    expect(heroButtons[0].classList.contains('avatar-edit-btn')).toBe(true)
+    expect(root.querySelector('.hero-meta')).toBeNull()
 
     expect(root.textContent).toContain('林知夏')
     expect(root.textContent).toContain('法理素养概览')
@@ -273,5 +276,29 @@ describe('ProfileView (Clean Hero + Concentric Literacy Rings + Bento Personal C
 
     expect(dialog.textContent).toContain('两次输入的新密码不一致')
     expect(updateSpy).not.toHaveBeenCalled()
+  })
+
+  it('opens avatar dialog from avatar edit button and saves selected preset avatar', async () => {
+    const updateSpy = vi.spyOn(auth, 'updateProfile').mockResolvedValue()
+    await mountPage('/account')
+
+    const editBtn = root.querySelector('.avatar-edit-btn')
+    expect(editBtn).not.toBeNull()
+    editBtn.click()
+    await nextTick()
+
+    const dialog = root.querySelector('[data-title="更换头像"]')
+    expect(dialog).not.toBeNull()
+    const presets = dialog.querySelectorAll('.avatar-preset-item')
+    expect(presets).toHaveLength(6)
+    presets[2].click()
+    await nextTick()
+
+    const saveBtn = [...dialog.querySelectorAll('button')].find((b) => b.textContent.includes('保存头像'))
+    expect(saveBtn).toBeTruthy()
+    saveBtn.click()
+    await flush()
+
+    expect(updateSpy).toHaveBeenCalledWith({ avatar: 'preset:2' })
   })
 })

@@ -51,7 +51,7 @@ watch(() => [auth.user?.role, auth.user?.canCreateTask], () => {
     <header v-if="!focused" class="g-topbar">
       <RouterLink class="g-brand" :to="teacher ? '/teaching' : '/learning'"><BrandLogo /><span class="g-brand-title">明法智辩</span></RouterLink>
       <form class="g-search-wrap" @submit.prevent="search"><Search :size="18" class="g-search-icon" /><input ref="searchInput" v-model="query" class="g-search-input" type="search" aria-label="搜索案号、争点或标签" placeholder="搜索案号 / 争点 / 标签" /><kbd class="g-search-kbd" aria-hidden="true">/</kbd></form>
-      <div class="g-topbar-right"><RouterLink class="g-avatar-btn" to="/account"><GoogleAvatar :seed="auth.user?.username || 'user'" :size="28" /><span>{{ auth.user?.realName }}</span></RouterLink><button class="g-icon-btn" aria-label="退出登录" @click="logout"><LogOut :size="18" /></button></div>
+      <div class="g-topbar-right"><RouterLink class="g-avatar-btn" to="/account"><GoogleAvatar :seed="auth.user?.username || 'user'" :avatar="auth.user?.avatar || ''" :size="28" /><span>{{ auth.user?.realName }}</span></RouterLink><button class="g-icon-btn" aria-label="退出登录" @click="logout"><LogOut :size="18" /></button></div>
     </header>
     <div class="g-body">
       <aside v-if="!focused" class="g-rail"><RouterLink v-for="[path, label, icon] in links" :key="path" :to="path" class="g-nav-item" :class="{ active: active(path) }"><component :is="icon" :size="20" /><span>{{ label }}</span></RouterLink></aside>

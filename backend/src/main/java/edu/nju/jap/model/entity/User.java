@@ -7,6 +7,7 @@ public class User {
     public String username;
     public String password;
     public String realName;
+    public String avatar;
     public String role;
     public boolean canCreateTask;
     public String status;

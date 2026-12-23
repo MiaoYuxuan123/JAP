@@ -24,6 +24,7 @@ public final class DomainConverter {
         User user = new User(po.getId(), po.getUsername(), po.getPasswordHash(), po.getRealName(), po.getRole(),
                 po.getCanCreateTask() != null && po.getCanCreateTask() == 1,
                 po.getStatus() != null && po.getStatus() == 1 ? "在线" : "离线");
+        user.avatar = po.getAvatar();
         user.lastSeen = po.getLastSeen();
         user.credentialVersion = po.getCredentialVersion() == null ? 0 : po.getCredentialVersion();
         return user;
@@ -35,6 +36,7 @@ public final class DomainConverter {
         po.setUsername(user.username);
         po.setPasswordHash(user.password);
         po.setRealName(user.realName);
+        po.setAvatar(user.avatar);
         po.setRole(user.role);
         po.setCanCreateTask(user.canCreateTask ? 1 : 0);
         po.setStatus("在线".equals(user.status) ? 1 : 0);

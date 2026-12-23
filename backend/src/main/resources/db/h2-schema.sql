@@ -43,6 +43,7 @@ CREATE TABLE sys_user (
     email VARCHAR(254) NULL,
     password_hash VARCHAR(255) NOT NULL,
     real_name VARCHAR(64) NOT NULL,
+    avatar TEXT NULL,
     role VARCHAR(32) NOT NULL,
     can_create_task BOOLEAN NOT NULL DEFAULT FALSE,
     status INT NOT NULL DEFAULT 0,

@@ -20,7 +20,6 @@ import {
   XCircle
 } from 'lucide-vue-next'
 import client from '../api/client'
-import PracticeMistakes from './PracticeMistakes.vue'
 import MiniRelationGraph from './MiniRelationGraph.vue'
 import {
   ALL_RELATION_OPTIONS,
@@ -348,7 +347,6 @@ function retryMissedInSession() {
   startSession(`${sessionTitle.value}（再练错题）`, sessionStats.value.missed, false)
 }
 
-const practiceReport = ref(null)
 function returnContext() {
   return { from: 'mistakes', source: props.source, view: hubSubView.value, reviewTask: assignmentFilter.value }
 }
@@ -365,8 +363,11 @@ function openOriginalCase(item) {
 
 function openSubmissionReport(item) {
   const id = item.latestSubmissionId
-  if (item.practice?.origin === 'MATERIAL') return practiceReport.value.open(id)
-  const path = item.practice ? '/learn/report/' : '/learning/submissions/'
+  const path = item.practice?.origin === 'MATERIAL'
+    ? '/learning/practice-reports/'
+    : item.practice
+      ? '/learn/report/'
+      : '/learning/submissions/'
   router.push({ path: path + id, query: returnContext() })
 }
 
@@ -387,7 +388,6 @@ watch(
 </script>
 
 <template>
-  <PracticeMistakes ref="practiceReport" />
   <div class="mr-root">
     <!-- ==================== 视图 B：专注单题重练工作台 ==================== -->
     <div v-if="unsaved.size" class="review-warning" role="alert">

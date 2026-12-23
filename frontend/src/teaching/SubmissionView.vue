@@ -95,9 +95,28 @@ const currentVersionDelta = computed(() => {
   return { prevVersion: hit.prevVersion, delta: hit.delta }
 })
 
+const reportKind = computed(() => {
+  if (route.path.startsWith('/learning/practice-reports/')) return 'materialPractice'
+  if (route.path.startsWith('/learn/report/')) return 'trainingPractice'
+  return 'submission'
+})
+const isClassroomSubmission = computed(() => reportKind.value === 'submission')
+const isPracticeReport = computed(() => !isClassroomSubmission.value)
+const reportApiPrefix = computed(() => {
+  if (reportKind.value === 'materialPractice') return '/teaching/practice/attempts/'
+  if (reportKind.value === 'trainingPractice') return '/teaching/practice/training-attempts/'
+  return '/teaching/submissions/'
+})
+const reportRoutePrefix = computed(() => {
+  if (reportKind.value === 'materialPractice') return '/learning/practice-reports/'
+  if (reportKind.value === 'trainingPractice') return '/learn/report/'
+  return '/learning/submissions/'
+})
+const reportId = computed(() => route.params.id || route.params.attemptId)
+
 function switchVersion(subId) {
   if (!subId || String(subId) === String(data.value?.id)) return
-  router.push({ path: `/learning/submissions/${subId}`, query: reportContext(route.query) })
+  router.push({ path: `${reportRoutePrefix.value}${subId}`, query: reportContext(route.query) })
 }
 
 // 统一诊断归并引擎（与「错题复习」共用，保证错题口径与数量 100% 一致）
@@ -301,6 +320,27 @@ const selectedActions = computed(() => {
 
 function goRevise(item = null) {
   if (!state.value.canRevise) return
+  if (reportKind.value === 'trainingPractice' && data.value?.caseCode) {
+    router.push({
+      path: `/learn/workbench/${data.value.caseCode}`,
+      query: {
+        ...reportContext(route.query),
+        revise: data.value.id,
+        mode: data.value.rawMode || trainModeMap[data.value.mode] || 'FULL_GRAPH'
+      }
+    })
+    return
+  }
+  if (reportKind.value === 'materialPractice' && data.value?.materialId) {
+    router.push({
+      path: `/learn/material/${data.value.materialId}`,
+      query: {
+        ...reportContext(route.query),
+        mode: data.value.rawMode || trainModeMap[data.value.mode] || 'FULL_GRAPH'
+      }
+    })
+    return
+  }
   if (data.value.assignmentCaseId) {
     const props = item?.sourceKind === 'answer' ? studentProps.value : standardProps.value
     const anchor = props.find(p => p.propId === item?.targetPropId)
@@ -327,6 +367,10 @@ function goBack() {
   if (origin.value.to) return router.push(origin.value.to)
   if (!data.value) {
     router.back()
+    return
+  }
+  if (isPracticeReport.value) {
+    router.push(teacher ? '/teaching/materials' : { path: '/learning/cases', query: { tab: 'history' } })
     return
   }
   router.push({
@@ -413,7 +457,7 @@ async function load() {
   focusGoldRelId.value = ''
   highlightedPropId.value = ''
   await run(async () => {
-    data.value = await client.get(`/teaching/submissions/${route.params.id}`)
+    data.value = await client.get(`${reportApiPrefix.value}${reportId.value}`)
     activeTab.value = 'issues'
   })
   if (data.value?.teacherComment && route.query.focus === 'comment') {
@@ -453,15 +497,18 @@ onMounted(load)
           </div>
 
           <div class="sub-top-actions">
-            <CommentEditor v-if="teacher" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
+            <CommentEditor v-if="teacher && isClassroomSubmission" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
             <button v-else-if="isHistory" type="button" class="mf-cta-btn sub-action-pill" @click="switchVersion(latest.id)">查看最新版本</button>
+            <button v-else-if="!teacher && isPracticeReport && state.canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise()">订正错题</button>
             <button v-else-if="state.complete" type="button" class="mf-cta-btn sub-action-pill" @click="router.push('/learning/cases')">练习其他案例</button>
           </div>
         </div>
 
         <div class="sub-header-row-meta">
           <div class="sub-meta-left">
-            <strong v-if="teacher">{{ data.studentName || '学生 #' + data.userId }} · {{ data.className }}</strong>
+            <strong v-if="teacher && (data.studentName || data.className)">
+              {{ data.studentName || '学生 #' + data.userId }}<template v-if="data.className"> · {{ data.className }}</template>
+            </strong>
             <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeLabels[data.mode] || data.mode }}</span>
             <span class="sub-time">{{ formatTime(data.submittedAt) }}</span>
 
@@ -521,7 +568,7 @@ onMounted(load)
       </div>
       <div v-else-if="!teacher && !state.complete && revisionReason" class="report-notice">{{ revisionReason }}</div>
 
-      <VersionChanges v-if="previousVersion" :previous="previousVersion" :current="data" :issues="smartIssues" @locate="locateChange" />
+      <VersionChanges v-if="previousVersion" :previous="previousVersion" :current="data" :issues="smartIssues" :endpoint-prefix="reportApiPrefix" @locate="locateChange" />
 
       <!-- 2. 三大清晰阅卷视角切换栏 -->
       <div class="mf-quick-bar sub-nav-bar">
@@ -560,7 +607,7 @@ onMounted(load)
             v-if="!teacher && !isHistory && !state.complete"
             type="button"
             class="mf-ghost-btn sub-nav-btn"
-            @click="router.push(`/learning/mistakes?assignmentId=${data.assignmentId}`)"
+            @click="router.push(isPracticeReport ? '/learning/mistakes?source=practice' : `/learning/mistakes?assignmentId=${data.assignmentId}`)"
           >
             错题复习
           </button>

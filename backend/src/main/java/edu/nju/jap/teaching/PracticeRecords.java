@@ -119,10 +119,113 @@ public class PracticeRecords {
         return issues;
     }
 
+    private static String normalizeReportMode(String rawMode) {
+        if (rawMode == null) return "FULL_GRAPH";
+        return switch (rawMode.trim().toUpperCase(Locale.ROOT)) {
+            case "ELEMENT_QUIZ", "LABEL" -> "LABEL";
+            case "RELATION_PUZZLE", "RELATION" -> "RELATION";
+            case "SEGMENTATION" -> "SEGMENTATION";
+            default -> "FULL_GRAPH";
+        };
+    }
+
+    private static String normalizeWorkbenchMode(String rawMode) {
+        if (rawMode == null) return "FULL_GRAPH";
+        return switch (rawMode.trim().toUpperCase(Locale.ROOT)) {
+            case "ELEMENT_QUIZ", "LABEL" -> "ELEMENT_QUIZ";
+            case "RELATION_PUZZLE", "RELATION" -> "RELATION_PUZZLE";
+            case "SEGMENTATION" -> "SEGMENTATION";
+            default -> "FULL_GRAPH";
+        };
+    }
+
     public Map<String,Object> detail(User user,long id) {
-        var row=store.one("SELECT title,mode,version,submitted_at,answer_json,report_json FROM practice_attempt WHERE user_id=? AND id=?",user.id,id);
-        row.put("answer",store.map(row.remove("answerJson")));
-        row.put("report",store.map(row.remove("reportJson")));
+        var row=store.one("""
+            SELECT p.id, p.user_id, p.material_id, p.mode, p.title, p.version, p.body,
+                   p.standard_json, p.answer_json, p.report_json, p.total_score,
+                   p.label_score, p.relation_score, p.segment_score, p.submitted_at,
+                   m.published, m.archived
+              FROM practice_attempt p
+              LEFT JOIN teaching_material m ON m.id = p.material_id
+             WHERE p.id = ?
+            """, id);
+        if (!teacher(user) && num(row.get("userId")) != user.id) {
+            throw error(403, "无权查看他人练习报告");
+        }
+        String rawMode = str(row, "mode");
+        var history = store.list("""
+            SELECT id, version, total_score, submitted_at
+              FROM practice_attempt
+             WHERE user_id = ? AND material_id = ? AND mode = ?
+             ORDER BY version ASC, id ASC
+            """, row.get("userId"), row.get("materialId"), rawMode);
+        row.put("origin", "MATERIAL");
+        row.put("rawMode", normalizeWorkbenchMode(rawMode));
+        row.put("mode", normalizeReportMode(rawMode));
+        row.put("caseTitle", row.get("title"));
+        row.put("standard", store.map(row.remove("standardJson")));
+        row.put("answer", store.map(row.remove("answerJson")));
+        row.put("report", store.map(row.remove("reportJson")));
+        row.put("versionHistory", history);
+        boolean available = row.get("published") == null || (yes(row.get("published")) && !yes(row.get("archived")));
+        row.put("allowRetry", available);
+        row.put("overdue", false);
+        row.put("archived", false);
+        row.remove("published");
+        return row;
+    }
+
+    public Map<String,Object> trainingDetail(User user, long attemptId) {
+        var row = store.one("""
+            SELECT a.id, a.user_id, a.case_code, a.training_mode, a.attempt_no AS version,
+                   a.total_score, a.element_score AS label_score, a.relation_score,
+                   a.structure_score AS segment_score, a.teacher_comment, a.submitted_at,
+                   a.student_payload_json AS answer_json, a.diff_report_json AS report_json,
+                   g.title, g.extracted_text AS body,
+                   COALESCE(NULLIF(TRIM(u.real_name), ''), u.username) AS student_name
+              FROM training_attempt a
+              %s
+              JOIN global_document g ON g.id = m.global_doc_id
+              LEFT JOIN sys_user u ON u.id = a.user_id
+             WHERE a.id = ?
+            """.formatted(TrainingService.ATTEMPT_CASE_JOIN), attemptId);
+        if (!teacher(user) && num(row.get("userId")) != user.id) {
+            throw error(403, "无权查看他人练习报告");
+        }
+        String rawMode = str(row, "trainingMode");
+        String caseCode = str(row, "caseCode");
+        var history = store.list("""
+            SELECT id, attempt_no AS version, total_score, submitted_at
+              FROM training_attempt
+             WHERE user_id = ? AND case_code = ? AND training_mode = ?
+             ORDER BY attempt_no ASC, id ASC
+            """, row.get("userId"), caseCode, rawMode);
+        var rawReport = store.map(row.remove("reportJson"));
+        var answer = store.map(row.remove("answerJson"));
+        var standard = training.reviewStandard(caseCode);
+        var issues = num(row.get("totalScore")) == 100
+                ? List.<Map<String, Object>>of()
+                : legacyIssues(rawReport, rawMode);
+        Map<String, Object> report = new LinkedHashMap<>();
+        report.put("totalScore", row.get("totalScore"));
+        report.put("issues", issues);
+        report.put("rule", switch (normalizeReportMode(rawMode)) {
+            case "LABEL" -> "自主练习（要素定性）：按标准要素标签一致率评分";
+            case "RELATION" -> "自主练习（论证连线）：按论证关系类型与连线结构评分";
+            default -> "自主练习（综合解构）：按命题切分、要素定性与论证关系综合评分";
+        });
+        row.put("origin", "TRAINING");
+        row.put("rawMode", normalizeWorkbenchMode(rawMode));
+        row.put("mode", normalizeReportMode(rawMode));
+        row.put("caseTitle", row.get("title"));
+        row.put("standard", standard);
+        row.put("answer", answer);
+        row.put("report", report);
+        row.put("versionHistory", history);
+        row.put("allowRetry", true);
+        row.put("overdue", false);
+        row.put("archived", false);
+        row.remove("trainingMode");
         return row;
     }
 
