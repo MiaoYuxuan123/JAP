@@ -10,7 +10,9 @@ const props = defineProps({
   previous: { type: Object, required: true },
   current: { type: Object, required: true },
   issues: { type: Array, required: true },
-  endpointPrefix: { type: String, default: '/teaching/submissions/' }
+  endpointPrefix: { type: String, default: '/teaching/submissions/' },
+  routePrefix: { type: String, default: '/learning/submissions/' },
+  compact: { type: Boolean, default: false }
 })
 const emit = defineEmits(['locate'])
 const before = ref(null)
@@ -75,7 +77,7 @@ const selected = computed(() => groups.value.find(g => g.label === filter.value)
 </script>
 
 <template>
-  <section class="changes" aria-label="前后版本错漏对比">
+  <section class="changes" :class="{ 'is-compact': compact }" aria-label="前后版本错漏对比">
     <div class="summary">
       <strong>错漏变化 · V{{ previous.version }} → V{{ current.version }}</strong>
       <span v-if="failed" role="alert">上版答卷加载失败 <el-button link type="primary" @click="load">重试</el-button></span>
@@ -88,7 +90,7 @@ const selected = computed(() => groups.value.find(g => g.label === filter.value)
     <div v-if="selected" class="rows">
       <div v-for="row in selected.rows" :key="row.item.uid" class="row">
         <span><b>{{ row.item.categoryLabel }}</b> · {{ row.previous ? row.previous.shortBadge + ' → ' : '' }}{{ row.item.shortBadge }} · {{ row.item.preview }}</span>
-        <RouterLink v-if="selected.old" :to="{ path: '/learning/submissions/' + previous.id, query: { ...reportContext(route.query), issueKey: row.item.rawKeys[0] } }">查看上版</RouterLink>
+        <RouterLink v-if="selected.old" :to="{ path: routePrefix + previous.id, query: { ...reportContext(route.query), issueKey: row.item.rawKeys[0] } }">查看上版</RouterLink>
         <button v-else type="button" @click="emit('locate', row.item)">查看本版</button>
       </div>
     </div>
@@ -97,9 +99,12 @@ const selected = computed(() => groups.value.find(g => g.label === filter.value)
 
 <style scoped>
 .changes { background: white; border: 1px solid #dce3ec; border-radius: 14px; padding: 12px 16px; color: #334155; font-size: 14px; }
+.changes.is-compact { background: transparent; border: 0; border-radius: 0; padding: 2px; font-size: 13px; }
+.changes.is-compact .summary { gap: 8px; }
+.changes.is-compact .summary strong { flex-basis: 100%; margin-right: 0; font-size: 13.5px; color: #202124; }
 .summary, .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .summary strong { margin-right: auto; }
-button, a { color: #1558bd; cursor: pointer; border: none; border-radius: 16px; background: #edf4ff; font: inherit; padding: 6px 12px; }
+button, a { color: #1558bd; cursor: pointer; border: none; border-radius: 16px; background: #edf4ff; font: inherit; padding: 5px 11px; text-decoration: none; }
 button[aria-expanded=true] { background: #1558bd; color: white; }
 button:disabled { color: #526174; background: #f5f6f8; cursor: default; }
 .rows { max-height: 32vh; overflow: auto; margin-top: 10px; }

@@ -315,6 +315,101 @@ function findMatchingStudentRel(stdRel, studentRels, stuToStd, fixed) {
   }) || null
 }
 
+function describePropRoleInGraph(propId, standardRels) {
+  if (!propId || !Array.isArray(standardRels) || !standardRels.length) return ''
+  const notes = []
+  for (const r of standardRels) {
+    const members = r.members || []
+    const idx = members.indexOf(propId)
+    if (idx < 0) continue
+    const others = members.filter((id) => id !== propId)
+    const otherText = others.join('、')
+    if (r.type === 'S') {
+      if (idx === 0 && others.length) notes.push(`作为前提支持（S）${otherText}`)
+      else if (others.length) notes.push(`作为结论由 ${otherText} 支持（S）得出`)
+    } else if (r.type === 'A') {
+      if (idx === 0 && others.length) notes.push(`用于反驳（A）${otherText}`)
+      else if (others.length) notes.push(`被 ${otherText} 反驳（A）`)
+    } else if (r.type === 'M') {
+      if (idx === 0 && others.length) notes.push(`作为事实要件与 ${otherText} 构成匹配（M）`)
+      else if (others.length) notes.push(`作为规范要件被 ${otherText} 匹配（M）`)
+    } else if (r.type === 'J' && others.length) {
+      notes.push(`与 ${otherText} 组合（J）构成完整前提`)
+    } else if (r.type === 'I' && others.length) {
+      notes.push(`与 ${otherText} 构成同一（I）`)
+    }
+    if (notes.length >= 2) break
+  }
+  return notes.length ? `在标准论证链中，该句${notes.join('，并')}，漏划会导致推理依据不完整。` : ''
+}
+
+function buildMissedExplanation(stdProp, text, standardRels) {
+  if (stdProp?.rationale) return String(stdProp.rationale)
+  if (stdProp?.explanation) return String(stdProp.explanation)
+  const parts = []
+  if (stdProp?.tag) {
+    const desc = TAG_DESCRIPTIONS[stdProp.tag]
+    parts.push(`该句属于「${formatTagName(stdProp.tag)}」${desc ? `（${desc}）` : ''}。`)
+  }
+  const graphNote = describePropRoleInGraph(stdProp?.propId, standardRels)
+  if (graphNote) {
+    parts.push(graphNote)
+  } else if (!parts.length) {
+    parts.push('该句承担本案裁判说理中的独立论证环节，参考标准将其作为单独命题。')
+  }
+  return parts.join('')
+}
+
+function buildExtraExplanation(stuProp, text, standardProps) {
+  const overlapStd = stuProp
+    ? standardProps.find((std) => spanIoU(stuProp, std) > 0)
+    : null
+  if (overlapStd) {
+    return `该片段与标准命题 ${overlapStd.propId} 部分重叠，可能将同一完整命题拆成了多段，或与相邻句子产生了跨句切分。`
+  }
+  const procedural = String(text || '').match(/(原告诉称|被告辩称|经审理查明|本院经审理认定事实如下|本院认为|综上所述|据此|依照.*判决如下)/)
+  if (procedural) {
+    return `「${procedural[1]}」属于裁判文书的程序性引导或过渡表述，本身不构成独立的实质论证命题。`
+  }
+  return '该段文字属于案情背景或过程性叙述，未参与本案核心论证推理，参考标准未将其切分为独立命题。'
+}
+
+function buildRelationAdvice(subkind, stdRel, stuRel, stuText, stdText) {
+  const stdType = stdRel?.type || ''
+  const stuType = stuRel?.type || ''
+  const stdName = stdType ? `${relationLabels[stdType] || stdType}（${stdType}）` : (stdText || '')
+  const stuName = stuType ? `${relationLabels[stuType] || stuType}（${stuType}）` : (stuText || '')
+  const stdDesc = RELATION_DESCRIPTIONS[stdType] || ''
+  const stuDesc = RELATION_DESCRIPTIONS[stuType] || ''
+  const stdMembers = stdRel?.members || []
+
+  if (subkind === 'missed') {
+    if (isDirectedRelationType(stdType) && stdMembers.length === 2) {
+      return `标准论证中 ${stdMembers[0]} 指向 ${stdMembers[1]}，构成「${stdName}」${stdDesc ? `（${stdDesc}）` : ''}。`
+    }
+    return `标准论证中 ${stdMembers.join('、') || '这些命题'} 之间构成「${stdName}」${stdDesc ? `（${stdDesc}）` : ''}。`
+  }
+  if (subkind === 'wrong-direction') {
+    if (stdMembers.length === 2) {
+      if (stdType === 'M') {
+        return `关系类型「${stdName}」判断正确，但方向写反：应由事实要件 ${stdMembers[0]} 指向规范要件 ${stdMembers[1]}。`
+      }
+      if (stdType === 'A') {
+        return `关系类型「${stdName}」判断正确，但方向写反：应由反驳方 ${stdMembers[0]} 指向被反驳主张 ${stdMembers[1]}。`
+      }
+      return `关系类型「${stdName}」判断正确，但方向写反：应由前提 ${stdMembers[0]} 指向结论 ${stdMembers[1]}。`
+    }
+    return `关系类型「${stdName}」判断正确，但前提与结论的先后方向颠倒。`
+  }
+  if (subkind === 'wrong-type') {
+    if (stuDesc && stdDesc) {
+      return `「${stuName}」用于${stuDesc}；而此处应为「${stdName}」，用于${stdDesc}。`
+    }
+    return `你将该组命题标记为「${stuName}」，但此处在论证逻辑上应为「${stdName}」${stdDesc ? `（${stdDesc}）` : ''}。`
+  }
+  return `标准论证中该组命题之间不存在直接的「${stuName}」关系，属于多余连线。`
+}
+
 /**
  * 统一诊断归并引擎：批改报告与错题复习共用此规则，保证错题口径与数量 100% 一致。
  */
@@ -412,6 +507,7 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
     const propId = ms.key.replace(/^SEG-/, '')
     const stdProp = stdById.get(propId)
     const text = stdProp?.text || String(ms.item.expectedAnswer || ms.item.prompt || '')
+    const missedExplanation = buildMissedExplanation(stdProp, text, standardRels)
     result.push({
       uid: ms.key,
       diagnosticKey: ms.key,
@@ -423,9 +519,9 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
       shortBadge: `遗漏 ${propId}${stdProp?.tag ? ` · ${formatTagShort(stdProp.tag)}` : ''}`,
       preview: text,
       headline: `${propId} · 遗漏标准命题`,
-      conciseReason: `参考标准将该句作为独立命题${stdProp?.tag ? `（${formatTagName(stdProp.tag)}）` : ''}，本次作答未覆盖。`,
+      conciseReason: missedExplanation,
       scoringBasis: '该标准命题在你的切分结果中未找到重合片段。',
-      advice: '请结合上下文确认该句在裁判说理中的独立作用，订正时补充划出。',
+      advice: missedExplanation,
       stdProp,
       excerpt: stdProp ? buildExcerpt(body, stdProp.startPos, stdProp.endPos) : null,
       targetPropId: propId,
@@ -445,6 +541,7 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
     const propId = ex.key.replace(/^SEG-EXTRA-/, '')
     const stuProp = stuById.get(propId)
     const text = stuProp?.text || String(ex.item.studentAnswer || ex.item.prompt || '')
+    const extraExplanation = buildExtraExplanation(stuProp, text, standardProps)
     result.push({
       uid: ex.key,
       diagnosticKey: ex.key,
@@ -456,9 +553,9 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
       shortBadge: `多余片段 ${propId}`,
       preview: text,
       headline: `${propId} · 多余切割片段`,
-      conciseReason: '该段文字在标准答案中属于背景叙述或非核心说理，不作为独立命题。',
+      conciseReason: extraExplanation,
       scoringBasis: '该切分片段未与任何标准命题重合。',
-      advice: '订正时直接移除该多余切分即可，避免把纯过程性叙述切为独立命题。',
+      advice: extraExplanation,
       stuProp,
       excerpt: stuProp ? buildExcerpt(body, stuProp.startPos, stuProp.endPos) : null,
       targetPropId: propId,
@@ -603,20 +700,15 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
       else relationSubkind = 'wrong-type'
     }
 
-    const relName = stdRel?.type ? `${relationLabels[stdRel.type] || stdRel.type}（${stdRel.type}）` : ''
-    const stuRelName = stuRel?.type ? `${relationLabels[stuRel.type] || stuRel.type}（${stuRel.type}）` : ''
     let headline = `${relId} · 逻辑关系偏差`
-    let advice = ''
     if (relationSubkind === 'missed') {
       headline = `${relId} · 遗漏${stdRel?.type ? (relationLabels[stdRel.type] || '') : ''}推理关系`
-      advice = `参考图谱中这些命题之间存在「${relName}」关系，请对照下方微图谱中的连线方向，在订正时补齐该条关系。`
     } else if (relationSubkind === 'wrong-direction') {
       headline = `${relId} · 推理箭头方向颠倒`
-      advice = `关系类型判断正确（均为${relName}），但前提与结论（或要件对应）的顺序写反了。请核对箭头起点与终点。`
     } else {
       headline = `${relId} · 逻辑关系类型错误`
-      advice = `你将该组命题标记为「${stuRelName || stuText}」，但参考标准应为「${relName || stdText}」。请结合命题间的论证作用重新辨析。`
     }
+    const advice = buildRelationAdvice(relationSubkind, stdRel, stuRel, stuText, stdText)
 
     const summaryText = members.length
       ? members.map((m) => `${m.propId}「${m.text.slice(0, 14)}${m.text.length > 14 ? '…' : ''}」`).join(' → ')
@@ -699,11 +791,10 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
     const firstProp = members[0] || null
     const stuText = formatRelExpr(item.studentAnswer)
     const stdText = formatRelExpr(item.expectedAnswer)
-    const stuRelName = stuRel?.type ? `${relationLabels[stuRel.type] || stuRel.type}（${stuRel.type}）` : ''
     const summaryText = members.length
       ? members.map((m) => `${m.propId}「${m.text.slice(0, 14)}${m.text.length > 14 ? '…' : ''}」`).join(' → ')
       : String(item.prompt || relId)
-    const advice = `你建立的「${stuRelName || stuText}」在参考图谱中不存在。请检查两端命题是否真正构成直接推理，订正时可删除该连线。`
+    const advice = buildRelationAdvice('extra', null, stuRel, stuText, stdText)
     const miniGraph = {
       subkind: 'extra',
       members: members.map((m) => ({

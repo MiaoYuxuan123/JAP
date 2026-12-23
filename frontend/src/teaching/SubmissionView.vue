@@ -5,13 +5,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  FileText,
   GitBranch,
-  ListChecks,
-  MapPin,
+  History,
+  Link2,
   MessageSquareText,
   RotateCcw,
   Sparkles
@@ -19,15 +20,13 @@ import {
 import client from '../api/client'
 import GraphCanvas from '../components/GraphCanvas.vue'
 import CommentEditor from './CommentEditor.vue'
-import VersionChanges from './VersionChanges.vue'
 import MiniRelationGraph from './MiniRelationGraph.vue'
-import { isTeacher, useRequest, formatTime, modeLabels } from './shared'
+import { isTeacher, useRequest, modeLabels } from './shared'
 import {
   buildSmartDiagnostics,
   formatTagName,
-  formatTagShort,
-  toneClass,
-  spanIoU
+  spanIoU,
+  toneClass
 } from './diagnosticEngine'
 
 const route = useRoute()
@@ -37,28 +36,13 @@ const teacher = isTeacher()
 const { busy, error, run } = useRequest()
 
 const data = ref(null)
-const activeTab = ref('issues') // 'issues' | 'standard' | 'graph'
-const graphLayout = ref('split')
+const activeTab = ref('props') // 'props' | 'relations' | 'graph'
 const selectedUid = ref('')
 const focusStudentRelId = ref('')
 const focusGoldRelId = ref('')
 
-const paperDrawer = ref(false)
-const paperSource = ref('standard')
-const paperBodyRef = ref(null)
-const highlightedPropId = ref('')
 const commentExpanded = ref(false)
 const commentBanner = ref(null)
-const previousVersion = computed(() => {
-  const list = sortedVersions.value
-  return list[list.findIndex(v => String(v.id) === String(data.value?.id)) - 1]
-})
-async function locateChange(item) {
-  activeTab.value = 'issues'
-  selectedUid.value = item.uid
-  await nextTick()
-  detailPane.value?.scrollIntoView({ block: 'nearest' })
-}
 
 const trainModeMap = {
   LABEL: 'ELEMENT_QUIZ',
@@ -80,20 +64,9 @@ const showGraphTab = computed(() => {
 const sortedVersions = computed(() =>
   [...(data.value?.versionHistory || [])]
     .sort((a, b) => Number(a.version || 0) - Number(b.version || 0))
-    .map((v, idx, arr) => {
-      const prev = idx > 0 ? arr[idx - 1] : null
-      const delta = prev ? Number(v.totalScore || 0) - Number(prev.totalScore || 0) : null
-      return { ...v, delta, prevVersion: prev?.version ?? null }
-    })
 )
 
-const currentVersionDelta = computed(() => {
-  const cur = data.value
-  if (!cur) return null
-  const hit = sortedVersions.value.find((v) => String(v.id) === String(cur.id))
-  if (!hit || hit.delta === null) return null
-  return { prevVersion: hit.prevVersion, delta: hit.delta }
-})
+const versionMenuItems = computed(() => [...sortedVersions.value].reverse())
 
 const reportKind = computed(() => {
   if (route.path.startsWith('/learning/practice-reports/')) return 'materialPractice'
@@ -131,12 +104,22 @@ const smartIssues = computed(() => {
   })
 })
 
+const propIssues = computed(() => smartIssues.value.filter((i) => !i.isRel))
+const relIssues = computed(() => smartIssues.value.filter((i) => i.isRel))
+
+const showPropsTab = computed(() => (data.value?.mode || 'FULL_GRAPH') !== 'RELATION' || propIssues.value.length > 0)
+const showRelTab = computed(() => relIssues.value.length > 0 || ((data.value?.mode || 'FULL_GRAPH') === 'RELATION' && !propIssues.value.length))
+
+const activeTabIssues = computed(() => (activeTab.value === 'relations' ? relIssues.value : propIssues.value))
+
 const selectedIndex = computed(() => {
-  const idx = smartIssues.value.findIndex((i) => i.uid === selectedUid.value)
+  const list = activeTabIssues.value
+  if (!list.length) return 0
+  const idx = list.findIndex((i) => i.uid === selectedUid.value)
   return idx >= 0 ? idx : 0
 })
 
-const selectedItem = computed(() => smartIssues.value[selectedIndex.value] || null)
+const selectedItem = computed(() => activeTabIssues.value[selectedIndex.value] || null)
 
 watch(smartIssues, (list) => {
   if (!list.length) {
@@ -149,93 +132,24 @@ watch(smartIssues, (list) => {
 })
 
 function stepIssue(delta) {
-  const list = smartIssues.value
+  const list = activeTabIssues.value
   if (!list.length) return
   const next = (selectedIndex.value + delta + list.length) % list.length
   selectedUid.value = list[next].uid
 }
 
-// Tab 2：标准标注全览对照（两阶段全局最优匹配：优先 IoU>=0.8，再匹配剩余边界偏差，与后端评分器一致）
-const standardComparisonRows = computed(() => {
-  const mode = data.value?.mode || 'FULL_GRAPH'
-  const fixed = mode === 'LABEL' || mode === 'RELATION'
-  const matchedByStdIdx = new Map()
-  const usedStuIds = new Set()
-
-  if (fixed) {
-    standardProps.value.forEach((std, stdIdx) => {
-      const stu = studentProps.value.find((p) => p.propId === std.propId) || null
-      if (stu) {
-        matchedByStdIdx.set(stdIdx, { stu, iou: 1 })
-        usedStuIds.add(stu.propId)
-      }
-    })
-  } else {
-    const candidates = []
-    standardProps.value.forEach((std, stdIdx) => {
-      studentProps.value.forEach((stu, stuIdx) => {
-        const iou = spanIoU(stu, std)
-        if (iou > 0) candidates.push({ stdIdx, stuIdx, stu, iou })
-      })
-    })
-    const sortByIou = (a, b) => (b.iou - a.iou) || (a.stdIdx - b.stdIdx) || (a.stuIdx - b.stuIdx)
-
-    // 第一阶段：优先完成达到评分阈值（IoU >= 0.8）的全局最优匹配
-    const strongPairs = candidates.filter((c) => c.iou >= 0.8).sort(sortByIou)
-    for (const pair of strongPairs) {
-      if (matchedByStdIdx.has(pair.stdIdx) || usedStuIds.has(pair.stu.propId)) continue
-      matchedByStdIdx.set(pair.stdIdx, { stu: pair.stu, iou: pair.iou })
-      usedStuIds.add(pair.stu.propId)
-    }
-
-    // 第二阶段：仅在剩余未匹配命题中寻找边界偏差对照
-    const weakPairs = candidates.filter((c) => c.iou < 0.8).sort(sortByIou)
-    for (const pair of weakPairs) {
-      if (matchedByStdIdx.has(pair.stdIdx) || usedStuIds.has(pair.stu.propId)) continue
-      matchedByStdIdx.set(pair.stdIdx, { stu: pair.stu, iou: pair.iou })
-      usedStuIds.add(pair.stu.propId)
-    }
+async function switchTab(tab) {
+  activeTab.value = tab
+  if (tab === 'props' && propIssues.value.length && !propIssues.value.some((i) => i.uid === selectedUid.value)) {
+    selectedUid.value = propIssues.value[0].uid
+  } else if (tab === 'relations' && relIssues.value.length && !relIssues.value.some((i) => i.uid === selectedUid.value)) {
+    selectedUid.value = relIssues.value[0].uid
   }
-
-  const rows = standardProps.value.map((std, stdIdx) => {
-    const hit = matchedByStdIdx.get(stdIdx)
-    const matchedStu = hit?.stu || null
-    const bestIou = hit?.iou || 0
-
-    let status = 'missed'
-    let statusText = '未划出（遗漏）'
-    if (matchedStu && bestIou >= 0.8) {
-      if (mode === 'SEGMENTATION' || mode === 'RELATION') {
-        status = 'ok'
-        statusText = '切割正确 ✓'
-      } else if (matchedStu.tag === std.tag) {
-        status = 'ok'
-        statusText = '切分与定性均正确 ✓'
-      } else {
-        status = 'label-wrong'
-        statusText = `标签选为：${formatTagName(matchedStu.tag)}`
-      }
-    } else if (matchedStu && bestIou > 0) {
-      status = 'boundary'
-      statusText = `边界划偏（重合 ${Math.round(bestIou * 100)}%）`
-    }
-
-    return {
-      std,
-      stu: matchedStu,
-      iouPct: Math.round(bestIou * 100),
-      status,
-      statusText
-    }
-  })
-
-  const extraStu = fixed ? [] : studentProps.value.filter((p) => !usedStuIds.has(p.propId))
-  return { rows, extraStu }
-})
-
-const relationIssues = computed(() =>
-  smartIssues.value.filter((i) => i.isRel)
-)
+  if (tab === 'props') {
+    await nextTick()
+    centerDiagPaperHighlight()
+  }
+}
 
 const latest = computed(() => sortedVersions.value.at(-1))
 const state = computed(() => reportState({
@@ -252,17 +166,205 @@ const revisionReason = computed(() => {
   return ''
 })
 
+const diagPaperRef = ref(null)
+const paperViewMode = ref('standard') // 'standard' | 'answer'
+
+function issueChipLabel(item) {
+  if (!item) return { id: '', status: '', tone: 'warn' }
+  if (item.isRel) {
+    const status = item.isExtra
+      ? '多余'
+      : item.relationSubkind === 'wrong-direction'
+        ? '方向反'
+        : item.relationSubkind === 'wrong-type'
+          ? '类型错'
+          : '遗漏'
+    const tone = item.relationSubkind === 'missed' ? 'warn' : 'danger'
+    return { id: item.relId || '关系', status, tone }
+  }
+  const id = item.targetPropId || item.stdProp?.propId || item.stuProp?.propId || '要素'
+  const statusMap = {
+    boundary: '边界偏',
+    missed: '遗漏',
+    extra: '多余',
+    label: item.topic === 'source' ? '法源错' : '标签错'
+  }
+  const tone = item.category === 'missed' || item.category === 'extra' ? 'danger' : 'warn'
+  return { id, status: statusMap[item.category] || item.categoryLabel || '差异', tone }
+}
+
+function formatCompactRel(rel, fallback = '') {
+  if (rel?.type && Array.isArray(rel.members) && rel.members.length) {
+    return `${rel.type}(${rel.members.join(', ')})`
+  }
+  const raw = String(fallback || '').trim()
+  if (!raw || raw === '遗漏' || raw === '未作答') return ''
+  return raw
+}
+
+function relationRowMeta(item) {
+  const chip = issueChipLabel(item)
+  const stuFormula = formatCompactRel(item.miniGraph?.studentRel, item.studentDisplay)
+  const stdFormula = formatCompactRel(item.miniGraph?.expectedRel, item.expectedDisplay)
+  const memberIds = (item.miniGraph?.members || []).map((m) => m.propId).filter(Boolean)
+  return { ...chip, stuFormula, stdFormula, memberIds }
+}
+
+// 当前选中关系所包含的所有要素完整原文（自动展开嵌套子关系中的每一条要素）
+const selectedRelMembers = computed(() => {
+  const item = selectedItem.value
+  if (!item?.isRel) return []
+  const raw = item.miniGraph?.members?.length ? item.miniGraph.members : (item.memberProps || [])
+  return raw.map((m) => ({
+    propId: m.propId || '',
+    tag: m.tag || '',
+    tagName: m.tag ? formatTagName(m.tag) : (m.tagLabel || ''),
+    text: m.text || ''
+  })).filter((m) => m.propId || m.text)
+})
+
+// 将要素错题同时映射到「参考标准」与「我的标注」两套切分，避免跨句交错覆盖冲突
+const propIssueLookup = computed(() => {
+  const byStdId = new Map()
+  const byStuId = new Map()
+  const add = (map, id, item) => {
+    if (!id) return
+    if (!map.has(id)) map.set(id, [])
+    map.get(id).push(item)
+  }
+
+  const mode = data.value?.mode || 'FULL_GRAPH'
+  const fixed = mode === 'LABEL' || mode === 'RELATION'
+
+  for (const item of propIssues.value) {
+    if (item.category === 'extra') {
+      add(byStuId, item.stuProp?.propId || item.targetPropId, item)
+      continue
+    }
+    const stdId = item.stdProp?.propId || item.targetPropId
+    add(byStdId, stdId, item)
+
+    if (item.stuProp?.propId) {
+      add(byStuId, item.stuProp.propId, item)
+    } else if (item.category === 'label' && item.stdProp) {
+      let matchedStu = fixed
+        ? studentProps.value.find((p) => p.propId === stdId) || null
+        : null
+      if (!matchedStu) {
+        let bestIou = 0
+        for (const p of studentProps.value) {
+          const iou = spanIoU(p, item.stdProp)
+          if (iou > bestIou) {
+            bestIou = iou
+            matchedStu = p
+          }
+        }
+        if (bestIou < 0.5) matchedStu = null
+      }
+      if (matchedStu) add(byStuId, matchedStu.propId, item)
+    }
+  }
+  return { byStdId, byStuId }
+})
+
+// 左侧原文语境渲染分段：按「参考标准」或「我的标注」单一来源干净渲染（无交错覆盖），正确项弱化，错题醒目高亮
+const diagPaperSegments = computed(() => {
+  const text = data.value?.body || ''
+  if (!text) return []
+
+  const isAnswerView = paperViewMode.value === 'answer'
+  const sourceProps = isAnswerView ? studentProps.value : standardProps.value
+  const issueMap = isAnswerView ? propIssueLookup.value.byStuId : propIssueLookup.value.byStdId
+  const currentUid = selectedItem.value?.uid || ''
+
+  const items = []
+  for (const p of sourceProps) {
+    if (typeof p.startPos !== 'number' || typeof p.endPos !== 'number' || p.endPos <= p.startPos) continue
+    const issues = issueMap.get(p.propId) || []
+    const activeIssue = issues.find((i) => i.uid === currentUid) || null
+    items.push({
+      prop: p,
+      issues,
+      issue: activeIssue || issues[0] || null,
+      isActive: Boolean(activeIssue)
+    })
+  }
+
+  items.sort((a, b) => a.prop.startPos - b.prop.startPos)
+  const out = []
+  let cursor = 0
+  for (const entry of items) {
+    const start = Math.max(cursor, Math.min(text.length, entry.prop.startPos))
+    const end = Math.max(start, Math.min(text.length, entry.prop.endPos))
+    if (start > cursor) out.push({ type: 'plain', text: text.slice(cursor, start) })
+    if (end > start) {
+      out.push({
+        type: 'mark',
+        text: text.slice(start, end),
+        prop: entry.prop,
+        issues: entry.issues,
+        issue: entry.issue,
+        isActive: entry.isActive
+      })
+    }
+    cursor = end
+  }
+  if (cursor < text.length) out.push({ type: 'plain', text: text.slice(cursor) })
+  return out
+})
+
+function selectPaperSegment(seg) {
+  if (!seg?.issues?.length) return
+  if (seg.issues.length > 1 && seg.isActive) {
+    const idx = seg.issues.findIndex((i) => i.uid === selectedItem.value?.uid)
+    selectIssue(seg.issues[(idx + 1) % seg.issues.length])
+    return
+  }
+  selectIssue(seg.issue || seg.issues[0])
+}
+
+function centerDiagPaperHighlight() {
+  const container = diagPaperRef.value
+  if (!container) return
+  const target = container.querySelector('.diag-paper-mark.is-active')
+  if (!target) return
+  const cRect = container.getBoundingClientRect()
+  const tRect = target.getBoundingClientRect()
+  const centerOffset = tRect.top - cRect.top + tRect.height / 2
+  const desired = container.scrollTop + centerOffset - container.clientHeight / 2
+  const maxTop = Math.max(0, container.scrollHeight - container.clientHeight)
+  const clamped = Math.max(0, Math.min(desired, maxTop))
+  if (typeof container.scrollTo === 'function') {
+    container.scrollTo({ top: clamped, behavior: 'smooth' })
+  } else {
+    container.scrollTop = clamped
+  }
+}
+
 const detailPane = ref(null)
 const detailScroll = ref(null)
 const issueList = ref(null)
-watch(selectedItem, async () => {
+watch(selectedItem, async (nextItem) => {
+  if (activeTab.value === 'props' && nextItem && !nextItem.isRel) {
+    if (nextItem.category === 'extra') paperViewMode.value = 'answer'
+    else if (nextItem.category === 'missed') paperViewMode.value = 'standard'
+  }
   await nextTick()
   if (detailScroll.value) detailScroll.value.scrollTop = 0
+  if (activeTab.value === 'props') {
+    centerDiagPaperHighlight()
+  }
   const list = issueList.value
   const row = list?.querySelector('.active')
   if (!row) return
   const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top
   if (top < 0 || top + row.offsetHeight > list.clientHeight) list.scrollTop += top
+})
+
+watch(paperViewMode, async () => {
+  if (activeTab.value !== 'props') return
+  await nextTick()
+  centerDiagPaperHighlight()
 })
 
 function selectIssue(item) {
@@ -276,40 +378,10 @@ const selectedActions = computed(() => {
   const item = selectedItem.value
   if (!item) return []
   const actions = []
-  if (['boundary', 'missed', 'extra', 'label'].includes(item.category)) {
-    actions.push({
-      key: 'locate',
-      label: '定位原文',
-      icon: MapPin,
-      primary: false,
-      run: () => locateInFullPaper(item.targetPropId, item.sourceKind)
-    })
-  } else if (item.isRel) {
-    if (showGraphTab.value) {
-      actions.push({
-        key: 'graph',
-        label: '在完整图谱中查看',
-        icon: GitBranch,
-        primary: false,
-        run: () => jumpToGraphForIssue(item)
-      })
-    }
-    if (item.targetPropId) {
-      actions.push({
-        key: 'locate',
-        label: '定位原文',
-        icon: MapPin,
-        primary: false,
-        run: () => locateInFullPaper(item.targetPropId, item.sourceKind)
-      })
-    }
-  } else {
-    return actions
-  }
   if (state.value.canRevise) {
     actions.push({
       key: 'revise',
-      label: '订正这一项',
+      label: '去订正',
       icon: RotateCcw,
       primary: true,
       run: () => goRevise(item)
@@ -381,7 +453,6 @@ function goBack() {
 
 const focusRequest = ref(0)
 function jumpToGraphForIssue(item) {
-  graphLayout.value = 'split'
   focusRequest.value++
   if (item?.relId) {
     if (item.isExtra) {
@@ -396,69 +467,11 @@ function jumpToGraphForIssue(item) {
   activeTab.value = 'graph'
 }
 
-const paperAnchor = ref(null)
-function locateInFullPaper(propId, source = 'standard') {
-  paperSource.value = source
-  highlightedPropId.value = propId || ''
-  paperAnchor.value = activePaperProps.value.find(p => p.propId === propId)
-  paperDrawer.value = true
-}
-
-function scrollPaper() {
-  const body = paperBodyRef.value
-  if (!body) return
-  const target = body.querySelector('.is-focused')
-  if (target) target.scrollIntoView({ block: 'center' })
-  else if (!paperAnchor.value) body.scrollTop = 0
-}
-
-async function switchPaper(source) {
-  if (source === paperSource.value) return
-  paperSource.value = source
-  const anchor = paperAnchor.value
-  if (!anchor) return
-  // 两份标注的编号可能不同，按原文重叠范围定位。
-  let overlap = 0
-  highlightedPropId.value = ''
-  for (const p of activePaperProps.value) {
-    const size = Math.min(p.endPos, anchor.endPos) - Math.max(p.startPos, anchor.startPos)
-    if (size > overlap) {
-      overlap = size
-      highlightedPropId.value = p.propId
-    }
-  }
-  await nextTick()
-  scrollPaper()
-}
-
-const activePaperProps = computed(() => (paperSource.value === 'answer' ? studentProps.value : standardProps.value))
-
-const paperSegments = computed(() => {
-  const text = data.value?.body || ''
-  if (!text) return []
-  const sorted = [...activePaperProps.value]
-    .filter((p) => typeof p.startPos === 'number' && typeof p.endPos === 'number' && p.endPos > p.startPos)
-    .sort((a, b) => a.startPos - b.startPos)
-  const out = []
-  let cursor = 0
-  for (const p of sorted) {
-    const start = Math.max(cursor, Math.min(text.length, p.startPos))
-    const end = Math.max(start, Math.min(text.length, p.endPos))
-    if (start > cursor) out.push({ type: 'plain', text: text.slice(cursor, start) })
-    if (end > start) out.push({ type: 'prop', text: text.slice(start, end), prop: p })
-    cursor = end
-  }
-  if (cursor < text.length) out.push({ type: 'plain', text: text.slice(cursor) })
-  return out
-})
-
 async function load() {
   focusStudentRelId.value = ''
   focusGoldRelId.value = ''
-  highlightedPropId.value = ''
   await run(async () => {
     data.value = await client.get(`${reportApiPrefix.value}${reportId.value}`)
-    activeTab.value = 'issues'
   })
   if (data.value?.teacherComment && route.query.focus === 'comment') {
     commentExpanded.value = true
@@ -472,8 +485,16 @@ async function load() {
     const merged = typeof key === 'string' && key.startsWith('LABEL-')
       ? smartIssues.value.find(item => item.targetPropId === key.slice(6) && item.sourceKind === 'standard')
       : null
-    selectedUid.value = (match || merged || smartIssues.value[Number(route.query.index) - 1] || smartIssues.value[0]).uid
+    const target = match || merged || smartIssues.value[Number(route.query.index) - 1] || smartIssues.value[0]
+    activeTab.value = target?.isRel ? 'relations' : 'props'
+    paperViewMode.value = target?.category === 'extra' ? 'answer' : 'standard'
+    selectedUid.value = target.uid
     if (key && !match && !merged) ElMessage.info('该记录没有单独的诊断项，已打开完整报告。')
+    await nextTick()
+    if (!target?.isRel) centerDiagPaperHighlight()
+  } else {
+    activeTab.value = data.value?.mode === 'RELATION' ? 'relations' : 'props'
+    paperViewMode.value = 'standard'
   }
 }
 
@@ -481,176 +502,254 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="mf-task-hub sub-shell" v-loading="busy">
-    <p v-if="error" class="teaching-error" role="alert">{{ error }} <el-button v-if="!data" link type="primary" @click="load">重新加载</el-button></p>
+  <div class="sub-fullscreen-shell" v-loading="busy">
+    <p v-if="error" class="teaching-error sub-error-bar" role="alert">
+      {{ error }}
+      <el-button v-if="!data" link type="primary" @click="load">重新加载</el-button>
+    </p>
 
     <template v-if="data">
-      <!-- 1. 顶部双行结构化成绩与版本进步栏 -->
-      <header class="mf-task-banner sub-header-card">
-        <div class="sub-header-row-top">
-          <div class="sub-top-left">
-            <button type="button" class="mf-ghost-btn sub-back-pill" @click="goBack">
-              <ArrowLeft :size="15" /> {{ origin.label }}
-            </button>
-            <RouterLink v-if="teacher && !origin.to && route.query.issueKey" to="/teaching" class="report-home">返回教学概览</RouterLink>
-            <h1 class="sub-case-title">{{ data.title || '批改报告' }}</h1>
-          </div>
-
-          <div class="sub-top-actions">
-            <CommentEditor v-if="teacher && isClassroomSubmission" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
-            <button v-else-if="isHistory" type="button" class="mf-cta-btn sub-action-pill" @click="switchVersion(latest.id)">查看最新版本</button>
-            <button v-else-if="!teacher && isPracticeReport && state.canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise()">订正错题</button>
-            <button v-else-if="state.complete" type="button" class="mf-cta-btn sub-action-pill" @click="router.push('/learning/cases')">练习其他案例</button>
-          </div>
+      <!-- 1. 全屏极简单行顶栏：左（返回 + 标题 + 模式） | 右（版本下拉 + 得分 + 主操作） -->
+      <header class="sub-topbar">
+        <div class="sub-topbar-left">
+          <button type="button" class="mf-ghost-btn sub-back-pill" @click="goBack">
+            <ArrowLeft :size="15" /> {{ origin.label }}
+          </button>
+          <RouterLink v-if="teacher && !origin.to && route.query.issueKey" to="/teaching" class="report-home">返回教学概览</RouterLink>
+          <h1 class="sub-case-title" :title="data.title || '批改报告'">{{ data.title || '批改报告' }}</h1>
+          <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeLabels[data.mode] || data.mode }}</span>
+          <span v-if="teacher && (data.studentName || data.className)" class="sub-student-chip">
+            {{ data.studentName || '学生 #' + data.userId }}<template v-if="data.className"> · {{ data.className }}</template>
+          </span>
         </div>
 
-        <div class="sub-header-row-meta">
-          <div class="sub-meta-left">
-            <strong v-if="teacher && (data.studentName || data.className)">
-              {{ data.studentName || '学生 #' + data.userId }}<template v-if="data.className"> · {{ data.className }}</template>
-            </strong>
-            <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeLabels[data.mode] || data.mode }}</span>
-            <span class="sub-time">{{ formatTime(data.submittedAt) }}</span>
-
-            <template v-if="sortedVersions.length > 1">
-              <span class="meta-dot">·</span>
-              <div v-if="sortedVersions.length <= 3" class="ver-inline-list" role="group" aria-label="切换历史版本">
-                <button
-                  v-for="v in sortedVersions"
+        <div class="sub-topbar-right">
+          <el-dropdown
+            v-if="sortedVersions.length > 1"
+            trigger="click"
+            placement="bottom-end"
+            popper-class="sub-ver-popper"
+            @command="switchVersion"
+          >
+            <button type="button" class="ver-dropdown-trigger" aria-label="切换历史版本">
+              <History :size="14" class="ver-trigger-icon" />
+              <span class="ver-trigger-label">第 {{ data.version }} 版</span>
+              <span v-if="latest && String(latest.id) === String(data.id)" class="ver-latest-dot">最新</span>
+              <ChevronDown :size="14" class="ver-trigger-caret" />
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu class="ver-dropdown-menu">
+                <el-dropdown-item
+                  v-for="v in versionMenuItems"
                   :key="v.id"
-                  type="button"
-                  class="ver-mini-btn"
-                  :class="{ active: String(v.id) === String(data.id) }"
-                  @click="switchVersion(v.id)"
+                  :command="v.id"
+                  :class="{ 'is-current': String(v.id) === String(data.id) }"
                 >
-                  V{{ v.version }} · {{ v.totalScore }}分
-                </button>
-              </div>
-              <el-select
-                v-else
-                :model-value="data.id"
-                size="small"
-                class="ver-select"
-                aria-label="切换历史版本"
-                @change="switchVersion"
-              >
-                <el-option
-                  v-for="v in sortedVersions"
-                  :key="v.id"
-                  :value="v.id"
-                  :label="`V${v.version} · ${v.totalScore}分${v.delta > 0 ? ` (↑${v.delta})` : v.delta < 0 ? ` (↓${Math.abs(v.delta)})` : ''}`"
-                />
-              </el-select>
+                  <div class="ver-option-row">
+                    <div class="ver-option-left">
+                      <span class="ver-option-tag">V{{ v.version }}</span>
+                      <span v-if="latest && String(latest.id) === String(v.id)" class="ver-option-latest">最新</span>
+                    </div>
+                    <div class="ver-option-right">
+                      <span class="ver-option-score" :class="{ high: v.totalScore >= 85, warn: v.totalScore < 60 }">
+                        {{ v.totalScore }}分
+                      </span>
+                      <Check v-if="String(v.id) === String(data.id)" :size="14" class="ver-option-check" />
+                      <span v-else class="ver-option-check-spacer" />
+                    </div>
+                  </div>
+                </el-dropdown-item>
+              </el-dropdown-menu>
             </template>
-          </div>
+          </el-dropdown>
 
-          <div class="score-summary-box">
-            <span class="score-pill" :class="{ high: data.totalScore >= 85, warn: data.totalScore < 60 }">
-              <strong>{{ data.totalScore }}</strong><small>分</small>
-            </span>
-            <span
-              v-if="currentVersionDelta"
-              class="delta-pill"
-              :class="{ up: currentVersionDelta.delta > 0, down: currentVersionDelta.delta < 0 }"
-            >
-              较 V{{ currentVersionDelta.prevVersion }}
-              <template v-if="currentVersionDelta.delta > 0">↑ {{ currentVersionDelta.delta }} 分</template>
-              <template v-else-if="currentVersionDelta.delta < 0">↓ {{ Math.abs(currentVersionDelta.delta) }} 分</template>
-              <template v-else>持平</template>
-            </span>
-          </div>
+          <span class="score-readout" :class="{ high: data.totalScore >= 85, warn: data.totalScore < 60 }" aria-label="本次得分">
+            <strong>{{ data.totalScore }}</strong><small>分</small>
+          </span>
+
+          <CommentEditor v-if="teacher && isClassroomSubmission" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
+          <button v-else-if="isHistory" type="button" class="mf-cta-btn sub-action-pill" @click="switchVersion(latest.id)">查看最新版本</button>
+          <button v-else-if="!teacher && isPracticeReport && state.canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise()">订正错题</button>
+          <button v-else-if="state.complete" type="button" class="mf-cta-btn sub-action-pill" @click="router.push('/learning/cases')">练习其他案例</button>
         </div>
       </header>
 
-      <div v-if="isHistory" class="report-notice" role="status">
-        {{ state.notice }}
-        <el-button v-if="teacher" link type="primary" @click="switchVersion(latest.id)">查看最新版本</el-button>
-      </div>
-      <div v-else-if="!teacher && !state.complete && revisionReason" class="report-notice">{{ revisionReason }}</div>
-
-      <VersionChanges v-if="previousVersion" :previous="previousVersion" :current="data" :issues="smartIssues" :endpoint-prefix="reportApiPrefix" @locate="locateChange" />
-
-      <!-- 2. 三大清晰阅卷视角切换栏 -->
-      <div class="mf-quick-bar sub-nav-bar">
-        <div class="mf-lock-pills" role="group" aria-label="报告视图">
-          <button
-            type="button"
-            class="mf-lock-pill"
-            :class="{ active: activeTab === 'issues', 'is-urgent': smartIssues.length > 0 }"
-            :aria-pressed="activeTab === 'issues'" @click="activeTab = 'issues'"
-          >
-            <Sparkles :size="14" /> 错题诊断
-            <span class="mf-lock-count">{{ smartIssues.length }}</span>
-          </button>
-          <button
-            type="button"
-            class="mf-lock-pill"
-            :class="{ active: activeTab === 'standard' }"
-            :aria-pressed="activeTab === 'standard'" @click="activeTab = 'standard'"
-          >
-            <ListChecks :size="14" /> 标注对照
-            <span class="mf-lock-count">{{ standardProps.length }}</span>
-          </button>
-          <button
-            v-if="showGraphTab"
-            type="button"
-            class="mf-lock-pill"
-            :class="{ active: activeTab === 'graph' }"
-            :aria-pressed="activeTab === 'graph'" @click="activeTab = 'graph'"
-          >
-            <GitBranch :size="14" /> 图谱对比
-          </button>
+      <div class="sub-main-area">
+        <div v-if="isHistory" class="report-notice" role="status">
+          {{ state.notice }}
+          <el-button v-if="teacher" link type="primary" @click="switchVersion(latest.id)">查看最新版本</el-button>
         </div>
+        <div v-else-if="!teacher && !state.complete && revisionReason" class="report-notice">{{ revisionReason }}</div>
 
-        <div class="sub-nav-right">
-          <button
-            v-if="!teacher && !isHistory && !state.complete"
-            type="button"
-            class="mf-ghost-btn sub-nav-btn"
-            @click="router.push(isPracticeReport ? '/learning/mistakes?source=practice' : `/learning/mistakes?assignmentId=${data.assignmentId}`)"
-          >
-            错题复习
-          </button>
-          <button
-            type="button"
-            class="mf-ghost-btn sub-nav-btn"
-            @click="locateInFullPaper('', 'standard')"
-          >
-            <FileText :size="14" /> 查看原文
-          </button>
-        </div>
-      </div>
-
-      <!-- ==================== Tab 1：错漏智能诊断（智能归并边界偏差 + 字级 Diff + 法学人话语义） ==================== -->
-      <section v-if="activeTab === 'issues'" class="sub-workspace">
-        <div v-if="!smartIssues.length" class="hub-card perfect-state">
-          <CheckCircle2 :size="46" color="#1e8e3e" />
-          <h2>本次批改未发现错漏</h2>
-          <p class="muted">{{ data.report?.rule }}</p>
-          <div class="perfect-actions">
-            <button type="button" class="mf-ghost-btn" :aria-pressed="activeTab === 'standard'" @click="activeTab = 'standard'">查看标准标注对照</button>
-            <button v-if="showGraphTab" type="button" class="mf-cta-btn" :aria-pressed="activeTab === 'graph'" @click="activeTab = 'graph'">查看标准论证图谱 →</button>
+        <!-- 2. 主视角切换栏（要素诊断 / 关系诊断 / 图谱对比） -->
+        <div class="sub-view-bar">
+          <div class="mf-lock-pills" role="group" aria-label="报告视图">
+            <button
+              v-if="showPropsTab"
+              type="button"
+              class="mf-lock-pill"
+              :class="{ active: activeTab === 'props', 'is-urgent': propIssues.length > 0 }"
+              :aria-pressed="activeTab === 'props'"
+              @click="switchTab('props')"
+            >
+              <Sparkles :size="14" /> 要素诊断
+              <span class="mf-lock-count">{{ propIssues.length }}</span>
+            </button>
+            <button
+              v-if="showRelTab"
+              type="button"
+              class="mf-lock-pill"
+              :class="{ active: activeTab === 'relations', 'is-urgent': relIssues.length > 0 }"
+              :aria-pressed="activeTab === 'relations'"
+              @click="switchTab('relations')"
+            >
+              <Link2 :size="14" /> 关系诊断
+              <span class="mf-lock-count">{{ relIssues.length }}</span>
+            </button>
+            <button
+              v-if="showGraphTab"
+              type="button"
+              class="mf-lock-pill"
+              :class="{ active: activeTab === 'graph' }"
+              :aria-pressed="activeTab === 'graph'"
+              @click="switchTab('graph')"
+            >
+              <GitBranch :size="14" /> 图谱对比
+            </button>
           </div>
         </div>
 
-        <div v-else class="diag-split">
-          <!-- 左栏：错题序号 + 原文片段 -->
-          <aside ref="issueList" class="hub-card diag-index-pane" aria-label="错题列表">
-            <button
-              v-for="(item, idx) in smartIssues"
-              :key="item.uid"
-              type="button"
-              class="diag-index-item"
-              :class="{ active: selectedItem && selectedItem.uid === item.uid }"
-              :aria-current="selectedItem?.uid === item.uid ? 'step' : undefined"
-              @click="selectIssue(item)"
-            >
-              <span class="diag-index-dot">{{ idx + 1 }}</span>
-              <span class="diag-index-text">{{ item.preview }}</span>
-            </button>
-          </aside>
+        <!-- ==================== Tab 1 & 2：要素诊断 / 关系诊断 ==================== -->
+        <section v-if="activeTab === 'props' || activeTab === 'relations'" class="sub-workspace">
+          <div v-if="!activeTabIssues.length" class="hub-card perfect-state">
+            <CheckCircle2 :size="46" color="#1e8e3e" />
+            <h2 v-if="!smartIssues.length">本次批改未发现错漏</h2>
+            <h2 v-else-if="activeTab === 'props'">本次要素切分与定性未发现错漏</h2>
+            <h2 v-else>本次论证关系标注未发现错漏</h2>
+            <p class="muted">{{ data.report?.rule }}</p>
+            <div class="perfect-actions">
+              <button
+                v-if="activeTab === 'props' && relIssues.length"
+                type="button"
+                class="mf-cta-btn"
+                @click="switchTab('relations')"
+              >
+                查看关系诊断（{{ relIssues.length }} 项） →
+              </button>
+              <button
+                v-else-if="showGraphTab"
+                type="button"
+                class="mf-cta-btn"
+                @click="switchTab('graph')"
+              >
+                查看标准论证图谱 →
+              </button>
+            </div>
+          </div>
 
-          <!-- 右栏：所见即所得阅卷显微镜 -->
+          <div v-else class="diag-split" :class="{ 'is-rel-layout': activeTab === 'relations' }">
+            <!-- 左栏：要素诊断展示完整原文错题定位；关系诊断展示专注的关系错题列表 -->
+            <aside
+              class="hub-card diag-context-pane"
+              :aria-label="activeTab === 'relations' ? '关系错题列表' : '原文错题定位'"
+            >
+              <!-- 视图 A：要素诊断 → 原文「参考标准 / 我的标注」双视角切换，避免交错覆盖冲突 -->
+              <template v-if="activeTab === 'props'">
+                <div class="context-pane-head">
+                  <div class="context-head-left">
+                    <strong>原文错题定位</strong>
+                    <span v-if="paperViewMode === 'answer' && !studentProps.length" class="context-empty-hint">未划出任何要素</span>
+                  </div>
+                  <div class="context-switch" role="group" aria-label="切换原文标注视角">
+                    <button
+                      type="button"
+                      class="context-switch-btn"
+                      :class="{ active: paperViewMode === 'standard' }"
+                      @click="paperViewMode = 'standard'"
+                    >
+                      参考标准
+                    </button>
+                    <button
+                      type="button"
+                      class="context-switch-btn"
+                      :class="{ active: paperViewMode === 'answer' }"
+                      @click="paperViewMode = 'answer'"
+                    >
+                      {{ teacher ? '学生标注' : '我的标注' }}
+                    </button>
+                  </div>
+                </div>
+                <article ref="diagPaperRef" class="diag-paper-body">
+                  <template v-for="(seg, sIdx) in diagPaperSegments" :key="sIdx">
+                    <span v-if="seg.type === 'plain'">{{ seg.text }}</span>
+                    <mark
+                      v-else
+                      class="diag-paper-mark annotation-highlight"
+                      :class="[
+                        seg.issue ? `issue-${issueChipLabel(seg.issue).tone}` : 'is-ok',
+                        {
+                          'is-issue': Boolean(seg.issue),
+                          'is-active': seg.isActive
+                        }
+                      ]"
+                      :role="seg.issue ? 'button' : undefined"
+                      :tabindex="seg.issue ? 0 : undefined"
+                      @click="seg.issue && selectPaperSegment(seg)"
+                      @keydown.enter.prevent="seg.issue && selectPaperSegment(seg)"
+                    >
+                      <span class="diag-paper-badge annotation-mark">
+                        {{ seg.prop.propId }}<template v-if="seg.issue"> · {{ issueChipLabel(seg.issue).status }}</template>
+                      </span>{{ seg.text }}
+                    </mark>
+                  </template>
+                </article>
+              </template>
+
+              <!-- 视图 B：关系诊断 → 专注关系错题列表（点击右侧组合展示全部涉及要素原文与连线对照） -->
+              <template v-else>
+                <div class="context-pane-head">
+                  <strong>关系错题列表（{{ relIssues.length }}）</strong>
+                </div>
+                <div ref="issueList" class="rel-issue-list">
+                  <button
+                    v-for="item in relIssues"
+                    :key="item.uid"
+                    type="button"
+                    class="rel-issue-row"
+                    :class="{ active: selectedItem && selectedItem.uid === item.uid }"
+                    :aria-current="selectedItem?.uid === item.uid ? 'step' : undefined"
+                    @click="selectIssue(item)"
+                  >
+                    <div class="rel-issue-top">
+                      <span class="rel-issue-id">{{ relationRowMeta(item).id }}</span>
+                      <span class="rel-issue-status" :class="`tone-${relationRowMeta(item).tone}`">
+                        {{ relationRowMeta(item).status }}
+                      </span>
+                      <span v-if="relationRowMeta(item).memberIds.length" class="rel-issue-members">
+                        {{ relationRowMeta(item).memberIds.join(' · ') }}
+                      </span>
+                    </div>
+                    <div class="rel-issue-formulas">
+                      <template v-if="item.isExtra">
+                        <span class="rf-label">多余</span>
+                        <code class="rf-code is-wrong">{{ relationRowMeta(item).stuFormula }}</code>
+                      </template>
+                      <template v-else-if="item.relationSubkind === 'missed'">
+                        <span class="rf-label">标准</span>
+                        <code class="rf-code is-gold">{{ relationRowMeta(item).stdFormula }}</code>
+                      </template>
+                      <template v-else>
+                        <code class="rf-code is-wrong">{{ relationRowMeta(item).stuFormula || '未作答' }}</code>
+                        <span class="rf-arrow">→</span>
+                        <code class="rf-code is-gold">{{ relationRowMeta(item).stdFormula }}</code>
+                      </template>
+                    </div>
+                  </button>
+                </div>
+              </template>
+            </aside>
+
+            <!-- 右栏：所见即所得阅卷显微镜 -->
           <article v-if="selectedItem" ref="detailPane" class="hub-card diag-detail-pane">
             <div ref="detailScroll" :key="selectedItem.uid" class="detail-scroll">
               <div class="detail-head">
@@ -713,8 +812,8 @@ onMounted(load)
                   <p class="compare-quote">{{ selectedItem.preview }}</p>
                 </div>
                 <div class="advice-box">
-                  <span class="advice-title">说明</span>
-                  <p>{{ selectedItem.conciseReason }} {{ selectedItem.advice }}</p>
+                  <span class="advice-title">遗漏原因</span>
+                  <p>{{ selectedItem.advice }}</p>
                 </div>
               </template>
 
@@ -725,8 +824,8 @@ onMounted(load)
                   <p class="compare-quote">{{ selectedItem.preview }}</p>
                 </div>
                 <div class="advice-box">
-                  <span class="advice-title">判断依据</span>
-                  <p>{{ selectedItem.conciseReason }} {{ selectedItem.advice }}</p>
+                  <span class="advice-title">原因说明</span>
+                  <p>{{ selectedItem.advice }}</p>
                 </div>
               </template>
 
@@ -754,12 +853,34 @@ onMounted(load)
                 </div>
               </template>
 
-              <!-- 情形 E：逻辑关系错误 → 直接渲染局部论证微图谱 -->
+              <!-- 情形 E：逻辑关系错误 → 先逐条组合展示涉及要素完整原文，再呈现精简连线对照与判断依据 -->
               <template v-else-if="selectedItem.isRel">
+                <div v-if="selectedRelMembers.length" class="rel-members-box">
+                  <div class="rel-members-head">
+                    <strong>涉及要素原文</strong>
+                    <span>共 {{ selectedRelMembers.length }} 条</span>
+                  </div>
+                  <div class="rel-members-stack">
+                    <div
+                      v-for="m in selectedRelMembers"
+                      :key="m.propId"
+                      class="rel-member-card"
+                      :class="toneClass(m.tag)"
+                    >
+                      <div class="rel-member-meta">
+                        <span class="rel-member-id" :class="toneClass(m.tag)">{{ m.propId }}</span>
+                        <span v-if="m.tagName" class="member-tag" :class="toneClass(m.tag)">{{ m.tagName }}</span>
+                      </div>
+                      <p class="rel-member-text">{{ m.text }}</p>
+                    </div>
+                  </div>
+                </div>
+
                 <MiniRelationGraph
                   v-if="selectedItem.miniGraph"
                   :mini-graph="selectedItem.miniGraph"
                   :teacher="teacher"
+                  :compact-nodes="selectedRelMembers.length > 0"
                 />
 
                 <div class="advice-box">
@@ -800,11 +921,11 @@ onMounted(load)
                 </button>
               </div>
               <div class="detail-nav">
-                <button type="button" class="mf-ghost-btn step-btn" :disabled="smartIssues.length <= 1" @click="stepIssue(-1)">
+                <button type="button" class="mf-ghost-btn step-btn" :disabled="activeTabIssues.length <= 1" @click="stepIssue(-1)">
                   <ChevronLeft :size="14" /> 上一项
                 </button>
-                <span class="detail-counter">{{ selectedIndex + 1 }} / {{ smartIssues.length }}</span>
-                <button type="button" class="mf-ghost-btn step-btn" :disabled="smartIssues.length <= 1" @click="stepIssue(1)">
+                <span class="detail-counter">{{ selectedIndex + 1 }} / {{ activeTabIssues.length }}</span>
+                <button type="button" class="mf-ghost-btn step-btn" :disabled="activeTabIssues.length <= 1" @click="stepIssue(1)">
                   下一项 <ChevronRight :size="14" />
                 </button>
               </div>
@@ -813,87 +934,10 @@ onMounted(load)
         </div>
       </section>
 
-      <!-- ==================== Tab 2：标准标注全览对照（完整看清每一条标准答案 vs 自己标了什么） ==================== -->
-      <section v-else-if="activeTab === 'standard'" class="hub-card standard-compare-wrap">
-        <div class="std-compare-head">
-          <div>
-            <h2>标准命题标注全览（共 {{ standardComparisonRows.rows.length }} 条）</h2>
-            <p class="muted">左侧为参考标准命题及法学定性，右侧为你对应的作答匹配情况，点击可定位原文。</p>
-          </div>
-          <button type="button" class="mf-ghost-btn sub-nav-btn" @click="locateInFullPaper('', 'standard')">
-            <FileText :size="14" /> 在原文中高亮通读
-          </button>
-        </div>
-
-        <div class="std-compare-list">
-          <article
-            v-for="row in standardComparisonRows.rows"
-            :key="row.std.propId"
-            class="std-compare-row"
-            :class="`st-${row.status}`"
-          >
-            <div class="scr-left">
-              <div class="scr-meta">
-                <span class="member-id">{{ row.std.propId }}</span>
-                <span class="member-tag" :class="toneClass(row.std.tag)">{{ formatTagName(row.std.tag) }}</span>
-              </div>
-              <p class="scr-text">{{ row.std.text }}</p>
-            </div>
-
-            <div class="scr-right">
-              <span class="scr-status" :class="`st-${row.status}`">{{ row.statusText }}</span>
-              <p v-if="row.status === 'boundary' && row.stu" class="scr-stu-text">
-                我划出：{{ row.stu.text }}
-              </p>
-              <button
-                type="button"
-                class="link-action"
-                @click="locateInFullPaper(row.std.propId, 'standard')"
-              >
-                定位原文 ↗
-              </button>
-            </div>
-          </article>
-        </div>
-
-        <div v-if="standardComparisonRows.extraStu.length" class="extra-stu-block">
-          <h3>你额外切分但不在标准中的片段（{{ standardComparisonRows.extraStu.length }} 条）</h3>
-          <div v-for="p in standardComparisonRows.extraStu" :key="p.propId" class="extra-stu-row">
-            <span class="member-id">{{ p.propId }}</span>
-            <span>{{ p.text }}</span>
-            <button type="button" class="link-action" @click="locateInFullPaper(p.propId, 'answer')">定位 ↗</button>
-          </div>
-        </div>
-      </section>
-
       <!-- ==================== Tab 3：论证图谱对比 ==================== -->
       <section v-else class="hub-card graph-workspace">
-        <div class="graph-toolbar">
-          <div class="graph-toolbar-left">
-            <div class="mf-lock-pills">
-              <button type="button" class="mf-lock-pill" :class="{ active: graphLayout === 'split' }" @click="graphLayout = 'split'">双图并排</button>
-              <button type="button" class="mf-lock-pill" :class="{ active: graphLayout === 'answer' }" @click="graphLayout = 'answer'">仅看作答</button>
-              <button type="button" class="mf-lock-pill" :class="{ active: graphLayout === 'standard' }" @click="graphLayout = 'standard'">仅看标准</button>
-            </div>
-            <div v-if="relationIssues.length" class="rel-quick-jump">
-              <span>差异定位：</span>
-              <button
-                v-for="ri in relationIssues"
-                :key="ri.uid"
-                type="button"
-                class="mini-pill"
-                :class="{ active: focusGoldRelId === ri.relId || focusStudentRelId === ri.relId }"
-                @click="jumpToGraphForIssue(ri)"
-              >
-                {{ ri.relId }}
-              </button>
-            </div>
-          </div>
-          <span class="muted">支持滚轮缩放与拖拽平移</span>
-        </div>
-
-        <div class="dual-graph-grid" :class="{ single: graphLayout !== 'split' }">
-          <div v-if="graphLayout !== 'standard'" class="graph-col">
+        <div class="dual-graph-grid">
+          <div class="graph-col">
             <header class="graph-col-head student">
               <span>{{ teacher ? '学生作答论证图' : '我的作答论证图' }}</span>
               <small>{{ studentProps.length }} 要素 · {{ studentRels.length }} 关系</small>
@@ -907,7 +951,7 @@ onMounted(load)
               />
             </div>
           </div>
-          <div v-if="graphLayout !== 'answer'" class="graph-col">
+          <div class="graph-col">
             <header class="graph-col-head standard">
               <span>参考标准论证图</span>
               <small>{{ standardProps.length }} 要素 · {{ standardRels.length }} 关系</small>
@@ -924,59 +968,39 @@ onMounted(load)
         </div>
       </section>
 
-      <!-- 教师评语（有评语才展示，置于报告最下方） -->
-      <div v-if="data.teacherComment" ref="commentBanner" tabindex="-1" class="teacher-banner">
-        <div class="tb-main">
-          <span class="tb-label"><MessageSquareText :size="14" /> 教师评语</span>
-          <p class="tb-text" :class="{ clamped: !commentExpanded }">{{ data.teacherComment }}</p>
-        </div>
-        <button
-          v-if="data.teacherComment.length > 75"
-          type="button"
-          class="tb-toggle"
-          @click="commentExpanded = !commentExpanded"
-        >
-          {{ commentExpanded ? '收起' : '展开全文' }}
-        </button>
-      </div>
-
-      <!-- 按需抽屉 1：完整裁判文书标注卷宗 -->
-      <el-drawer v-model="paperDrawer" @opened="scrollPaper" title="完整裁判文书标注卷宗" size="min(740px, 92vw)">
-        <div class="drawer-paper-top">
-          <div class="mf-lock-pills">
-            <button type="button" class="mf-lock-pill" :class="{ active: paperSource === 'standard' }" @click="switchPaper('standard')">
-              标准标注 <span class="mf-lock-count">{{ standardProps.length }}</span>
-            </button>
-            <button type="button" class="mf-lock-pill" :class="{ active: paperSource === 'answer' }" @click="switchPaper('answer')">
-              {{ teacher ? '学生标注' : '我的标注' }} <span class="mf-lock-count">{{ studentProps.length }}</span>
-            </button>
+        <!-- 教师评语（有评语才展示，置于报告最下方） -->
+        <div v-if="data.teacherComment" ref="commentBanner" tabindex="-1" class="teacher-banner">
+          <div class="tb-main">
+            <span class="tb-label"><MessageSquareText :size="14" /> 教师评语</span>
+            <p class="tb-text" :class="{ clamped: !commentExpanded }">{{ data.teacherComment }}</p>
           </div>
-          <span class="muted">共 {{ (data.body || '').length }} 字</span>
+          <button
+            v-if="data.teacherComment.length > 75"
+            type="button"
+            class="tb-toggle"
+            @click="commentExpanded = !commentExpanded"
+          >
+            {{ commentExpanded ? '收起' : '展开全文' }}
+          </button>
         </div>
-        <p v-if="paperAnchor && !highlightedPropId" class="report-notice" role="status">此处没有对应标注。原句为“{{ paperAnchor.text }}”</p>
-        <article ref="paperBodyRef" class="drawer-paper-body">
-          <template v-for="(seg, i) in paperSegments" :key="i">
-            <span v-if="seg.type === 'plain'">{{ seg.text }}</span>
-            <mark
-              v-else
-              :data-prop-id="seg.prop.propId"
-              class="paper-mark annotation-highlight"
-              :class="[toneClass(seg.prop.tag), { 'is-focused': highlightedPropId === seg.prop.propId }]"
-            >
-              <span class="annotation-mark">{{ seg.prop.propId }} · {{ formatTagShort(seg.prop.tag) }}</span>{{ seg.text }}
-            </mark>
-          </template>
-        </article>
-      </el-drawer>
-
-      <!-- 按需抽屉 2：教师评语抽屉 -->
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.sub-shell {
-  gap: 14px;
+.sub-fullscreen-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  background: #f0f4f9;
+  overflow: hidden;
+}
+
+.sub-error-bar {
+  margin: 12px 20px 0;
 }
 
 .hub-card {
@@ -985,153 +1009,170 @@ onMounted(load)
   border-radius: 16px;
 }
 
-/* 顶部双行结构化横幅 */
-.sub-header-card {
-  flex-direction: column;
-  align-items: stretch;
-  padding: 16px 22px;
-  gap: 12px;
-}
-
-.sub-header-row-top {
+/* 全屏紧凑工作台顶栏 */
+.sub-topbar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
+  padding: 10px 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #dadce0;
 }
 
-.sub-top-left {
+.sub-topbar-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   min-width: 0;
   flex: 1 1 320px;
+  flex-wrap: nowrap;
+}
+
+.sub-topbar-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .sub-back-pill,
 .sub-action-pill {
-  height: 36px;
-  padding: 0 16px;
-  font-size: 13.5px;
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
   flex-shrink: 0;
 }
 
 .sub-case-title {
   margin: 0;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 700;
   color: #202124;
   line-height: 1.35;
   min-width: 0;
+  max-width: 460px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.sub-top-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.sub-student-chip {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #3c4043;
+  background: #f1f3f4;
+  padding: 2px 10px;
+  border-radius: 999px;
   flex-shrink: 0;
 }
 
-.sub-header-row-meta {
+.sub-main-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 20px 16px;
+  overflow: hidden;
+}
+
+.sub-view-bar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid #eef0f3;
 }
 
-.sub-meta-left {
+.sub-workspace {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-width: 0;
+  flex-direction: column;
 }
 
-.sub-time {
-  font-size: 12.5px;
-  color: #5f6368;
-}
-
-.meta-dot {
-  color: #9aa0a6;
-}
-
-.ver-inline-list {
+/* 历史版本切换胶囊与下拉列表 */
+.ver-dropdown-trigger {
   display: inline-flex;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
-.ver-select {
-  width: 165px;
-}
-
-.ver-mini-btn {
-  padding: 2px 10px;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid #dadce0;
-  background: #fff;
+  background: #ffffff;
   color: #3c4043;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.ver-mini-btn.active {
-  background: #1a73e8;
-  border-color: #1a73e8;
-  color: #fff;
-  font-weight: 600;
+.ver-dropdown-trigger:hover {
+  background: #f8fafd;
+  border-color: #aecbfa;
+  color: #1967d2;
 }
 
-.score-summary-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 4px 14px 4px 6px;
-  border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid #dadce0;
-}
-
-.delta-pill {
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  background: #f1f3f4;
+.ver-trigger-icon {
   color: #5f6368;
+  flex-shrink: 0;
+}
+
+.ver-dropdown-trigger:hover .ver-trigger-icon {
+  color: #1967d2;
+}
+
+.ver-trigger-label {
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.delta-pill.up {
-  background: #e6f4ea;
-  color: #137333;
-}
-
-.delta-pill.down {
-  background: #fef7e0;
-  color: #b06000;
-}
-
-.score-pill {
-  display: inline-flex;
-  align-items: baseline;
-  padding: 5px 12px;
+.ver-latest-dot {
+  padding: 1px 6px;
   border-radius: 999px;
   background: #e8f0fe;
-  color: #0b57d0;
+  color: #1967d2;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
-.score-pill.high { background: #e6f4ea; color: #137333; }
-.score-pill.warn { background: #fce8e6; color: #b3261e; }
-.score-pill strong { font-size: 20px; line-height: 1; }
-.score-pill small { font-size: 11px; margin-left: 2px; }
+.ver-trigger-caret {
+  color: #80868b;
+  flex-shrink: 0;
+}
+
+.score-readout {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 0 12px;
+  margin: 0 2px;
+  border-left: 1px solid #e0e3e7;
+  color: #1967d2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.score-readout.high { color: #137333; }
+.score-readout.warn { color: #c5221f; }
+.score-readout strong {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.score-readout small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #5f6368;
+}
 
 /* 教师评语条 */
 .teacher-banner {
@@ -1214,84 +1255,260 @@ onMounted(load)
 .perfect-state h2 { margin: 4px 0 0; font-size: 20px; }
 .perfect-actions { display: flex; gap: 10px; margin-top: 8px; }
 
+/* 左右双栏：要素诊断（左完整原文 | 右诊断详情）；关系诊断（左32%关系列表 | 右68%涉及要素原文+连线对照） */
 .diag-split {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }
 
-.diag-index-pane {
+.diag-split.is-rel-layout {
+  grid-template-columns: minmax(290px, 32%) minmax(0, 68%);
+}
+
+.diag-context-pane {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-  padding: 10px;
-  max-height: calc(100vh - 260px);
-  overflow-y: auto;
+  padding: 16px 18px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  gap: 12px;
 }
 
-.diag-index-item {
+.context-pane-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+}
+
+.context-pane-head strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f1f1f;
+}
+
+.context-head-left {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  width: 100%;
-  padding: 8px;
+  min-width: 0;
+}
+
+.context-empty-hint {
+  font-size: 11.5px;
+  color: #5f6368;
+  background: #f1f3f4;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.context-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+
+.context-switch-btn {
   border: 0;
-  border-radius: 10px;
   background: transparent;
-  font-family: inherit;
-  text-align: left;
+  color: #5f6368;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: background-color 0.14s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.diag-index-item:hover {
-  background: #f8f9fa;
+.context-switch-btn.active {
+  background: #ffffff;
+  color: #1967d2;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
-.diag-index-item.active {
+/* 左栏原文错题定位视口 */
+.diag-paper-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: #fafbfc;
+  border: 1px solid #e8eaed;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.95;
+  color: #202124;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diag-paper-mark {
+  padding: 2px 4px;
+  color: #202124;
+  transition: box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.diag-paper-mark.is-issue {
+  cursor: pointer;
+}
+
+.diag-paper-mark.is-ok {
+  background: #e6f4ea;
+  color: #202124;
+}
+
+.diag-paper-mark.issue-danger {
   background: #fce8e6;
 }
 
-.diag-index-dot {
-  flex: none;
-  display: inline-flex;
+.diag-paper-mark.issue-warn {
+  background: #fef7e0;
+}
+
+.diag-paper-mark.is-active {
+  box-shadow: 0 0 0 2.5px #1a73e8;
+}
+
+.diag-paper-badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  vertical-align: baseline;
+  background: #5f6368;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.diag-paper-mark.is-ok .diag-paper-badge {
+  background: #1e8e3e;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.diag-paper-mark.issue-danger .diag-paper-badge { background: #d93025; }
+.diag-paper-mark.issue-warn .diag-paper-badge { background: #e37400; }
+.diag-paper-mark.is-active .diag-paper-badge { background: #1a73e8; }
+
+/* 左栏关系错题列表 */
+.rel-issue-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rel-issue-row {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e8eaed;
+  background: #fafbfc;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.rel-issue-row:hover {
+  border-color: #aecbfa;
+  background: #f5f9ff;
+}
+
+.rel-issue-row.active {
+  border-color: #1a73e8;
+  background: #eef4fe;
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.14);
+}
+
+.rel-issue-top {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid #f3b4ae;
-  border-radius: 50%;
-  background: #fff;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rel-issue-id {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f1f1f;
+}
+
+.rel-issue-status {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.rel-issue-status.tone-danger {
+  background: #fce8e6;
   color: #b3261e;
+}
+
+.rel-issue-status.tone-warn {
+  background: #fef7e0;
+  color: #b06000;
+}
+
+.rel-issue-members {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: #5f6368;
+}
+
+.rel-issue-formulas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.rf-label {
+  font-size: 11.5px;
+  color: #5f6368;
+}
+
+.rf-arrow {
+  color: #9aa0a6;
+  font-size: 12px;
+}
+
+.rf-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12.5px;
   font-weight: 600;
-  line-height: 1;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  padding: 2px 8px;
+  border-radius: 6px;
 }
 
-.diag-index-item.active .diag-index-dot {
-  background: #d93025;
-  border-color: #d93025;
-  color: #fff;
+.rf-code.is-wrong {
+  background: #fce8e6;
+  color: #b3261e;
 }
 
-.diag-index-text {
-  flex: 1;
-  min-width: 0;
-  color: #5f6368;
-  font-size: 12.5px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.diag-index-item.active .diag-index-text {
-  color: #202124;
+.rf-code.is-gold {
+  background: #e6f4ea;
+  color: #137333;
 }
 
 .mini-pill {
@@ -1327,7 +1544,8 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   padding: 20px 24px;
-  max-height: calc(100vh - 260px);
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -1532,7 +1750,85 @@ onMounted(load)
   line-height: 1.65;
 }
 
-.rel-members-box,
+.rel-members-box {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafd;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rel-members-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #1f1f1f;
+}
+
+.rel-members-head span {
+  font-size: 12px;
+  color: #5f6368;
+}
+
+.rel-members-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rel-member-card {
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-left: 3.5px solid #64748b;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rel-member-card.tone-gm { border-left-color: #1967d2; }
+.rel-member-card.tone-sf { border-left-color: #1e8e3e; }
+.rel-member-card.tone-gf { border-left-color: #8430ce; }
+.rel-member-card.tone-sm { border-left-color: #b06000; }
+
+.rel-member-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rel-member-id {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.rel-member-id.tone-gm { background: #1967d2; color: #ffffff; }
+.rel-member-id.tone-sf { background: #1e8e3e; color: #ffffff; }
+.rel-member-id.tone-gf { background: #8430ce; color: #ffffff; }
+.rel-member-id.tone-sm { background: #b06000; color: #ffffff; }
+
+.rel-member-text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: #202124;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .excerpt-box {
   padding: 14px 16px;
   border-radius: 12px;
@@ -1640,167 +1936,21 @@ onMounted(load)
   color: #9aa0a6;
 }
 
-/* Tab 2：标准标注全览对照 */
-.standard-compare-wrap {
-  padding: 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.std-compare-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.std-compare-head h2 {
-  margin: 0 0 4px;
-  font-size: 17px;
-  color: #202124;
-}
-
-.std-compare-head p {
-  margin: 0;
-}
-
-.std-compare-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.std-compare-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(240px, 0.85fr);
-  gap: 16px;
-  align-items: center;
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid #e8eaed;
-  border-left: 4px solid #1e8e3e;
-  background: #fff;
-}
-
-.std-compare-row.st-boundary,
-.std-compare-row.st-label-wrong {
-  border-left-color: #f9ab00;
-  background: #fffdf7;
-}
-
-.std-compare-row.st-missed {
-  border-left-color: #d93025;
-  background: #fffafa;
-}
-
-.scr-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.scr-text {
-  margin: 0;
-  font-size: 14px;
-  color: #202124;
-  line-height: 1.65;
-}
-
-.scr-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  text-align: right;
-}
-
-.scr-status {
-  font-size: 12.5px;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-
-.scr-status.st-ok { background: #e6f4ea; color: #137333; }
-.scr-status.st-boundary,
-.scr-status.st-label-wrong { background: #fef7e0; color: #b06000; }
-.scr-status.st-missed { background: #fce8e6; color: #b3261e; }
-
-.scr-stu-text {
-  margin: 0;
-  font-size: 12px;
-  color: #5f6368;
-  max-width: 100%;
-}
-
-.extra-stu-block {
-  border-top: 1px solid #eef0f3;
-  padding-top: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.extra-stu-block h3 {
-  margin: 0;
-  font-size: 14.5px;
-  color: #b06000;
-}
-
-.extra-stu-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #fff5f5;
-  border: 1px solid #f6c9c5;
-  font-size: 13px;
-}
-
-/* Tab 3：论证图谱对比 */
+/* 论证图谱对比 */
 .graph-workspace {
-  padding: 16px 20px;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.graph-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.graph-toolbar-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.rel-quick-jump {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 12.5px;
-  color: #5f6368;
 }
 
 .dual-graph-grid {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-}
-
-.dual-graph-grid.single {
-  grid-template-columns: 1fr;
 }
 
 .graph-col {
@@ -1809,6 +1959,7 @@ onMounted(load)
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
 .graph-col-head {
@@ -1827,48 +1978,10 @@ onMounted(load)
 
 .graph-stage {
   display: flex;
-  height: clamp(340px, 55vh, 620px);
+  flex: 1;
+  min-height: 420px;
   background: #fff;
 }
-
-/* 完整文书抽屉 */
-.drawer-paper-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.drawer-paper-body {
-  white-space: pre-wrap;
-  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
-  font-size: 15.5px;
-  line-height: 2.2;
-  padding: 18px 20px;
-  border-radius: 14px;
-  background: #fafbfc;
-  border: 1px solid #e8eaed;
-  max-height: calc(100vh - 165px);
-  overflow-y: auto;
-}
-
-.paper-mark {
-  background: var(--tone-bg);
-  color: #202124;
-  padding: 2px 5px 2px 0;
-}
-
-.paper-mark.tone-gm { --tone-bg: #e8f0fe; --tone-fg: #1967d2; }
-.paper-mark.tone-sf { --tone-bg: #e6f4ea; --tone-fg: #1e8e3e; }
-.paper-mark.tone-gf { --tone-bg: #f3e8fd; --tone-fg: #8430ce; }
-.paper-mark.tone-sm { --tone-bg: #fef7e0; --tone-fg: #b06000; }
-.paper-mark.tone-empty { --tone-bg: #e2e8f0; --tone-fg: #475569; }
-
-.paper-mark.is-focused {
-  box-shadow: 0 0 0 2.5px #1a73e8;
-}
-
 
 .diff-summary-line {
   margin: 10px 0 0;
@@ -1981,30 +2094,35 @@ onMounted(load)
   padding: 10px 12px;
 }
 
-.report-home { white-space: nowrap; color: #174ea6; font-size: 14px; }
-.report-notice { background: #eef4ff; color: #174ea6; padding: 10px 16px; border-radius: 10px; font-size: 14px; line-height: 1.6; }
-.sub-shell :is(button,a):focus-visible { outline: 2px solid #0b57d0; outline-offset: -2px; }
-.diag-detail-pane, .diag-index-pane { min-width: 0; min-height: min(320px, 60vh); }
+.report-home { white-space: nowrap; color: #174ea6; font-size: 13.5px; }
+.report-notice { flex: none; background: #eef4ff; color: #174ea6; padding: 8px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.55; }
+.sub-fullscreen-shell :is(button,a):focus-visible { outline: 2px solid #0b57d0; outline-offset: -2px; }
+.diag-detail-pane, .diag-context-pane { min-width: 0; }
 .diag-detail-pane { scroll-margin-top: 76px; overflow-wrap: anywhere; }
-@media (max-width: 600px) {
-  .sub-top-left { display: contents; }
-  .sub-header-row-top { gap: 10px 6px; }
-  .sub-case-title { order: 1; flex-basis: 100%; overflow-wrap: anywhere; font-size: 17px; }
-  .sub-meta-left, .sub-header-row-meta { overflow-wrap: anywhere; }
-  .sub-back-pill, .sub-top-actions :deep(.sub-action-pill) { padding: 0 10px; }
-}
 @media (max-width: 980px) {
-  .diag-index-pane {
-    min-height: 0;
-    padding: 8px;
-    max-height: 26vh;
+  .sub-fullscreen-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
   }
-  .diag-index-text { -webkit-line-clamp: 1; }
-  .sub-nav-bar .mf-lock-pills { border-radius: 16px; }
+  .sub-main-area {
+    overflow: visible;
+    padding: 12px 14px 20px;
+  }
+  .sub-topbar {
+    padding: 10px 14px;
+  }
+  .sub-case-title {
+    max-width: none;
+    white-space: normal;
+  }
+  .diag-context-pane {
+    max-height: 46vh;
+  }
   .detail-nav { flex-wrap: wrap; }
   .diag-split,
+  .diag-split.is-rel-layout,
   .compare-grid,
-  .std-compare-row,
   .dual-graph-grid {
     grid-template-columns: 1fr;
   }
@@ -2017,11 +2135,99 @@ onMounted(load)
     transform: rotate(90deg);
   }
   .diag-detail-pane {
-    max-height: none;
+    height: auto;
   }
-  .scr-right {
-    align-items: flex-start;
-    text-align: left;
-  }
+}
+</style>
+
+<style>
+.sub-ver-popper.el-popper {
+  border-radius: 14px !important;
+  border: 1px solid #dadce0 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+  overflow: hidden;
+}
+
+.sub-ver-popper .ver-dropdown-menu {
+  padding: 6px !important;
+  min-width: 196px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.sub-ver-popper .el-dropdown-menu__item {
+  border-radius: 10px;
+  padding: 8px 10px !important;
+  line-height: 1.4;
+}
+
+.sub-ver-popper .el-dropdown-menu__item.is-current {
+  background: #eef4fe !important;
+}
+
+.sub-ver-popper .ver-option-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.sub-ver-popper .ver-option-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sub-ver-popper .ver-option-tag {
+  font-size: 13px;
+  font-weight: 700;
+  color: #202124;
+}
+
+.sub-ver-popper .ver-option-latest {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #1967d2;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sub-ver-popper .ver-option-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sub-ver-popper .ver-option-score {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+}
+
+.sub-ver-popper .ver-option-score.high {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.sub-ver-popper .ver-option-score.warn {
+  background: #fce8e6;
+  color: #b3261e;
+}
+
+.sub-ver-popper .ver-option-check {
+  color: #1a73e8;
+  flex-shrink: 0;
+}
+
+.sub-ver-popper .ver-option-check-spacer {
+  width: 14px;
+  flex-shrink: 0;
 }
 </style>

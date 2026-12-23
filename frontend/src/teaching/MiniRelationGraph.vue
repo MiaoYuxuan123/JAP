@@ -4,7 +4,8 @@ import { isDirectedRelationType, toneClass } from './diagnosticEngine'
 
 const props = defineProps({
   miniGraph: { type: Object, required: true },
-  teacher: { type: Boolean, default: false }
+  teacher: { type: Boolean, default: false },
+  compactNodes: { type: Boolean, default: false }
 })
 
 const memberMap = computed(() => {
@@ -40,7 +41,7 @@ function edgeText(rel, prefix = '') {
 </script>
 
 <template>
-  <div class="mrg-wrap">
+  <div class="mrg-wrap" :class="{ 'is-compact-nodes': compactNodes }">
     <!-- 情形 1：方向错误 / 类型错误 → 左右双图对照 -->
     <div v-if="isDualCompare" class="mrg-dual-grid">
       <div class="mrg-panel is-wrong">
@@ -305,6 +306,33 @@ function edgeText(rel, prefix = '') {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.mrg-wrap.is-compact-nodes .mrg-panel,
+.mrg-wrap.is-compact-nodes .mrg-single-panel {
+  padding: 12px 14px;
+}
+
+.mrg-wrap.is-compact-nodes .mrg-node {
+  padding: 8px 11px;
+}
+
+.mrg-wrap.is-compact-nodes .mrg-node-meta {
+  margin-bottom: 0;
+}
+
+.mrg-wrap.is-compact-nodes .mrg-node-text {
+  display: none;
+}
+
+.mrg-wrap.is-compact-nodes .mrg-multi-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mrg-wrap.is-compact-nodes .mrg-multi-nodes .mrg-node {
+  flex: 0 1 auto;
 }
 
 .mrg-arrow-row {
