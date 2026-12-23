@@ -433,6 +433,7 @@ const nodes = computed(() => [
           <span>内容</span>
           <span>类型</span>
         </div>
+        <div class="list-rows-scroll">
         <div
           v-for="p in propositions"
           :key="p.propId"
@@ -466,6 +467,7 @@ const nodes = computed(() => [
           </span>
         </div>
         <div v-if="!propositions.length" class="list-empty">暂无要素</div>
+        </div>
       </div>
 
       <div
@@ -491,6 +493,7 @@ const nodes = computed(() => [
           <span>内容</span>
           <span>类型</span>
         </div>
+        <div class="list-rows-scroll">
         <div
           v-for="r in relationRows"
           :key="r.relId"
@@ -510,6 +513,7 @@ const nodes = computed(() => [
           <span class="relation-cell relation-type" :class="relationTone(r.type)">{{ r.typeText }}</span>
         </div>
         <div v-if="!relationRows.length" class="list-empty">暂无关系</div>
+        </div>
       </div>
     </aside>
 
@@ -886,10 +890,20 @@ const nodes = computed(() => [
 
 /* 左侧列表 */
 .material-workbench .list-box {
-  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
   border: 1px solid #e8eaed;
   border-radius: 12px;
   background: #fff;
+  overflow: hidden;
+}
+
+.material-workbench .list-rows-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .material-workbench .proposition-table-list,
@@ -906,6 +920,7 @@ const nodes = computed(() => [
 
 .material-workbench .proposition-table-head,
 .material-workbench .relation-table-head {
+  flex: 0 0 40px;
   background: #f8f9fa;
   color: #5f6368;
   font-weight: 600;
@@ -953,6 +968,8 @@ const nodes = computed(() => [
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: max-content;
+  min-width: max-content;
   min-height: 24px;
   padding: 0 10px;
   border-radius: 9999px;

@@ -65,6 +65,7 @@
             <span>内容</span>
             <span>类型</span>
           </div>
+        <div class="list-rows-scroll">
           <div
               v-for="(p, index) in propositions"
               :key="p.propId"
@@ -99,6 +100,7 @@
           </div>
           <div v-if="!propositions.length" class="list-empty">暂无要素</div>
         </div>
+        </div>
 
         <div
           v-if="showPropositionList && showRelationList"
@@ -116,6 +118,7 @@
             <span>内容</span>
             <span>类型</span>
           </div>
+          <div class="list-rows-scroll">
           <div
               v-for="(r, index) in relationRows"
               :key="r.relId"
@@ -139,6 +142,7 @@
             </span>
           </div>
           <div v-if="!relations.length" class="list-empty">暂无关系</div>
+          </div>
         </div>
       </aside>
 
@@ -1700,10 +1704,20 @@ onUnmounted(() => {
 
 /* 列表 */
 .annotate-page .list-box {
+  display: flex;
+  flex-direction: column;
   padding: 0;
   border: 1px solid #e8eaed;
   border-radius: 12px;
   background: #fff;
+  overflow: hidden;
+}
+
+.annotate-page .list-rows-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .annotate-page .proposition-table-list,
@@ -1720,9 +1734,7 @@ onUnmounted(() => {
 
 .annotate-page .proposition-table-head,
 .annotate-page .relation-table-head {
-  position: sticky;
-  top: 0;
-  z-index: 5;
+  flex: 0 0 40px;
   min-height: 40px;
   padding: 0 14px;
   box-sizing: border-box;
