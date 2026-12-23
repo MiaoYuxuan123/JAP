@@ -546,7 +546,6 @@ const nodes = computed(() => [
             >
               清除高亮
             </el-button>
-            <span v-else class="material-text-hint">点击左侧要素、关系或原文标注即可联动定位</span>
           </div>
         </div>
         <div ref="sourceTextEl" class="source-text material-source-text" @click.self="clearFocus">
@@ -753,6 +752,14 @@ const nodes = computed(() => [
   flex: 1 1 0;
 }
 
+.material-workbench .proposition-table-head,
+.material-workbench .relation-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8f9fa;
+}
+
 .material-workbench .proposition-box {
   flex: 0 0 auto;
 }
@@ -933,6 +940,12 @@ const nodes = computed(() => [
 }
 
 .material-workbench .relation-type {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
   color: var(--tone-fg);
   background: var(--tone-bg);
 }

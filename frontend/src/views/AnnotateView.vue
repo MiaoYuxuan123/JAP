@@ -1831,6 +1831,13 @@ onUnmounted(() => {
 }
 
 .annotate-page .relation-type-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  background: var(--tone-bg, #e8f0fe);
   color: var(--tone-fg, #1967d2);
   font-family: var(--font-body);
   font-weight: 700;
