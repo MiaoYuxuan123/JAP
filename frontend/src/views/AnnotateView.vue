@@ -1700,7 +1700,7 @@ onUnmounted(() => {
 
 /* 列表 */
 .annotate-page .list-box {
-  padding: 6px;
+  padding: 0;
   border: 1px solid #e8eaed;
   border-radius: 12px;
   background: #fff;
@@ -1720,11 +1720,22 @@ onUnmounted(() => {
 
 .annotate-page .proposition-table-head,
 .annotate-page .relation-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 40px;
+  padding: 0 14px;
+  box-sizing: border-box;
   background: #f8f9fa;
   color: #5f6368;
   font-weight: 600;
   border-bottom: 1px solid #e8eaed;
-  box-shadow: none;
+  box-shadow: 0 6px 10px rgba(255, 255, 255, 0.96);
+}
+
+.annotate-page .relation-table-head,
+.annotate-page .relation-table-row {
+  grid-template-columns: 38px minmax(0, 1fr) minmax(64px, max-content) auto;
 }
 
 .annotate-page .proposition-table-row,

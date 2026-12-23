@@ -745,6 +745,7 @@ const nodes = computed(() => [
 }
 
 .material-workbench .list-box {
+  padding: 0;
   margin: 0;
   min-height: 0;
   max-height: none;
@@ -756,8 +757,17 @@ const nodes = computed(() => [
 .material-workbench .relation-table-head {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 5;
+  min-height: 40px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  box-shadow: 0 6px 10px rgba(255, 255, 255, 0.96);
   background: #f8f9fa;
+}
+
+.material-workbench .relation-table-head,
+.material-workbench .relation-table-row {
+  grid-template-columns: 38px minmax(0, 1fr) minmax(64px, max-content);
 }
 
 .material-workbench .proposition-box {
@@ -946,6 +956,8 @@ const nodes = computed(() => [
   min-height: 24px;
   padding: 0 10px;
   border-radius: 9999px;
+  white-space: nowrap;
+  word-break: keep-all;
   color: var(--tone-fg);
   background: var(--tone-bg);
 }
