@@ -698,7 +698,7 @@ onMounted(load)
                       @keydown.enter.prevent="seg.issue && selectPaperSegment(seg)"
                     >
                       <span class="diag-paper-badge annotation-mark">
-                        {{ seg.prop.propId }}<template v-if="seg.issue"> · {{ issueChipLabel(seg.issue).status }}</template>
+                        <span class="diag-paper-badge-label"><span class="diag-paper-badge-id">{{ seg.prop.propId }}</span><template v-if="seg.issue"> · {{ issueChipLabel(seg.issue).status }}</template></span>
                       </span>{{ seg.text }}
                     </mark>
                   </template>
@@ -1355,7 +1355,8 @@ onMounted(load)
 }
 
 .diag-paper-mark {
-  padding: 2px 4px;
+  --diag-paper-padding-block: 2px;
+  padding: var(--diag-paper-padding-block) 4px var(--diag-paper-padding-block) 0;
   color: #202124;
   transition: box-shadow 0.14s ease, background-color 0.14s ease;
 }
@@ -1382,16 +1383,27 @@ onMounted(load)
 }
 
 .diag-paper-badge {
-  display: inline-block;
-  margin-right: 4px;
-  padding: 1px 6px;
-  font-size: 11px;
+  /* Match the surrounding inline highlight's font box and painted padding. */
+  display: inline;
+  margin: 0 4px 0 0;
+  padding: var(--diag-paper-padding-block) 6px;
+  font: inherit;
   font-weight: 700;
-  line-height: 1.4;
   vertical-align: baseline;
   background: #5f6368;
   color: #ffffff;
   white-space: nowrap;
+}
+
+.diag-paper-badge-label {
+  font-size: 11px;
+}
+
+.diag-paper-badge-id {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .diag-paper-mark.is-ok .diag-paper-badge {
