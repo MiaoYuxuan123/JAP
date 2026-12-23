@@ -1,13 +1,12 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { useAuthStore } from '../stores/auth'
-import { reviewCheckpoint } from './reviewCheckpoint'
 import { usePendingChanges } from './usePendingChanges'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
   ArrowRight,
   BookOpenCheck,
+  Check,
   CheckCircle2,
   ChevronDown,
   GitBranch,
@@ -15,12 +14,14 @@ import {
   RotateCcw,
   Scissors,
   Scale,
-  Sparkles,
+  Search,
   Tag,
+  X,
   XCircle
 } from 'lucide-vue-next'
 import client from '../api/client'
 import MiniRelationGraph from './MiniRelationGraph.vue'
+import { tagTone } from './shared'
 import {
   ALL_RELATION_OPTIONS,
   buildReviewDeck,
@@ -56,55 +57,95 @@ const topicIconMap = {
   segment: Scissors
 }
 
-const assignmentFilter = ref(props.cases.some(c => String(c.assignmentId) === String(props.initialAssignmentId))
-  ? String(props.initialAssignmentId) : 'ALL')
-const hubSubView = ref(props.initialView === 'cases' ? 'cases' : 'topics') // 'topics' | 'cases'
+const hasInitialAssignment = (cases, id) => Boolean(id && id !== 'ALL' && cases.some(c => String(c.assignmentId) === String(id)))
 
-watch(() => props.initialAssignmentId, (val) => {
-  assignmentFilter.value = val ? String(val) : 'ALL'
+const hubSubView = ref(
+  props.initialView === 'cases' || hasInitialAssignment(props.cases || [], props.initialAssignmentId)
+    ? 'cases'
+    : 'topics'
+) // 'topics' | 'cases'
+
+// 「按案例」视图专属检索与筛选状态
+const caseQuery = ref('')
+const caseTypeFilter = ref('ALL')
+const taskFilter = ref(hasInitialAssignment(props.cases || [], props.initialAssignmentId) ? String(props.initialAssignmentId) : '')
+
+watch(() => props.initialAssignmentId, (assignmentId) => {
+  taskFilter.value = hasInitialAssignment(props.cases || [], assignmentId) ? String(assignmentId) : ''
+  if (taskFilter.value) hubSubView.value = 'cases'
 })
 
-const assignmentOptions = computed(() => {
-  const seen = new Map()
-  for (const c of props.cases || []) {
-    const id = String(c.assignmentId)
-    if (!seen.has(id)) {
-      seen.set(id, { id, title: c.practice ? c.caseTitle + ' · ' + c.assignmentTitle : c.assignmentTitle || `任务 #${id}` })
+const deck = computed(() => buildReviewDeck(props.cases || [], props.reviews || {}))
+
+const allPendingGroups = computed(() => deck.value.caseGroups.filter(group => group.pendingCount > 0))
+const allCorrectedGroups = computed(() => deck.value.caseGroups.filter(group => group.corrected))
+
+const caseTypeOptions = computed(() => {
+  const counts = new Map()
+  for (const g of allPendingGroups.value) {
+    for (const tg of g.tags || []) {
+      counts.set(tg, (counts.get(tg) || 0) + 1)
     }
   }
-  return [...seen.values()]
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
+    .map(([tag, count]) => ({ tag, count }))
 })
 
-const scopedCases = computed(() => {
-  const list = props.cases || []
-  if (assignmentFilter.value === 'ALL') return list
-  return list.filter((c) => String(c.assignmentId) === String(assignmentFilter.value))
+const activeTaskLabel = computed(() => {
+  if (!taskFilter.value) return ''
+  const hit = (props.cases || []).find(c => String(c.assignmentId) === String(taskFilter.value))
+  return hit?.assignmentTitle || hit?.caseTitle || ''
 })
 
-const deck = computed(() => buildReviewDeck(scopedCases.value, props.reviews || {}))
+const hasCaseFilters = computed(() =>
+  Boolean(caseQuery.value.trim() || caseTypeFilter.value !== 'ALL' || taskFilter.value)
+)
 
-const pendingGroups = computed(() => deck.value.caseGroups.filter(group => group.pendingCount > 0))
-const showCorrected = ref(false)
-watch(assignmentFilter, () => { showCorrected.value = false })
-const correctedGroups = computed(() => deck.value.caseGroups.filter(group => group.corrected))
-
-// ==================== 单题重练会话状态 ====================
-const recommended = computed(() => {
-  const topic = deck.value.topics.filter(t => t.unpassedCount)
-    .sort((a, b) => b.unpassedCount - a.unpassedCount)[0]
-  if (!topic) return null
-  const pending = topic.items.filter(i => !i.reviewPassed)
-  // 优先未练过的题，再轮到最近一次复习较早的题。
-  const reviewedAt = item => Date.parse(item.reviewRecord?.lastReviewedAt) || 0
-  const items = pending.sort((a, b) => reviewedAt(a) - reviewedAt(b)).slice(0, 5)
-  return { topic, items }
-})
-function startRecommended() {
-  const plan = recommended.value
-  if (plan) startSession(plan.topic.title + ' · 短练习', plan.items)
+function resetCaseFilters() {
+  caseQuery.value = ''
+  caseTypeFilter.value = 'ALL'
+  taskFilter.value = ''
 }
 
+const filteredPendingGroups = computed(() => {
+  const q = caseQuery.value.trim().toLowerCase()
+  return allPendingGroups.value.filter((g) => {
+    if (taskFilter.value && String(g.assignmentId) !== String(taskFilter.value)) return false
+    if (caseTypeFilter.value !== 'ALL' && !(g.tags || []).includes(caseTypeFilter.value)) return false
+    if (q) {
+      const hay = [g.caseTitle, g.assignmentTitle, ...(g.tags || [])].join(' ').toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+})
+
+const showCorrected = ref(false)
+watch([caseQuery, caseTypeFilter, taskFilter], () => { showCorrected.value = false })
+const correctedGroups = computed(() => {
+  if (hubSubView.value !== 'cases' || !hasCaseFilters.value) return allCorrectedGroups.value
+  const q = caseQuery.value.trim().toLowerCase()
+  return allCorrectedGroups.value.filter((g) => {
+    if (taskFilter.value && String(g.assignmentId) !== String(taskFilter.value)) return false
+    if (caseTypeFilter.value !== 'ALL' && !(g.tags || []).includes(caseTypeFilter.value)) return false
+    if (q) {
+      const hay = [g.caseTitle, g.assignmentTitle, ...(g.tags || [])].join(' ').toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+})
+
+// ==================== 主题卡片与单题重练会话状态 ====================
 const availableTopics = computed(() => deck.value.topics.filter(topic => topic.totalCount > 0))
+const priorityTopicKey = computed(() => {
+  if (availableTopics.value.length <= 1) return ''
+  const top = [...availableTopics.value]
+    .filter((t) => t.unpassedCount > 0)
+    .sort((a, b) => b.unpassedCount - a.unpassedCount)[0]
+  return top?.key || ''
+})
 const sessionActive = ref(false)
 const sessionTop = ref(null)
 const unsaved = ref(new Map())
@@ -115,7 +156,6 @@ async function retryReviews() {
   retrying.value = true
   try {
     for (const { item, passed } of [...unsaved.value.values()]) await persistReview(item, passed)
-    if (sessionActive.value) rememberRound()
   } finally {
     retrying.value = false
   }
@@ -148,27 +188,6 @@ const submittedCurrent = ref(false)
 const currentPassed = ref(false)
 
 const currentItem = computed(() => sessionQueue.value[sessionIndex.value] || null)
-
-const checkpoint = reviewCheckpoint(useAuthStore().user?.id)
-const previousRound = ref(checkpoint.read())
-const resumable = computed(() => checkpoint.resolve(previousRound.value, deck.value.items))
-
-function resumeRound() {
-  const round = resumable.value
-  if (!round) return
-  startSession('继续上次复习', round.queue)
-  sessionResults.value = round.completed.map(item => ({ item, passed: item.reviewPassed }))
-  sessionIndex.value = round.completed.length
-}
-function dismissRound() {
-  checkpoint.clear()
-  previousRound.value = null
-}
-function rememberRound() {
-  if (unsaved.value.size || staleReview.value) return
-  checkpoint.save(sessionQueue.value, sessionResults.value.length)
-  previousRound.value = checkpoint.read()
-}
 
 const currentOptionLetters = 'ABCDEFGHIJ'
 
@@ -212,11 +231,6 @@ function startSession(title, rawItems, onlyUnpassed = false) {
 
 function startTopicSession(topic, onlyUnpassed = true) {
   startSession(`${topic.title}专项复习`, topic.items, onlyUnpassed)
-}
-
-function startAllSession() {
-  const unpassed = deck.value.items.filter((i) => !i.reviewPassed)
-  startSession('综合错题复习', unpassed.length ? unpassed : deck.value.items, false)
 }
 
 function startCaseSession(caseGroup) {
@@ -273,7 +287,6 @@ async function submitTagAnswer() {
   submittedCurrent.value = true
   sessionResults.value.push({ item, passed })
   await persistReview(item, passed)
-  rememberRound()
 }
 
 const isSelectedRelDirected = computed(() => {
@@ -305,7 +318,6 @@ async function submitRelationAnswer() {
   submittedCurrent.value = true
   sessionResults.value.push({ item, passed })
   await persistReview(item, passed)
-  rememberRound()
 }
 
 async function submitSelfCheck(passed) {
@@ -315,7 +327,6 @@ async function submitSelfCheck(passed) {
   submittedCurrent.value = true
   sessionResults.value.push({ item, passed })
   await persistReview(item, passed)
-  rememberRound()
 }
 
 function nextQuestion() {
@@ -348,7 +359,12 @@ function retryMissedInSession() {
 }
 
 function returnContext() {
-  return { from: 'mistakes', source: props.source, view: hubSubView.value, reviewTask: assignmentFilter.value }
+  return {
+    from: 'mistakes',
+    source: 'all',
+    view: hubSubView.value,
+    reviewTask: taskFilter.value || 'ALL'
+  }
 }
 function openOriginalCase(item) {
   if (!item.canRevise || staleReview.value) return
@@ -731,76 +747,115 @@ watch(
 
     <!-- ==================== 视图 A：错题复习主页 ==================== -->
     <template v-else>
-      <section v-if="deck.items.length || assignmentFilter !== 'ALL'" class="mf-quick-bar mr-hub-bar">
-        <div v-if="deck.items.length" class="mr-summary-pills">
-          <span class="mr-kpi-pill is-primary">待巩固 <b>{{ deck.summary.needReviewCount }}</b> 题</span>
-          <span class="mr-kpi-pill is-pass">复习已通过 <b>{{ deck.summary.totalReviewPassed }}</b> 题</span>
-        </div>
+      <!-- 顶部统一页头（与案例库保持一致：左标题 ｜ 右视角切换） -->
+      <header class="mr-page-header">
+        <h1 class="mf-page-title">错题复习</h1>
 
-        <div class="mf-quick-controls">
-          <div v-if="deck.items.length" class="mf-lock-pills" role="group" aria-label="错题分组">
-            <button
-              type="button"
-              class="mf-lock-pill"
-              :class="{ active: hubSubView === 'topics' }"
-              :aria-pressed="hubSubView === 'topics'"
-              @click="hubSubView = 'topics'"
-            >
-              按错题类型
-            </button>
-            <button
-              type="button"
-              class="mf-lock-pill"
-              :class="{ active: hubSubView === 'cases' }"
-              :aria-pressed="hubSubView === 'cases'"
-              @click="hubSubView = 'cases'"
-            >
-              按案例
-              <span class="mf-lock-count">{{ pendingGroups.length }}</span>
-            </button>
-          </div>
-
-          <el-select
-            v-if="assignmentOptions.length > 1 || assignmentFilter !== 'ALL'"
-            v-model="assignmentFilter"
-            style="width: 220px"
-            aria-label="按任务或练习筛选"
-          >
-            <el-option label="全部任务与练习" value="ALL" />
-            <el-option v-for="a in assignmentOptions" :key="a.id" :label="a.title" :value="a.id" />
-          </el-select>
-
+        <div v-if="deck.items.length" class="mf-lock-pills" role="group" aria-label="错题分组">
           <button
-            v-if="deck.items.length > 0"
             type="button"
-            class="mf-cta-btn mr-start-all-btn"
-            @click="startAllSession"
+            class="mf-lock-pill"
+            :class="{ active: hubSubView === 'topics' }"
+            :aria-pressed="hubSubView === 'topics'"
+            @click="hubSubView = 'topics'"
           >
-            <Sparkles :size="14" /> 开始综合复习（{{ deck.summary.needReviewCount || deck.items.length }}）
+            按错题类型
+          </button>
+          <button
+            type="button"
+            class="mf-lock-pill"
+            :class="{ active: hubSubView === 'cases' }"
+            :aria-pressed="hubSubView === 'cases'"
+            @click="hubSubView = 'cases'"
+          >
+            按案例
+            <span class="mf-lock-count">{{ allPendingGroups.length }}</span>
           </button>
         </div>
-      </section>
+      </header>
 
-      <section v-if="resumable" class="review-plan" aria-label="继续上次复习">
-        <div>
-          <h3>上次练到第 {{ resumable.completed.length }} 题，共 {{ resumable.queue.length }} 题</h3>
-          <p>下一题 · {{ resumable.queue[resumable.completed.length].caseTitle }}</p>
+      <!-- 「按案例」专属搜索与类型筛选栏 -->
+      <section v-if="deck.items.length && hubSubView === 'cases'" class="mr-case-filter-bar">
+        <div class="mr-search-box">
+          <Search :size="15" class="mr-search-icon" />
+          <input
+            v-model="caseQuery"
+            type="text"
+            class="mr-search-input"
+            placeholder="搜索案例名称、案由标签或任务名称"
+            aria-label="搜索案例"
+          />
+          <button
+            v-if="caseQuery"
+            type="button"
+            class="mr-search-clear"
+            aria-label="清空搜索"
+            @click="caseQuery = ''"
+          >
+            <X :size="13" />
+          </button>
         </div>
-        <div class="resume-actions">
-          <button type="button" class="mf-ghost-btn" @click="dismissRound">结束本轮</button>
-          <button type="button" class="mf-cta-btn" @click="resumeRound">继续复习 <ArrowRight :size="15" /></button>
-        </div>
-      </section>
-      <section v-else-if="recommended && hubSubView === 'topics'" class="review-plan" aria-label="推荐练习">
-        <div>
-          <h3>建议先练 · {{ recommended.topic.title }}</h3>
-          <p>当前范围内，这个主题待巩固的题最多，共 {{ recommended.topic.unpassedCount }} 题。优先安排未练过的题。</p>
-        </div>
-        <button type="button" class="mf-cta-btn" @click="startRecommended">
-          先练 {{ recommended.items.length }} 题 <ArrowRight :size="15" />
+
+        <el-dropdown
+          v-if="caseTypeOptions.length"
+          trigger="click"
+          placement="bottom-end"
+          popper-class="mr-scope-popper"
+          @command="(val) => { caseTypeFilter = String(val) }"
+        >
+          <button
+            type="button"
+            class="mr-scope-trigger"
+            :class="{ 'is-filtered': caseTypeFilter !== 'ALL' }"
+            aria-label="按案例类型筛选"
+          >
+            <Tag :size="13" class="mr-scope-icon" />
+            <span class="mr-scope-text">{{ caseTypeFilter === 'ALL' ? '案例类型' : caseTypeFilter }}</span>
+            <ChevronDown :size="14" class="mr-scope-caret" />
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu class="mr-scope-menu">
+              <div class="mr-scope-group-label">按案例类型</div>
+              <el-dropdown-item command="ALL" :class="{ 'is-current': caseTypeFilter === 'ALL' }">
+                <div class="mr-scope-row">
+                  <span class="mr-scope-name">全部类型</span>
+                  <div class="mr-scope-right">
+                    <span class="mr-scope-count">{{ allPendingGroups.length }} 案</span>
+                    <Check v-if="caseTypeFilter === 'ALL'" :size="14" class="mr-scope-check" />
+                    <span v-else class="mr-scope-check-spacer" />
+                  </div>
+                </div>
+              </el-dropdown-item>
+              <el-dropdown-item
+                v-for="opt in caseTypeOptions"
+                :key="opt.tag"
+                :command="opt.tag"
+                :class="{ 'is-current': caseTypeFilter === opt.tag }"
+              >
+                <div class="mr-scope-row">
+                  <span class="mr-scope-name" :title="opt.tag">{{ opt.tag }}</span>
+                  <div class="mr-scope-right">
+                    <span class="mr-scope-count">{{ opt.count }} 案</span>
+                    <Check v-if="caseTypeFilter === opt.tag" :size="14" class="mr-scope-check" />
+                    <span v-else class="mr-scope-check-spacer" />
+                  </div>
+                </div>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+
+        <button
+          v-if="taskFilter"
+          type="button"
+          class="mr-active-chip"
+          @click="taskFilter = ''"
+        >
+          {{ activeTaskLabel || '指定任务' }} <X :size="12" />
         </button>
       </section>
-      <div v-else-if="deck.items.length && !deck.summary.needReviewCount" class="review-plan">
+
+      <div v-if="deck.items.length && !deck.summary.needReviewCount" class="review-plan is-cleared-banner">
         <strong>当前范围的错题都已复习通过。</strong>
         <span>复习记录与作业成绩分开保存。</span>
       </div>
@@ -814,8 +869,8 @@ watch(
             <p>{{ correctedGroups.length ? `以下 ${correctedGroups.length} 个案例的最新作答均无错题。` : '提交后有错题时，会自动收录到这里。' }}</p>
           </div>
         </div>
-        <RouterLink class="mf-cta-btn" :to="source === 'teaching' ? '/learning/tasks' : '/learning/cases'">
-          {{ source === 'teaching' ? '查看教学任务' : '前往案例学习' }}
+        <RouterLink class="mf-cta-btn" to="/learning/cases">
+          前往案例学习
         </RouterLink>
       </div>
 
@@ -824,35 +879,37 @@ watch(
           v-for="t in availableTopics"
           :key="t.key"
           class="mr-topic-card"
-          :class="{ 'is-cleared': t.unpassedCount === 0 }"
+          :class="[`topic-${t.key}`, { 'is-cleared': t.unpassedCount === 0, 'is-priority': t.key === priorityTopicKey }]"
         >
           <div class="mr-tc-top">
             <div class="mr-tc-icon" :class="`icon-${t.key}`">
               <component :is="topicIconMap[t.key] || Layers" :size="20" />
             </div>
             <div class="mr-tc-title">
-              <h3>{{ t.title }}</h3>
+              <div class="mr-tc-title-row">
+                <h3>{{ t.title }}</h3>
+                <span v-if="t.key === priorityTopicKey" class="mr-priority-badge">建议优先</span>
+              </div>
               <p>{{ t.subtitle }}</p>
             </div>
           </div>
 
-          <div class="mr-tc-metrics">
-            <template v-if="t.totalCount > 0">
-              <span>涉及 <b>{{ t.caseCount }}</b> 个案例</span>
-              <span>·</span>
-              <span v-if="t.unpassedCount > 0" class="mr-pending-text">待复习 <b>{{ t.unpassedCount }}</b> 题</span>
-              <span v-else class="mr-cleared-text">全部 <b>{{ t.totalCount }}</b> 题已复习通过</span>
-              <span v-if="t.passedCount > 0 && t.unpassedCount > 0" class="mr-passed-note">（已通过 {{ t.passedCount }}）</span>
-            </template>
-            <span v-else class="mr-empty-note">当前无此类错题</span>
-          </div>
+          <div class="mr-tc-progress-wrap">
+            <div class="mr-tc-metrics">
+              <span v-if="t.unpassedCount > 0" class="mr-pending-text">
+                待复习 <b>{{ t.unpassedCount }}</b> 题
+                <span v-if="t.passedCount > 0" class="mr-passed-note">· 已通过 {{ t.passedCount }}</span>
+              </span>
+              <span v-else class="mr-cleared-text">全部 <b>{{ t.totalCount }}</b> 题已通过</span>
+              <span class="mr-case-count-note">涉及 {{ t.caseCount }} 个案例</span>
+            </div>
 
-          <div v-if="t.totalCount > 0" class="mr-tc-bar" aria-hidden="true">
-            <div class="mr-tc-bar-fill" :style="{ width: `${Math.round((t.passedCount / t.totalCount) * 100)}%` }" />
+            <div class="mr-tc-bar" aria-hidden="true">
+              <div class="mr-tc-bar-fill" :style="{ width: `${Math.round((t.passedCount / t.totalCount) * 100)}%` }" />
+            </div>
           </div>
 
           <div class="mr-tc-footer">
-            <span class="mr-practice-chip">{{ t.practiceLabel }}</span>
             <div class="mr-tc-actions">
               <button
                 v-if="t.passedCount > 0 && t.unpassedCount > 0"
@@ -860,11 +917,11 @@ watch(
                 class="mf-ghost-btn mr-mini-btn"
                 @click="startTopicSession(t, false)"
               >
-                全部 {{ t.totalCount }} 题
+                重练全部（{{ t.totalCount }}）
               </button>
               <button
                 type="button"
-                class="mf-cta-btn mr-mini-btn"
+                class="mr-tonal-btn mr-mini-btn"
                 @click="startTopicSession(t, t.unpassedCount > 0)"
               >
                 {{ t.unpassedCount > 0 ? '开始复习 →' : '再练一次 →' }}
@@ -874,26 +931,38 @@ watch(
         </article>
       </section>
 
-      <!-- 子视图 2：按案例查看（数量与批改报告完全一致） -->
+      <!-- 子视图 2：按案例查看（支持关键词检索与案例类型筛选） -->
       <section v-else class="mr-case-list">
-        <article v-for="cg in pendingGroups" :key="cg.scopeKey" class="mr-case-card">
+        <div v-if="!filteredPendingGroups.length" class="mr-filter-empty">
+          <p>没有找到匹配的案例</p>
+          <button type="button" class="mf-ghost-btn mr-mini-btn" @click="resetCaseFilters">清空筛选条件</button>
+        </div>
+        <article v-for="cg in filteredPendingGroups" :key="cg.scopeKey" class="mr-case-card">
           <div class="mr-case-info">
             <div class="mr-case-meta">
               <span class="mr-case-task">{{ cg.assignmentTitle }}</span>
-              <span v-if="cg.latestVersion" class="mr-ver-pill">V{{ cg.latestVersion }}</span>
+              <el-tag
+                v-for="tg in (cg.tags || []).slice(0, 2)"
+                :key="tg"
+                size="small"
+                class="case-tag"
+                :class="tagTone(tg)"
+              >
+                {{ tg }}
+              </el-tag>
               <span v-if="cg.latestScore != null" class="mr-score-chip">{{ cg.latestScore }} 分</span>
-              <span v-if="cg.reviewPassedCount === cg.pendingCount" class="mr-pass-badge">本案复习已通过</span>
+              <span v-if="cg.reviewPassedCount === cg.pendingCount" class="mr-pass-badge">已复习通过</span>
             </div>
             <h4>{{ cg.caseTitle }}</h4>
             <p class="mr-case-sub">
-              最新作答有 <b>{{ cg.pendingCount }}</b> 项错题 · 复习已通过 <b>{{ cg.reviewPassedCount }}</b> / {{ cg.pendingCount }}
+              待复习 <b>{{ Math.max(0, cg.pendingCount - cg.reviewPassedCount) }}</b> 题 · 已通过 <b>{{ cg.reviewPassedCount }}</b> / {{ cg.pendingCount }}
             </p>
           </div>
 
           <div class="mr-case-actions">
             <button
               type="button"
-              class="mf-cta-btn mr-mini-btn"
+              class="mr-tonal-btn mr-mini-btn"
               @click="startCaseSession(cg)"
             >
               逐题复习（{{ cg.pendingCount }}） →
@@ -912,7 +981,7 @@ watch(
               class="mf-ghost-btn mr-mini-btn"
               @click="openOriginalCase(cg)"
             >
-              {{ cg.practice ? '重新练习' : '原案例订正' }}
+              {{ cg.practice ? '重新练习' : '去订正' }}
             </button>
           </div>
         </article>
@@ -1012,37 +1081,230 @@ watch(
   .mr-report-link { grid-column: 2; grid-row: 2; }
 }
 
-.mr-hub-bar {
+.mr-page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
-.mr-summary-pills {
+.mr-case-filter-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #dadce0;
 }
 
-.mr-kpi-pill {
-  padding: 6px 13px;
+.mr-search-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  flex: 1 1 260px;
+  max-width: 420px;
+  padding: 0 13px;
   border-radius: 999px;
+  border: 1px solid #dadce0;
+  background: #fafbfc;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mr-search-box:focus-within {
+  background: #ffffff;
+  border-color: #1a73e8;
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.14);
+}
+
+.mr-search-icon {
+  color: #80868b;
+  flex-shrink: 0;
+}
+
+.mr-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
   font-size: 13px;
+  color: #202124;
+}
+
+.mr-search-input::placeholder {
+  color: #80868b;
+}
+
+.mr-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
   background: #f1f3f4;
+  color: #5f6368;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mr-search-clear:hover {
+  background: #e2e8f0;
+  color: #202124;
+}
+
+.mr-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #aecbfa;
+  background: #eef4fe;
+  color: #174ea6;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mr-filter-empty {
+  background: #ffffff;
+  border: 1px dashed #dadce0;
+  border-radius: 16px;
+  padding: 36px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #5f6368;
+  font-size: 14px;
+}
+
+.mr-filter-empty p {
+  margin: 0;
+}
+
+.mr-scope-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  max-width: 240px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid #dadce0;
+  background: #ffffff;
+  color: #3c4043;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.mr-scope-trigger:hover {
+  background: #f8fafd;
+  border-color: #aecbfa;
+  color: #1967d2;
+}
+
+.mr-scope-trigger.is-filtered {
+  background: #eef4fe;
+  border-color: #aecbfa;
+  color: #174ea6;
+  font-weight: 600;
+}
+
+.mr-scope-icon {
+  color: #5f6368;
+  flex-shrink: 0;
+}
+
+.mr-scope-trigger:hover .mr-scope-icon,
+.mr-scope-trigger.is-filtered .mr-scope-icon {
+  color: #1967d2;
+}
+
+.mr-scope-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mr-scope-caret {
+  color: #80868b;
+  flex-shrink: 0;
+}
+
+.mr-tc-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.mr-tc-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mr-priority-badge {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #fef7e0;
+  color: #b06000;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.mr-topic-card.is-priority {
+  border-color: #d2e3fc;
+}
+
+.mr-tc-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mr-tc-metrics {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
   color: #3c4043;
 }
 
-.mr-kpi-pill.is-primary { background: #e8f0fe; color: #174ea6; }
-.mr-kpi-pill.is-pass { background: #e6f4ea; color: #137333; }
-.mr-kpi-pill.is-fixed { background: #f3e8fd; color: #7627bb; }
+.mr-case-count-note {
+  font-size: 12px;
+  color: #80868b;
+}
 
-.mr-start-all-btn {
-  height: 36px;
-  padding: 0 16px;
-  font-size: 13px;
+.mr-tonal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #1967d2;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.mr-tonal-btn:hover {
+  background: #d2e3fc;
+  color: #174ea6;
 }
 
 /* 4 大能力主题卡片 */
@@ -1064,8 +1326,8 @@ watch(
 }
 
 .mr-topic-card:hover:not(.is-empty) {
-  border-color: #aecbfa;
-  box-shadow: 0 4px 14px rgba(26, 115, 232, 0.08);
+  border-color: #c2d7fa;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
 }
 
 .mr-topic-card.is-empty {
@@ -1111,15 +1373,6 @@ watch(
   line-height: 1.5;
 }
 
-.mr-tc-metrics {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 13.5px;
-  color: #3c4043;
-}
-
 .mr-pending-text { color: #174ea6; }
 .mr-cleared-text { color: #137333; }
 .mr-passed-note,
@@ -1142,10 +1395,10 @@ watch(
 .mr-tc-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
   margin-top: auto;
-  padding-top: 6px;
+  padding-top: 10px;
   border-top: 1px solid #f1f3f4;
 }
 
@@ -1824,4 +2077,90 @@ watch(
 .review-warning { color: #804300; background: #fff4d8; }
 .review-breakdown { justify-content: center; margin: 12px auto; }
 .mr-root button:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
+</style>
+
+<style>
+.mr-scope-popper.el-popper {
+  border-radius: 14px !important;
+  border: 1px solid #dadce0 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+  overflow: hidden;
+}
+
+.mr-scope-popper .mr-scope-menu {
+  padding: 6px !important;
+  min-width: 224px;
+  max-width: 300px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.mr-scope-popper .mr-scope-group-label {
+  padding: 6px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #80868b;
+  user-select: none;
+}
+
+.mr-scope-popper .mr-scope-divider {
+  height: 1px;
+  margin: 6px 6px 4px;
+  background: #eef0f3;
+}
+
+.mr-scope-popper .el-dropdown-menu__item {
+  border-radius: 10px;
+  padding: 8px 10px !important;
+  line-height: 1.4;
+}
+
+.mr-scope-popper .el-dropdown-menu__item.is-current {
+  background: #eef4fe !important;
+}
+
+.mr-scope-popper .mr-scope-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mr-scope-popper .mr-scope-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #202124;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mr-scope-popper .el-dropdown-menu__item.is-current .mr-scope-name {
+  color: #174ea6;
+  font-weight: 600;
+}
+
+.mr-scope-popper .mr-scope-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mr-scope-popper .mr-scope-count {
+  font-size: 12px;
+  color: #5f6368;
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-scope-popper .mr-scope-check {
+  color: #1a73e8;
+  flex-shrink: 0;
+}
+
+.mr-scope-popper .mr-scope-check-spacer {
+  width: 14px;
+  flex-shrink: 0;
+}
 </style>

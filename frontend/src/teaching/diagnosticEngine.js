@@ -903,6 +903,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
       assignmentTitle: c.assignmentTitle || '',
       caseTitle: c.caseTitle || '未命名案例',
       mode: c.mode || 'FULL_GRAPH',
+      tags: Array.isArray(c.tags) ? c.tags : [],
       latestSubmissionId: c.latestSubmissionId || null,
       latestVersion: c.latestVersion || null,
       latestScore: c.latestScore,
