@@ -378,15 +378,6 @@ const selectedActions = computed(() => {
   const item = selectedItem.value
   if (!item) return []
   const actions = []
-  if (item.isRel && showGraphTab.value) {
-    actions.push({
-      key: 'graph',
-      label: '在完整图谱中查看',
-      icon: GitBranch,
-      primary: false,
-      run: () => jumpToGraphForIssue(item)
-    })
-  }
   if (state.value.canRevise) {
     actions.push({
       key: 'revise',
