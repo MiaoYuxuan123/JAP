@@ -35,6 +35,16 @@ npm run dev
 
 默认数据库位于 `backend/data/h2/`。`teaching.sql` 只增量创建教学表，不重建或清空旧表。切换 MySQL 时设置 `SPRING_PROFILES_ACTIVE=mysql` 和 `DB_URL`、`DB_COMMON_USER`、`DB_COMMON_PWD`。现有协同标注、裁定和旧版成绩保留；新版统计不混入旧版演示提交。
 
+## 发布到测试服
+
+在 Windows PowerShell 中从仓库根目录运行：
+
+```powershell
+.\scripts\deploy-test.ps1
+```
+
+需要本机已安装 Node.js、Maven、JDK、OpenSSH 和 tar，并在 SSH 配置中设置 `jap-HCI`。脚本会构建前后端、上传产物并重启测试服容器。
+
 ## 教学流程
 
 1. 教师创建班级，以加入码邀请学生，或按账号搜索并添加学生。
