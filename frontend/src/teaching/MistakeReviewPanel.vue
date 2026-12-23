@@ -490,7 +490,7 @@ watch(
           <details v-if="currentItem.drill.excerpt" class="mr-context-fold">
             <summary>查看原文上下文（第 {{ currentItem.drill.excerpt.paragraphNo }} 段）</summary>
             <p class="mr-context-paper">
-              <span v-if="currentItem.drill.excerpt.leadingEllipsis">……</span>{{ currentItem.drill.excerpt.beforeText }}<mark>{{ currentItem.drill.excerpt.targetText }}</mark>{{ currentItem.drill.excerpt.afterText }}<span v-if="currentItem.drill.excerpt.trailingEllipsis">……</span>
+              <span v-if="currentItem.drill.excerpt.leadingEllipsis">……</span>{{ currentItem.drill.excerpt.beforeText }}<mark class="annotation-highlight">{{ currentItem.drill.excerpt.targetText }}</mark>{{ currentItem.drill.excerpt.afterText }}<span v-if="currentItem.drill.excerpt.trailingEllipsis">……</span>
             </p>
           </details>
 
@@ -684,8 +684,8 @@ watch(
               <p class="mr-diff-text">
                 <template v-for="(run, rIdx) in currentItem.diff.runs" :key="rIdx">
                   <span v-if="run.kind === 'same'">{{ run.text }}</span>
-                  <del v-else-if="run.kind === 'extra'" class="diff-extra">{{ run.text }}</del>
-                  <ins v-else class="diff-missed">{{ run.text }}</ins>
+                  <del v-else-if="run.kind === 'extra'" class="diff-extra annotation-highlight">{{ run.text }}</del>
+                  <ins v-else class="diff-missed annotation-highlight">{{ run.text }}</ins>
                 </template>
               </p>
               <p class="mr-diff-note">{{ currentItem.conciseReason }}</p>
@@ -1410,7 +1410,6 @@ watch(
   background: #e8f0fe;
   color: #174ea6;
   padding: 1px 4px;
-  border-radius: 4px;
 }
 
 .mr-prompt-line {
@@ -1656,7 +1655,6 @@ watch(
   background: #ceead6;
   color: #0d652d;
   padding: 1px 3px;
-  border-radius: 4px;
   font-weight: 600;
 }
 
@@ -1664,7 +1662,6 @@ watch(
   background: #fad2cf;
   color: #a50e0e;
   padding: 1px 3px;
-  border-radius: 4px;
 }
 
 .mr-diff-note {

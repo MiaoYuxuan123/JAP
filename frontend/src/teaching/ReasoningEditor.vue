@@ -950,7 +950,6 @@ const nodes = computed(() => [
 
 .material-source-text .annotation-mark {
   background: var(--tone-fg, #1967d2);
-  border-radius: 6px;
   box-shadow: none;
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
@@ -980,7 +979,6 @@ const nodes = computed(() => [
 .material-source-text .annotation-text.active {
   background: #d2e3fc;
   box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.24);
-  border-radius: 4px;
 }
 
 .material-source-text .annotation-mark.active {

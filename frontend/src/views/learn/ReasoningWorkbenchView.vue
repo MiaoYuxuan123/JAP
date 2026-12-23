@@ -1805,7 +1805,6 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 .legal-paper-body .annotation-mark {
   background: var(--tone-fg, #1967d2);
   color: #fff;
-  border-radius: 6px;
   box-shadow: none;
   cursor: pointer;
   user-select: none;

@@ -1769,7 +1769,6 @@ onUnmounted(() => {
 
 .annotate-page .source-text :deep(.annotation-mark) {
   background: var(--tone-fg, #1967d2);
-  border-radius: 6px;
   box-shadow: none;
 }
 

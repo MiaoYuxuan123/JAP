@@ -711,7 +711,7 @@ onUnmounted(() => {
 .segment-compare-source--left :deep(.segment-overlap-labels .annotation-mark) { background: #1769f5; color: #fff; }
 .segment-compare-source--right :deep(.segment-overlap-labels .annotation-mark) { background: #7c3aed; color: #fff; }
 .segment-side-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: currentColor; }
-.segment-overlap-part { display: inline; border-radius: 3px; }
+.segment-overlap-part { display: inline; }
 .segment-overlap-labels { display: inline-flex; vertical-align: middle; gap: 2px; margin-right: 4px; }
 .segment-overlap-labels .annotation-mark { margin: 0; padding: 1px 5px; font-size: 11px; line-height: 1.3; }
 .segment-overlap-labels .annotation-mark.is-consistent { background: #059669; color: #fff; }

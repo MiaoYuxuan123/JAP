@@ -491,11 +491,11 @@ onMounted(load)
                   <span v-if="seg.type === 'plain'">{{ seg.text }}</span>
                   <mark
                     v-else
-                    class="std-mark"
+                    class="std-mark annotation-highlight"
                     :class="[toneClass(seg.prop.tag), { active: activeStdPropId === seg.prop.propId }]"
                     @click="selectStdProp(seg.prop)"
                   >
-                    <sup class="std-mark-badge">{{ seg.prop.propId }} · {{ formatTagName(seg.prop.tag) }}</sup>{{ seg.text }}
+                    <span class="annotation-mark">{{ seg.prop.propId }} · {{ formatTagName(seg.prop.tag) }}</span>{{ seg.text }}
                   </mark>
                 </template>
               </article>
@@ -947,8 +947,9 @@ onMounted(load)
 }
 
 .std-mark {
-  padding: 2px 4px;
-  border-radius: 6px;
+  background: var(--tone-bg);
+  color: #202124;
+  padding: 2px 5px 2px 0;
   cursor: pointer;
 }
 
@@ -956,21 +957,12 @@ onMounted(load)
   box-shadow: 0 0 0 2px #1a73e8;
 }
 
-.std-mark.tone-gm { background: #e8f0fe; color: #1967d2; }
-.std-mark.tone-sf { background: #e6f4ea; color: #1e8e3e; }
-.std-mark.tone-gf { background: #f3e8fd; color: #8430ce; }
-.std-mark.tone-sm { background: #fef7e0; color: #b06000; }
-.std-mark.tone-empty { background: #e2e8f0; color: #475569; }
+.std-mark.tone-gm { --tone-bg: #e8f0fe; --tone-fg: #1967d2; }
+.std-mark.tone-sf { --tone-bg: #e6f4ea; --tone-fg: #1e8e3e; }
+.std-mark.tone-gf { --tone-bg: #f3e8fd; --tone-fg: #8430ce; }
+.std-mark.tone-sm { --tone-bg: #fef7e0; --tone-fg: #b06000; }
+.std-mark.tone-empty { --tone-bg: #e2e8f0; --tone-fg: #475569; }
 
-.std-mark-badge {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  margin-right: 4px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-}
 
 .std-graph-stage {
   height: 360px;

@@ -1623,7 +1623,6 @@ h1, h2, h3, h4, h5, h6 {
   display: inline-block;
   background: var(--tone-fg, #1967d2);
   color: #fff;
-  border-radius: 6px;
   min-width: 34px;
   height: 23px;
   padding: 1px 7px;
@@ -1646,13 +1645,10 @@ h1, h2, h3, h4, h5, h6 {
 
 .source-text .annotation-text {
   padding: 1px 4px;
-  border-radius: 4px;
   border-bottom: 0;
   background: var(--tone-bg, #e8f0fe);
   box-shadow: none;
   color: #202124;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
 }
 
 .source-text .annotation-text.tone-neutral,
@@ -1681,7 +1677,6 @@ h1, h2, h3, h4, h5, h6 {
   display: inline-block;
   padding: 0 4px;
   margin: 0 2px;
-  border-radius: 4px;
   background: var(--tone-fg, #64748b);
   color: #fff;
   font-weight: 700;
@@ -1696,7 +1691,6 @@ h1, h2, h3, h4, h5, h6 {
 .annotation-text {
   background: var(--tone-bg, #e2e8f0);
   border-bottom: 0;
-  border-radius: 4px;
 }
 
 .annotation-text.pending {

@@ -14,6 +14,7 @@ import './styles/task-module.css'
 import './styles/mingfa-theme.css'
 import './styles/google-m3.css'
 import './styles/tonal-tags.css'
+import './styles/annotation-highlights.css'
 import App from './App.vue'
 import router from './router'
 

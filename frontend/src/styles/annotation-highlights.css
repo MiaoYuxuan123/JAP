@@ -1,0 +1,21 @@
+/* 正文标注保持行内排版，跨行时每一段都使用完整的胶囊弧度。 */
+.annotation-mark,
+.annotation-text,
+.annotation-highlight {
+  border-radius: var(--g-radius-pill);
+}
+
+.annotation-text,
+.annotation-highlight {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.annotation-highlight > .annotation-mark {
+  margin: 0 4px 0 0;
+  padding: 1px 7px;
+  font-family: var(--font-body);
+  font-size: 0.72em;
+  line-height: 1.3;
+  vertical-align: baseline;
+}

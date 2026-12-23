@@ -89,7 +89,7 @@ const markedHtml = computed(() => {
   let cursor = 0
   for (const p of [...propositions.value].sort((a, b) => a.startPos - b.startPos)) {
     html += escapeHtml(text.slice(cursor, p.startPos))
-    html += `<mark class="segment-id annotation-mark" data-prop-id="${p.propId}">${p.propId}</mark><span class="segment-mark" data-prop-id="${p.propId}">${escapeHtml(text.slice(p.startPos, p.endPos))}</span>`
+    html += `<mark class="segment-id annotation-mark" data-prop-id="${p.propId}">${p.propId}</mark><span class="segment-mark annotation-highlight" data-prop-id="${p.propId}">${escapeHtml(text.slice(p.startPos, p.endPos))}</span>`
     cursor = p.endPos
   }
   return html + escapeHtml(text.slice(cursor))
@@ -247,8 +247,8 @@ onMounted(load)
 .segment-list-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .segment-source{margin-top:14px;padding:26px 28px;overflow:auto;flex:1;border:1px solid #dbe6f6;background:#f9fbff;border-radius:12px;font-size:17px;line-height:2.05;user-select:text;color:#101d43}
 .segment-source.readonly{cursor:default}
-.segment-source :deep(.segment-id){margin-right:5px;padding:1px 7px;border-radius:6px;background:#64748b;color:#fff;font-weight:700;font-size:0.76em}
-.segment-source :deep(.segment-mark){background:#e2e8f0;border-bottom:0;border-radius:4px;padding:1px 4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.segment-source :deep(.segment-id){margin-right:5px;padding:1px 7px;background:#64748b;color:#fff;font-weight:700;font-size:0.76em}
+.segment-source :deep(.segment-mark){background:#e2e8f0;border-bottom:0;padding:1px 4px}
 .segment-source :deep(.segment-mark.locating){background:#fef3c7;box-shadow:0 0 0 2px rgba(240,180,41,.36)}
 @media(max-width:900px){.segment-workbench{grid-template-columns:1fr;height:auto}.segment-list-panel{max-height:320px}.segment-source{min-height:480px}}
 </style>

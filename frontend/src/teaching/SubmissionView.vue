@@ -625,9 +625,9 @@ onMounted(load)
                   </div>
                   <p class="diff-sentence">
                     <template v-for="(run, rIdx) in selectedItem.diff.runs" :key="rIdx">
-                      <span v-if="run.kind === 'same'" class="diff-run-same">{{ run.text }}</span>
-                      <del v-else-if="run.kind === 'extra'" class="diff-run-extra">{{ run.text }}</del>
-                      <ins v-else class="diff-run-missed">{{ run.text }}</ins>
+                      <span v-if="run.kind === 'same'" class="diff-run-same annotation-highlight">{{ run.text }}</span>
+                      <del v-else-if="run.kind === 'extra'" class="diff-run-extra annotation-highlight">{{ run.text }}</del>
+                      <ins v-else class="diff-run-missed annotation-highlight">{{ run.text }}</ins>
                     </template>
                   </p>
                   <p class="diff-summary-line">{{ selectedItem.conciseReason }}</p>
@@ -652,7 +652,7 @@ onMounted(load)
                         <span class="excerpt-loc">第 {{ selectedItem.excerpt.paragraphNo }} 段 · 约全文 {{ selectedItem.excerpt.percent }}% 处</span>
                       </div>
                       <p class="excerpt-paper">
-                        <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ selectedItem.excerpt.beforeText }}<mark class="excerpt-mark">{{ selectedItem.excerpt.targetText }}</mark>{{ selectedItem.excerpt.afterText }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
+                        <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ selectedItem.excerpt.beforeText }}<mark class="excerpt-mark annotation-highlight">{{ selectedItem.excerpt.targetText }}</mark>{{ selectedItem.excerpt.afterText }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
                       </p>
                     </div>
                   </div>
@@ -913,10 +913,10 @@ onMounted(load)
             <mark
               v-else
               :data-prop-id="seg.prop.propId"
-              class="paper-mark"
+              class="paper-mark annotation-highlight"
               :class="[toneClass(seg.prop.tag), { 'is-focused': highlightedPropId === seg.prop.propId }]"
             >
-              <sup class="paper-mark-tag">{{ seg.prop.propId }} · {{ formatTagShort(seg.prop.tag) }}</sup>{{ seg.text }}
+              <span class="annotation-mark">{{ seg.prop.propId }} · {{ formatTagShort(seg.prop.tag) }}</span>{{ seg.text }}
             </mark>
           </template>
         </article>
@@ -1380,9 +1380,9 @@ onMounted(load)
   font-size: 11.5px;
 }
 
-.lg-same { color: #3c4043; background: #e8eaed; padding: 2px 7px; border-radius: 6px; }
-.lg-extra { color: #b3261e; background: #fce8e6; padding: 2px 7px; border-radius: 6px; text-decoration: line-through; }
-.lg-missed { color: #137333; background: #e6f4ea; padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+.lg-same { color: #3c4043; background: #e8eaed; padding: 2px 7px; border-radius: var(--g-radius-pill); }
+.lg-extra { color: #b3261e; background: #fce8e6; padding: 2px 7px; border-radius: var(--g-radius-pill); text-decoration: line-through; }
+.lg-missed { color: #137333; background: #e6f4ea; padding: 2px 7px; border-radius: var(--g-radius-pill); font-weight: 600; }
 
 .diff-sentence {
   margin: 0;
@@ -1396,7 +1396,6 @@ onMounted(load)
 .diff-run-same {
   background: #edf1f7;
   padding: 2px 1px;
-  border-radius: 3px;
 }
 
 .diff-run-extra {
@@ -1405,7 +1404,6 @@ onMounted(load)
   text-decoration: line-through;
   text-decoration-thickness: 1.8px;
   padding: 2px 2px;
-  border-radius: 3px;
 }
 
 .diff-run-missed {
@@ -1414,7 +1412,6 @@ onMounted(load)
   text-decoration: none;
   border-bottom: 2px solid #1e8e3e;
   padding: 2px 2px;
-  border-radius: 3px;
   font-weight: 600;
 }
 
@@ -1590,7 +1587,6 @@ onMounted(load)
   background: #fff1b8;
   color: #202124;
   padding: 2px 3px;
-  border-radius: 4px;
 }
 
 .ellipsis {
@@ -1811,29 +1807,21 @@ onMounted(load)
 }
 
 .paper-mark {
-  padding: 2px 4px;
-  border-radius: 6px;
+  background: var(--tone-bg);
+  color: #202124;
+  padding: 2px 5px 2px 0;
 }
 
-.paper-mark.tone-gm { background: #e8f0fe; color: #1967d2; }
-.paper-mark.tone-sf { background: #e6f4ea; color: #1e8e3e; }
-.paper-mark.tone-gf { background: #f3e8fd; color: #8430ce; }
-.paper-mark.tone-sm { background: #fef7e0; color: #b06000; }
-.paper-mark.tone-empty { background: #e2e8f0; color: #475569; }
+.paper-mark.tone-gm { --tone-bg: #e8f0fe; --tone-fg: #1967d2; }
+.paper-mark.tone-sf { --tone-bg: #e6f4ea; --tone-fg: #1e8e3e; }
+.paper-mark.tone-gf { --tone-bg: #f3e8fd; --tone-fg: #8430ce; }
+.paper-mark.tone-sm { --tone-bg: #fef7e0; --tone-fg: #b06000; }
+.paper-mark.tone-empty { --tone-bg: #e2e8f0; --tone-fg: #475569; }
 
 .paper-mark.is-focused {
   box-shadow: 0 0 0 2.5px #1a73e8;
 }
 
-.paper-mark-tag {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  margin-right: 4px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-}
 
 .diff-summary-line {
   margin: 10px 0 0;
