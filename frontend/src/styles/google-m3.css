@@ -231,11 +231,11 @@ body {
 
 .g-rail {
   width: 224px;
-  background: var(--g-bg);
+  background: #ffffff;
   padding: 16px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
   flex-shrink: 0;
   align-self: flex-start;
   position: sticky;
@@ -254,16 +254,16 @@ body {
 
 .g-nav-item {
   height: 44px;
-  padding: 0 16px;
-  border-radius: var(--g-radius-pill);
-  border: none;
+  padding: 0 20px;
+  border-radius: 0;
+  border: 0;
   background: transparent;
   color: var(--g-text-secondary);
   font-size: 14px;
   font-weight: 500;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   cursor: pointer;
   width: 100%;
   text-align: left;
@@ -277,18 +277,18 @@ body {
 }
 
 .g-nav-item:hover {
-  background: var(--g-surface-variant);
+  background: #f1f5f9;
 }
 
 .g-nav-item.active {
-  background: var(--g-blue-tonal);
+  background: #e3edfb;
   color: var(--g-blue-text);
   font-weight: 600;
 }
 
 .g-main {
   flex: 1;
-  padding: 16px clamp(16px, 1.3vw, 28px) 28px;
+  padding: 16px clamp(16px, 1.3vw, 28px) 28px 16px;
   width: 100%;
   margin: 0 auto;
 }

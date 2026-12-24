@@ -2,11 +2,11 @@
   <div class="mf-task-hub">
     <header class="mf-hub-header">
       <div>
-        <h1 class="mf-page-title">协同标注</h1>
+        <h1 class="mf-page-title">我的科研</h1>
         <p class="muted" style="margin: 6px 0 0">创建任务、分配成员，跟进标注进度。</p>
       </div>
       <button type="button" class="mf-cta-btn" @click="openCreate">
-        ＋ 发布协同标注任务
+        ＋ 发布科研任务
       </button>
     </header>
 

@@ -207,7 +207,7 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     // Unread SUBMISSION notice comes first
     expect(notices[0].querySelector('.student-notice-badge').textContent).toBe('协同提交')
     expect(notices[0].querySelector('.student-notice-badge').classList.contains('tone-amber')).toBe(true)
-    expect(notices[0].querySelector('.student-notice-context').textContent).toBe('协同标注任务 #88')
+    expect(notices[0].querySelector('.student-notice-context').textContent).toBe('科研任务 #88')
     expect(notices[0].querySelector('.msg-jump').textContent).toContain('去裁定')
 
     // Rejected ARBITRATION notice gets red tone badge

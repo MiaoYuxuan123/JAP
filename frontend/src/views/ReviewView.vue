@@ -367,7 +367,7 @@
       </template>
     </el-dialog>
   </div>
-  <el-dialog v-model="previewVisible" title="指南附件预览" width="80%" :close-on-click-modal="true">
+  <el-dialog v-model="previewVisible" title="标注指南附件预览" width="80%" :close-on-click-modal="true">
     <div style="height:70vh">
       <template v-if="isPreviewable">
         <iframe v-if="previewUrl" :key="previewUrl" :src="previewUrl" style="width:100%;height:100%;border:none" />

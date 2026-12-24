@@ -1,7 +1,7 @@
 <template>
   <div class="mf-task-hub">
     <header class="mf-hub-header">
-      <h1 class="mf-page-title">协同标注</h1>
+      <h1 class="mf-page-title">我的科研</h1>
     </header>
 
     <section class="mf-quick-bar">
@@ -122,7 +122,7 @@
     </section>
 
     <div v-else-if="!loadingPage" class="mf-empty-state">
-      <strong>当前筛选下暂无协同标注任务</strong>
+      <strong>当前筛选下暂无科研任务</strong>
       <span>可切换上方快速锁定标签，或清空搜索关键词查看全部任务。</span>
     </div>
 

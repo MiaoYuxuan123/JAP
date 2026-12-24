@@ -2,7 +2,7 @@
   <section class="panel guide-config-view">
     <div class="guide-config-header">
       <el-button text @click="goBack">← 返回</el-button>
-      <h2>指南版本详情（只读）</h2>
+      <h2>标注指南版本详情（只读）</h2>
     </div>
 
     <div v-if="loading" class="muted">加载中...</div>

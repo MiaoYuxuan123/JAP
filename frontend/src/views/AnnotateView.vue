@@ -7,7 +7,7 @@
             ← {{ route.query.goldMaterial ? '返回案例' : (isArbitration ? '返回裁定台' : '返回文书列表') }}
           </el-button>
           <el-button v-if="route.query.goldMaterial" type="primary" :loading="adopting" @click="adoptGold">写入案例标准答案</el-button>
-          <span class="mf-wb-badge">{{ route.query.goldMaterial ? '标准答案编写' : (isArbitration ? '裁定修订' : '协同标注') }}</span>
+          <span class="mf-wb-badge">{{ route.query.goldMaterial ? '标准答案编写' : (isArbitration ? '裁定修订' : '我的科研') }}</span>
           <div class="annotate-title-group">
             <strong>{{ data.document.title }}</strong>
           </div>
@@ -319,7 +319,7 @@
       -->
     </div>
 
-    <el-dialog v-model="previewVisible" title="指南附件预览" width="82%" :close-on-click-modal="true">
+    <el-dialog v-model="previewVisible" title="标注指南附件预览" width="82%" :close-on-click-modal="true">
       <div class="guide-attachment-preview">
         <template v-if="isPreviewable">
           <iframe v-if="previewUrl" :key="previewUrl" :src="previewUrl"></iframe>

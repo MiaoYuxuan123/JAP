@@ -548,7 +548,7 @@ onMounted(load)
                     <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
                   </template>
                   <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
-                  <span v-else-if="m.taskId" class="student-notice-context">协同标注任务 #{{ m.taskId }}</span>
+                  <span v-else-if="m.taskId" class="student-notice-context">科研任务 #{{ m.taskId }}</span>
                 </span>
                 <button v-if="messageAction(m)" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
               </div>

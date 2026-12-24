@@ -425,7 +425,7 @@ onMounted(load)
 <template>
   <div class="mf-task-hub" v-loading="busy">
     <header class="mf-hub-header">
-      <h1 class="mf-page-title">教学任务</h1>
+      <h1 class="mf-page-title">{{ teacher ? '我的教学' : '我的课程' }}</h1>
 
       <div v-if="teacher" class="hub-header-right">
         <button type="button" class="mf-cta-btn" @click="create">

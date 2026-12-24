@@ -71,7 +71,7 @@
       </div>
       <p v-if="isEdit && expired" class="deadline-extend-hint">新的截止时间必须晚于当前时间</p>
     </el-form-item>
-    <el-form-item label="指南版本">
+    <el-form-item label="标注指南版本">
       <div v-if="isEdit" class="readonly-config-row">
         <span>{{ configLabel }}</span>
         <el-button v-if="form.configId" link type="primary" @click="openConfigView">展开</el-button>
@@ -79,7 +79,7 @@
       <el-select
         v-else
         v-model="form.configId"
-        placeholder="请选择指南版本"
+        placeholder="请选择标注指南版本"
         style="width: 100%"
       >
         <el-option
