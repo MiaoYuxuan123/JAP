@@ -288,7 +288,7 @@ body {
 
 .g-main {
   flex: 1;
-  padding: 16px clamp(16px, 1.3vw, 28px) 28px 8px;
+  padding: 16px clamp(16px, 1.3vw, 28px) 28px 16px;
   width: 100%;
   margin: 0 auto;
 }
