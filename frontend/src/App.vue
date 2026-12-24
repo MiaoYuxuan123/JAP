@@ -11,9 +11,9 @@ const query = ref('')
 const searchInput = ref(null)
 const teacher = computed(() => auth.user?.role === 'admin' || auth.user?.canCreateTask)
 const admin = computed(() => auth.user?.role === 'admin')
-const guideLink = ['/learn/guide', '说理指南', Compass]
+const guideLink = ['/learn/guide', '标注指南', Compass]
 const links = computed(() => admin.value ? [
-  ['/documents', '文书管理', FolderOpen], ['/configs', '标签与指南', BookOpen], ['/users', '账号管理', Users], ['/mail-settings', '邮件服务', Settings],
+  ['/documents', '文书管理', FolderOpen], ['/configs', '标签与标注指南', BookOpen], ['/users', '账号管理', Users], ['/mail-settings', '邮件服务', Settings],
   ['/tasks', '我的科研', Microscope],
   ['/teaching', '教学概览', Home], ['/teaching/materials', '案例库', Library], ['/teaching/tasks', '我的教学', GraduationCap], ['/teaching/classes', '班级与学生', Users], guideLink
 ] : teacher.value ? [

@@ -89,7 +89,7 @@ async function submit() {
     return
   }
   if (!form.configId) {
-    ElMessage.warning('请选择指南版本')
+    ElMessage.warning('请选择标注指南版本')
     return
   }
   if (!form.documents.length) {

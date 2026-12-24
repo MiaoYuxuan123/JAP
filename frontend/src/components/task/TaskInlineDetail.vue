@@ -34,9 +34,9 @@
         <div class="field-value">{{ reviewerNames }}</div>
       </template>
 
-      <label>论证标签指南</label>
+      <label>标注指南</label>
       <div class="field-value config-row">
-        <span>{{ detail?.configSnapshot?.versionName || '标准论证指南' }}</span>
+        <span>{{ detail?.configSnapshot?.versionName || '标准标注指南' }}</span>
         <el-button
           v-if="detail?.configSnapshot?.id"
           link
@@ -44,7 +44,7 @@
           size="small"
           @click="openConfigView"
         >
-          查看规范详情 →
+          查看标注指南详情 →
         </el-button>
       </div>
     </div>

@@ -1,23 +1,23 @@
 <template>
   <section class="panel">
     <div class="toolbar">
-      <h3>指南版本控制</h3>
+      <h3>标注指南版本控制</h3>
       <div style="display: flex; gap: 8px">
-        <el-button type="primary" @click="openCreateVersion">新增指南版本</el-button>
+        <el-button type="primary" @click="openCreateVersion">新增标注指南版本</el-button>
         <el-button @click="openVersionList">查看已有版本</el-button>
         <el-button :disabled="currentConfig?.id && !dirty" @click="handleSaveVersion">保存当前版本</el-button>
       </div>
     </div>
 
     <div v-if="!currentConfig" style="text-align: center; padding: 40px; color: #a8a29e">
-      请选择或创建指南版本
+      请选择或创建标注指南版本
     </div>
 
     <template v-if="currentConfig">
-      <!-- 指南附件 -->
+      <!-- 标注指南附件 -->
       <div class="config-table-section">
         <div class="config-table-header">
-          <h4>指南附件</h4>
+          <h4>标注指南附件</h4>
           <div style="display:flex;gap:8px;align-items:center">
             <span v-if="currentConfig.attachmentName" style="color:#78716c;font-size:13px">{{ currentConfig.attachmentName }}</span>
             <el-button v-if="currentConfig.attachmentName" size="small" @click="viewAttachment">查看</el-button>
@@ -97,7 +97,7 @@
     </template>
 
     <!-- 查看已有版本对话框 -->
-    <el-dialog v-model="versionListVisible" title="已有指南版本" width="680px">
+    <el-dialog v-model="versionListVisible" title="已有标注指南版本" width="680px">
       <el-table :data="configs">
         <el-table-column prop="versionName" label="版本名称" min-width="160" />
         <el-table-column prop="description" label="说明" min-width="200" show-overflow-tooltip />
@@ -117,7 +117,7 @@
     <!-- 保存：版本名称与说明对话框 -->
     <el-dialog v-model="saveNameVisible" :title="currentConfig?.id ? '保存版本' : '保存新版本'" width="460px">
       <el-form :model="saveNameForm" label-position="top">
-        <el-form-item label="版本名称"><el-input v-model="saveNameForm.versionName" placeholder="如 V1.1 课堂扩展指南" /></el-form-item>
+        <el-form-item label="版本名称"><el-input v-model="saveNameForm.versionName" placeholder="如 V1.1 课堂扩展标注指南" /></el-form-item>
         <el-form-item label="说明"><el-input v-model="saveNameForm.description" type="textarea" :rows="3" placeholder="可选" /></el-form-item>
       </el-form>
       <template #footer>

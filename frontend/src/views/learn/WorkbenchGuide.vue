@@ -52,7 +52,7 @@ watch(open, value => {
 
 <template>
   <button ref="trigger" type="button" class="wb-tool-btn guide-trigger" @click="open = true">
-    <CircleHelp :size="15" /> 操作指南
+    <CircleHelp :size="15" /> 标注指南
   </button>
   <el-tour v-model="open" :target-area-clickable="false" :scroll-into-view-options="{ behavior: 'instant', block: 'center' }" :content-style="{ width: 'min(340px, 92vw)' }">
     <template #indicators="{ current, total }">
