@@ -3,7 +3,7 @@
     <section class="mf-task-banner">
       <div class="mf-task-banner-left">
         <button type="button" class="mf-ghost-btn back-pill" @click="$router.push('/tasks')">
-          ← 返回协同标注列表
+          ← 返回我的科研列表
         </button>
         <div class="mf-task-head">
           <h1 class="mf-hub-title" style="padding-left: 0; font-size: 22px">

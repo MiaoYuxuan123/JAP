@@ -7,7 +7,7 @@
             ← {{ route.query.goldMaterial ? '返回案例' : (isArbitration ? '返回裁定台' : '返回文书列表') }}
           </el-button>
           <el-button v-if="route.query.goldMaterial" type="primary" :loading="adopting" @click="adoptGold">写入案例标准答案</el-button>
-          <span class="mf-wb-badge">{{ route.query.goldMaterial ? '标准答案编写' : (isArbitration ? '裁定修订' : '协同标注') }}</span>
+          <span class="mf-wb-badge">{{ route.query.goldMaterial ? '标准答案编写' : (isArbitration ? '裁定修订' : '我的科研') }}</span>
           <div class="annotate-title-group">
             <strong>{{ data.document.title }}</strong>
           </div>
