@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import BrandLogo from './BrandLogo.vue'
 import GoogleAvatar from './components/GoogleAvatar.vue'
-import { Home, BookOpen, ClipboardList, UserRound, Users, FolderOpen, Settings, LogOut, Search, Library, Compass, MessagesSquare } from 'lucide-vue-next'
+import { Home, BookOpen, ClipboardList, UserRound, Users, FolderOpen, Settings, LogOut, Search, Library, Compass, Microscope, GraduationCap, NotebookTabs } from 'lucide-vue-next'
 import './teaching/teaching.css'
 const auth = useAuthStore(), route = useRoute(), router = useRouter()
 const query = ref('')
@@ -14,12 +14,12 @@ const admin = computed(() => auth.user?.role === 'admin')
 const guideLink = ['/learn/guide', '说理指南', Compass]
 const links = computed(() => admin.value ? [
   ['/documents', '文书管理', FolderOpen], ['/configs', '标签与指南', BookOpen], ['/users', '账号管理', Users], ['/mail-settings', '邮件服务', Settings],
-  ['/tasks', '协同标注', MessagesSquare],
-  ['/teaching', '教学概览', Home], ['/teaching/materials', '案例库', Library], ['/teaching/tasks', '任务管理', ClipboardList], ['/teaching/classes', '班级与学生', Users], guideLink
+  ['/tasks', '我的科研', Microscope],
+  ['/teaching', '教学概览', Home], ['/teaching/materials', '案例库', Library], ['/teaching/tasks', '我的教学', GraduationCap], ['/teaching/classes', '班级与学生', Users], guideLink
 ] : teacher.value ? [
-  ['/teaching', '首页', Home], ['/tasks', '协同标注', MessagesSquare], ['/teaching/materials', '案例库', Library], ['/teaching/tasks', '任务管理', ClipboardList], ['/teaching/classes', '班级与学生', Users], guideLink, ['/account', '个人中心', UserRound]
+  ['/teaching', '首页', Home], ['/tasks', '我的科研', Microscope], ['/teaching/materials', '案例库', Library], ['/teaching/tasks', '我的教学', GraduationCap], ['/teaching/classes', '班级与学生', Users], guideLink, ['/account', '个人中心', UserRound]
 ] : [
-  ['/learning', '首页', Home], ['/tasks', '协同标注', MessagesSquare], ['/learning/cases', '案例库', Library], ['/learning/tasks', '我的任务', ClipboardList], ['/learning/mistakes', '错题复习', BookOpen], guideLink, ['/account', '个人中心', UserRound]
+  ['/learning', '首页', Home], ['/tasks', '我的科研', Microscope], ['/learning/cases', '案例库', Library], ['/learning/tasks', '我的课程', NotebookTabs], ['/learning/mistakes', '错题复习', BookOpen], guideLink, ['/account', '个人中心', UserRound]
 ])
 const exactNav = new Set(['/learning', '/teaching', '/learn', '/teach'])
 const focused = computed(() => Boolean(route.meta.fullscreen || route.meta.immersive))
