@@ -95,6 +95,11 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
 
     client.defaults.adapter = async (config) => {
       const url = String(config.url || '')
+      if (url === '/tasks/home-summary') {
+        return { config, status: 200, headers: {}, data: { code: 200, data: { items: [
+          { taskId: 11, taskName: '争点标注', status: '标注中' }
+        ] } } }
+      }
       if (url.includes('/messages')) {
         return { config, status: 200, statusText: 'OK', headers: {}, data: { code: 200, data: messagesPayload } }
       }
@@ -104,6 +109,8 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
+        { path: '/tasks/:id/data', component: {template:'<div />'} },
+        { path: '/tasks', component: {template:'<div />'} },
         { path: '/learning', component: HomeView },
         { path: '/teaching', component: HomeView },
         { path: '/learning/tasks', component: { template: '<div />' } },
@@ -154,6 +161,8 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
 
     const todoKpi = root.querySelector('.student-kpi.kpi-todo')
     const unreadKpi = root.querySelector('.student-kpi.kpi-unread')
+    expect(root.querySelector('.research-board a[href="/tasks/11/data"]').textContent).toContain('争点标注')
+    expect(root.querySelector('.recent-board a[href="/learning/tasks"]').textContent).toContain('教学任务')
     expect(todoKpi).not.toBeNull()
     expect(todoKpi.classList.contains('is-active')).toBe(false)
     expect(unreadKpi.classList.contains('is-active')).toBe(false)
@@ -205,7 +214,7 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     expect(notices).toHaveLength(3)
 
     // Unread SUBMISSION notice comes first
-    expect(notices[0].querySelector('.student-notice-badge').textContent).toBe('协同提交')
+    expect(notices[0].querySelector('.student-notice-badge').textContent).toBe('科研提交')
     expect(notices[0].querySelector('.student-notice-badge').classList.contains('tone-amber')).toBe(true)
     expect(notices[0].querySelector('.student-notice-context').textContent).toBe('科研任务 #88')
     expect(notices[0].querySelector('.msg-jump').textContent).toContain('去裁定')

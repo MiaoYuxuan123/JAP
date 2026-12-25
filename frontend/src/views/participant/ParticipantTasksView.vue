@@ -1,7 +1,7 @@
 <template>
   <div class="mf-task-hub">
     <header class="mf-hub-header">
-      <h1 class="mf-page-title">我的科研</h1>
+      <h1 class="mf-page-title">科研标注</h1>
     </header>
 
     <section class="mf-quick-bar">
@@ -113,7 +113,7 @@
           <button
             type="button"
             class="task-row-secondary"
-            @click="openDetailDrawer(row.key, row.taskId)"
+            @click="openDrawer(row.taskId, row.key)"
           >
             详情
           </button>
@@ -149,8 +149,8 @@
       @closed="handleDrawerClosed"
     >
       <TaskInlineDetail
-        v-if="activeDrawerTaskId"
-        :detail="details[activeDrawerTaskId]"
+        v-if="activeTaskId"
+        :detail="details[activeTaskId]"
         :show-reviewer="false"
         mode="participant"
         :return-row-key="expandedKey"
@@ -160,8 +160,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useTaskDetails } from '../../components/task/useTaskDetails'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Check } from 'lucide-vue-next'
 import client from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
@@ -173,17 +174,16 @@ import {
   taskIsExportable
 } from '../../utils/taskRows'
 import { compareByDeadlineUrgency, resolveTaskDeadlineMeta } from '../../utils/taskDeadline'
-import { syncTasksRoute } from '../../utils/navigationReturn'
 
 const router = useRouter()
-const route = useRoute()
 const auth = useAuthStore()
-const tasks = ref([])
-const details = ref({})
-const expandedKey = ref(null)
-const activeDrawerTaskId = ref(null)
-const drawerVisible = ref(false)
-const activeTaskId = ref(null)
+const { tasks, details, applyOverviews, activeTaskId, expandedKey, drawerVisible, bindDrawer, openDrawer, handleDrawerClosed } = useTaskDetails(async (taskId, detail) => {
+  if (detail?.summary?.workflowVersion >= 2 && detail?.reviewer?.id === auth.user?.id) {
+    detail._segmentationReview = await client.get(`/segmentation-reviews/${taskId}`)
+  }
+  detail._segmentationStatus = await fetchSegmentationStatus(client, taskId, detail, auth.user?.id)
+})
+bindDrawer(load, { useRowKey: true })
 const quickLock = ref('all')
 const sortBy = ref('deadlineUrgent')
 const filters = reactive({ participation: '', keyword: '' })
@@ -287,71 +287,6 @@ function goAction(action) {
   if (action?.route) router.push(action.route)
 }
 
-async function openDetailDrawer(key, taskId) {
-  expandedKey.value = key
-  activeDrawerTaskId.value = taskId
-  activeTaskId.value = taskId
-  drawerVisible.value = true
-  syncTasksRoute(router, taskId, key)
-  if (!details.value[taskId] || details.value[taskId]._listOverview) {
-    await loadDetail(taskId)
-  }
-}
-
-function handleDrawerClosed() {
-  expandedKey.value = null
-  activeDrawerTaskId.value = null
-}
-
-async function restoreFromRoute() {
-  const taskId = Number(route.query.taskId)
-  if (!taskId) {
-    activeTaskId.value = null
-    drawerVisible.value = false
-    return
-  }
-  await ensureTaskInList(taskId)
-  activeTaskId.value = taskId
-  if (!details.value[taskId] || details.value[taskId]._listOverview) await loadDetail(taskId)
-  if (route.query.rowKey || route.query.expand === '1') {
-    expandedKey.value = route.query.rowKey || String(taskId)
-    activeDrawerTaskId.value = taskId
-    drawerVisible.value = true
-  }
-}
-
-async function loadDetail(taskId) {
-  const [detail, review] = await Promise.all([
-    client.get(`/tasks/${taskId}`),
-    client.get(`/reviews/${taskId}`)
-  ])
-  detail._review = review
-  if (detail?.summary?.workflowVersion >= 2 && detail?.reviewer?.id === auth.user?.id) {
-    detail._segmentationReview = await client.get(`/segmentation-reviews/${taskId}`)
-  }
-  detail._segmentationStatus = await fetchSegmentationStatus(client, taskId, detail, auth.user?.id)
-  details.value[taskId] = detail
-  return detail
-}
-
-async function ensureTaskInList(taskId) {
-  if (!taskId || tasks.value.some((task) => task.taskId === taskId)) return
-  const detail = details.value[taskId] || await loadDetail(taskId)
-  tasks.value.unshift(detail.summary)
-}
-
-function applyOverviews(pageTasks, overviews = {}) {
-  for (const task of pageTasks) {
-    const overview = overviews[task.taskId]
-    if (!overview?.detail) continue
-    const detail = overview.detail
-    detail._review = overview.review
-    detail._segmentationReview = overview.segmentationReview
-    detail._segmentationStatus = overview.segmentationStatus || {}
-    details.value[task.taskId] = detail
-  }
-}
-
 async function load() {
   if (loadingPage.value) return
   loadingPage.value = true
@@ -396,18 +331,6 @@ function handleSortChange() {
     load()
   }
 }
-
-onMounted(async () => {
-  await load()
-  await restoreFromRoute()
-})
-
-watch(
-  () => [route.query.taskId, route.query.rowKey, route.query.expand],
-  async () => {
-    await restoreFromRoute()
-  }
-)
 </script>
 
 <style scoped>

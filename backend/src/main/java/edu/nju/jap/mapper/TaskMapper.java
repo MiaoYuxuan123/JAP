@@ -9,6 +9,8 @@ import java.util.List;
 
 @Mapper
 public interface TaskMapper {
+    List<Task> homeSummary(@Param("userId") long userId, @Param("teacher") boolean teacher);
+
     Task selectById(@Param("id") int id);
 
     List<Task> selectAll(@Param("status") String status, @Param("keyword") String keyword);

@@ -1,9 +1,9 @@
 import client from '../api/client'
 import { isFullScore } from './reportNavigation'
 
-export const practiceModes = {
-  SEGMENTATION: '文本切割', ELEMENT_QUIZ: '要素定性', RELATION_PUZZLE: '关系拼图', FULL_GRAPH: '综合解构'
-}
+import { modeName, trainModeMap } from './taskPresentation'
+
+export const practiceModes = Object.fromEntries(Object.values(trainModeMap).map(mode => [mode, modeName(mode)]))
 export async function loadReviewCenter(source = 'all') {
   const [tasksResult, practiceResult, materialsResult] = await Promise.allSettled([
     source === 'practice' ? null : client.get('/teaching/mistakes/review-center'),

@@ -1,3 +1,4 @@
+import { labelFor } from './taskPresentation'
 import { tagLabels, relationLabels } from './shared'
 import { isFullScore } from './reportNavigation'
 
@@ -60,7 +61,7 @@ export const REVIEW_TOPICS = [
   {
     key: 'relation',
     title: '逻辑关系',
-    subtitle: '判断前提与结论之间的支持、反对、组合、匹配与同一关系',
+    subtitle: '判断前提与结论之间的支持、反驳、组合、匹配与同一关系',
     practiceLabel: '关系与方向判断',
     interactive: true
   },
@@ -68,54 +69,51 @@ export const REVIEW_TOPICS = [
     key: 'segment',
     title: '命题切分',
     subtitle: '校准独立命题起止边界，避免漏划主语或误划背景叙述',
-    practiceLabel: '字级差异复盘',
+    practiceLabel: '逐字比对',
     interactive: true
   }
 ]
 
-const PAIR_HINTS = {
-  'SF->SM': '客观发生的行为或证据内容属于「个别事实 (SF)」，而法院结合法律作出的权利义务定性或裁判结论属于「个别规范 (SM)」。',
-  'SM->SF': '该句仅在陈述当事人的客观行为或查明事实，尚未作出法律效力评价，应归为「个别事实 (SF)」。',
-  'GM-L->GM-I': '成文法典及单行法原文归入「法律条文 (GM-L)」，最高法司法解释、会议纪要或解释性规则归入「法律解释 (GM-I)」。',
-  'GM-I->GM-L': '该句直接援引制定法明确条文，属于「法律条文 (GM-L)」，而非司法解释 (GM-I)。',
-  'GM-C->SM': '合同条款本身对双方具有一般性约束，是大前提「合同约定 (GM-C)」；具体到违约责任归属的判定才是「个别规范 (SM)」。',
-  'SM->GM-C': '此处是在援引双方合同中的约定条款作为裁判依据，属于「合同约定 (GM-C)」，而非最终结论 (SM)。',
-  'SF->GF': '具体个案中发生的特定事件为「个别事实 (SF)」，不特定于个案的社会常理或普遍经验法则才属于「一般事实 (GF)」。',
-  'GF->SF': '该句描述的是本案特定当事人的具体经过，属于「个别事实 (SF)」，而非普遍生活经验 (GF)。',
-  'GM-L->GM-C': '该依据来源于当事人签订的协议约定，属于「合同约定 (GM-C)」，而非国家制定法条文 (GM-L)。',
-  'GM-C->GM-L': '该依据来源于国家制定法条文，属于「法律条文 (GM-L)」，而非双方合同约定 (GM-C)。'
+function pairHintFor(key, guide) {
+  const tag = code => formatTagName(code, guide)
+  const hints = {
+    'SF->SM': `客观发生的行为或证据内容属于「${tag('SF')}」，而法院结合法律作出的权利义务定性或裁判结论属于「${tag('SM')}」。`,
+    'SM->SF': `该句仅在陈述当事人的客观行为或查明事实，尚未作出法律效力评价，应归为「${tag('SF')}」。`,
+    'GM-L->GM-I': `成文法典及单行法原文归入「${tag('GM-L')}」，最高法司法解释、会议纪要或解释性规则归入「${tag('GM-I')}」。`,
+    'GM-I->GM-L': `该句直接援引制定法明确条文，属于「${tag('GM-L')}」，而非司法解释 (GM-I)。`,
+    'GM-C->SM': `合同条款本身对双方具有一般性约束，是大前提「${tag('GM-C')}」；具体到违约责任归属的判定才是「${tag('SM')}」。`,
+    'SM->GM-C': `此处是在援引双方合同中的约定条款作为裁判依据，属于「${tag('GM-C')}」，而非最终结论 (SM)。`,
+    'SF->GF': `具体个案中发生的特定事件为「${tag('SF')}」，不特定于个案的社会常理或普遍经验法则才属于「${tag('GF')}」。`,
+    'GF->SF': `该句描述的是本案特定当事人的具体经过，属于「${tag('SF')}」，而非普遍生活经验 (GF)。`,
+    'GM-L->GM-C': `该依据来源于当事人签订的协议约定，属于「${tag('GM-C')}」，而非国家制定法条文 (GM-L)。`,
+    'GM-C->GM-L': `该依据来源于国家制定法条文，属于「${tag('GM-L')}」，而非双方合同约定 (GM-C)。`
+  }
+  return hints[key]
 }
 
-export function formatTagName(code) {
+export function formatTagName(code, guide) {
   const c = String(code || '').trim()
   if (!c || c === '未作答') return '未选择标签'
-  return tagLabels[c] ? `${tagLabels[c]}（${c}）` : c
+  const name = labelFor(c, guide)
+  return name === c ? c : `${name}（${c}）`
 }
 
-export function formatTagShort(code) {
+export function formatTagShort(code, guide) {
   const c = String(code || '').trim()
   if (!c || c === '未作答') return '未作答'
-  return tagLabels[c] ? tagLabels[c] : c
+  return labelFor(c, guide)
 }
 
-export function formatRelExpr(raw) {
+export function formatRelExpr(raw, guide) {
   const s = String(raw || '').trim()
   if (!s || s === '遗漏' || s === '未作答') return s || '未作答'
   const m = s.match(/^([A-Z]+)\s*\[(.+)\]$/)
   if (!m) return s
   const type = m[1]
-  const name = relationLabels[type] || type
+  const name = labelFor(type, guide)
   return `${name}（${type}）[ ${m[2]} ]`
 }
 
-export function toneClass(tag) {
-  const t = String(tag || '')
-  if (!t) return 'tone-empty'
-  if (t.startsWith('GM')) return 'tone-gm'
-  if (t === 'SF') return 'tone-sf'
-  if (t === 'GF') return 'tone-gf'
-  return 'tone-sm'
-}
 
 export function spanIoU(a, b) {
   if (!a || !b) return 0
@@ -187,7 +185,7 @@ export function buildExcerpt(body, start, end, radius = 110) {
   }
 }
 
-export function buildTagExplanation(stuCode, stdCode, text = '', stdProp = null) {
+export function buildTagExplanation(stuCode, stdCode, text = '', stdProp = null, guide) {
   if (stdProp?.rationale) return String(stdProp.rationale)
   if (stdProp?.explanation) return String(stdProp.explanation)
 
@@ -196,36 +194,32 @@ export function buildTagExplanation(stuCode, stdCode, text = '', stdProp = null)
 
   if (stdCode === 'SM') {
     const m = t.match(/(据此|本院认为|本院认定|依法认定|应当|有权|无权|不予支持|予以支持|构成|成立|无效|承担.*责任|存在.*关系)/)
-    if (m) cues.push(`句中出现「${m[1]}」，体现了法院结合规范对本案作出的具体法律定性或裁判结论，属于「个别规范判断 (SM)」。`)
+    if (m) cues.push(`句中出现「${m[1]}」，体现了法院结合规范对本案作出的具体法律定性或裁判结论，属于「${formatTagName(stdCode, guide)}」。`)
   } else if (stdCode === 'SF') {
     const m = t.match(/(签订|约定|支付|提交|发生|收到|提供|工作|系.*公司|于\d{4}年)/)
-    if (m) cues.push(`句中「${m[1]}」描述的是本案查明的客观经过或证据事实，不直接作法律效力评价，属于「个别事实判断 (SF)」。`)
+    if (m) cues.push(`句中「${m[1]}」描述的是本案查明的客观经过或证据事实，不直接作法律效力评价，属于「${formatTagName(stdCode, guide)}」。`)
   } else if (stdCode === 'GM-L') {
     const m = t.match(/(第[一二三四五六七八九十百千\d]+条|民法典|劳动法|合同法|公司法|法规|法律规定)/)
-    if (m) cues.push(`句中明确援引了制定法条文「${m[1]}」，属于大前提中的「法律条文 (GM-L)」。`)
+    if (m) cues.push(`句中明确援引了制定法条文「${m[1]}」，属于大前提中的「${formatTagName(stdCode, guide)}」。`)
   } else if (stdCode === 'GM-I') {
     const m = t.match(/(司法解释|最高人民法院|规定|解释|批复|意见|指导案例)/)
-    if (m) cues.push(`句中引用的「${m[1]}」属于司法解释或规范性适用规则，应归入「法律解释 (GM-I)」。`)
+    if (m) cues.push(`句中引用的「${m[1]}」属于司法解释或规范性适用规则，应归入「${formatTagName(stdCode, guide)}」。`)
   } else if (stdCode === 'GM-C') {
     const m = t.match(/(协议约定|合同约定|条款约定|双方约定|章程规定|约定)/)
-    if (m) cues.push(`句中「${m[1]}」体现的是当事人合意确立的普遍约束条款，属于「合同约定 (GM-C)」。`)
+    if (m) cues.push(`句中「${m[1]}」体现的是当事人合意确立的普遍约束条款，属于「${formatTagName(stdCode, guide)}」。`)
   } else if (stdCode === 'GM-U') {
-    cues.push('该句援引交易习惯或行业通行惯例作为裁判基准，应归入「习惯惯例 (GM-U)」。')
+    cues.push(`该句援引交易习惯或行业通行惯例作为裁判基准，应归入「${formatTagName(stdCode, guide)}」。`)
   } else if (stdCode === 'GM-M') {
-    cues.push('该句体现诚实信用、社会公德或公序良俗等价值准则，应归入「道德公序 (GM-M)」。')
+    cues.push(`该句体现诚实信用、社会公德或公序良俗等价值准则，应归入「${formatTagName(stdCode, guide)}」。`)
   } else if (stdCode === 'GM-O') {
-    cues.push('该句属于制定法条文、司法解释、合同与习惯之外的其他一般规范依据，应归入「其他规范 (GM-O)」。')
+    cues.push(`该句属于制定法条文、司法解释、合同与习惯之外的其他一般规范依据，应归入「${formatTagName(stdCode, guide)}」。`)
   } else if (stdCode === 'GF') {
-    cues.push('该句陈述的是不特定于本案的普遍生活经验或社会常理，属于「一般事实判断 (GF)」。')
+    cues.push(`该句陈述的是不特定于本案的普遍生活经验或社会常理，属于「${formatTagName(stdCode, guide)}」。`)
   }
 
-  const pairHint = PAIR_HINTS[`${stuCode}->${stdCode}`]
-  if (cues.length && pairHint) {
-    return `${cues[0]}${pairHint}`
-  }
-  if (cues.length) return cues[0]
-  if (pairHint) return pairHint
-  return `该命题在裁判说理中承担「${formatTagName(stdCode)}」的论证功能，请结合其是“一般依据 / 客观事实 / 法律定性结论”进行区分。`
+  const explanation = [cues[0], pairHintFor(`${stuCode}->${stdCode}`, guide)].filter(Boolean).join('')
+  if (explanation) return explanation
+  return `该命题在裁判说理中承担「${formatTagName(stdCode, guide)}」的论证功能，请结合其是“一般依据 / 客观事实 / 法律定性结论”进行区分。`
 }
 
 export function classifyTagTopic(stuCode, stdCode) {
@@ -240,7 +234,14 @@ export function classifyTagTopic(stuCode, stdCode) {
   return 'label'
 }
 
-function buildTagOptionList(topic, expectedCode) {
+function buildTagOptionList(topic, expectedCode, guide) {
+  const configured = [...(guide?.primaryTags || []), ...(guide?.secondaryTags || [])]
+  if (configured.some(t => (t.shortName || t.code) === expectedCode)) {
+    return configured.map(t => {
+      const code = t.shortName || t.code
+      return { code, label: t.name || labelFor(code), short: t.description || TAG_DESCRIPTIONS[code] }
+    })
+  }
   if (topic === 'source') {
     const list = ALL_TAG_OPTIONS.filter((o) => o.group === 'GM')
     if (expectedCode && !list.some((o) => o.code === expectedCode)) {
@@ -315,7 +316,7 @@ function findMatchingStudentRel(stdRel, studentRels, stuToStd, fixed) {
   }) || null
 }
 
-function describePropRoleInGraph(propId, standardRels) {
+function describePropRoleInGraph(propId, standardRels, guide) {
   if (!propId || !Array.isArray(standardRels) || !standardRels.length) return ''
   const notes = []
   for (const r of standardRels) {
@@ -325,33 +326,33 @@ function describePropRoleInGraph(propId, standardRels) {
     const others = members.filter((id) => id !== propId)
     const otherText = others.join('、')
     if (r.type === 'S') {
-      if (idx === 0 && others.length) notes.push(`作为前提支持（S）${otherText}`)
-      else if (others.length) notes.push(`作为结论由 ${otherText} 支持（S）得出`)
+      if (idx === 0 && others.length) notes.push(`作为前提${labelFor('S', guide)}（S）${otherText}`)
+      else if (others.length) notes.push(`作为结论由 ${otherText} ${labelFor('S', guide)}（S）得出`)
     } else if (r.type === 'A') {
-      if (idx === 0 && others.length) notes.push(`用于反驳（A）${otherText}`)
-      else if (others.length) notes.push(`被 ${otherText} 反驳（A）`)
+      if (idx === 0 && others.length) notes.push(`用于${labelFor('A', guide)}（A）${otherText}`)
+      else if (others.length) notes.push(`被 ${otherText} ${labelFor('A', guide)}（A）`)
     } else if (r.type === 'M') {
-      if (idx === 0 && others.length) notes.push(`作为事实要件与 ${otherText} 构成匹配（M）`)
-      else if (others.length) notes.push(`作为规范要件被 ${otherText} 匹配（M）`)
+      if (idx === 0 && others.length) notes.push(`作为事实要件与 ${otherText} 构成${labelFor('M', guide)}（M）`)
+      else if (others.length) notes.push(`作为规范要件被 ${otherText} ${labelFor('M', guide)}（M）`)
     } else if (r.type === 'J' && others.length) {
-      notes.push(`与 ${otherText} 组合（J）构成完整前提`)
+      notes.push(`与 ${otherText} ${labelFor('J', guide)}（J）构成完整前提`)
     } else if (r.type === 'I' && others.length) {
-      notes.push(`与 ${otherText} 构成同一（I）`)
+      notes.push(`与 ${otherText} 构成${labelFor('I', guide)}（I）`)
     }
     if (notes.length >= 2) break
   }
   return notes.length ? `在标准论证链中，该句${notes.join('，并')}，漏划会导致推理依据不完整。` : ''
 }
 
-function buildMissedExplanation(stdProp, text, standardRels) {
+function buildMissedExplanation(stdProp, text, standardRels, guide) {
   if (stdProp?.rationale) return String(stdProp.rationale)
   if (stdProp?.explanation) return String(stdProp.explanation)
   const parts = []
   if (stdProp?.tag) {
     const desc = TAG_DESCRIPTIONS[stdProp.tag]
-    parts.push(`该句属于「${formatTagName(stdProp.tag)}」${desc ? `（${desc}）` : ''}。`)
+    parts.push(`该句属于「${formatTagName(stdProp.tag, guide)}」${desc ? `（${desc}）` : ''}。`)
   }
-  const graphNote = describePropRoleInGraph(stdProp?.propId, standardRels)
+  const graphNote = describePropRoleInGraph(stdProp?.propId, standardRels, guide)
   if (graphNote) {
     parts.push(graphNote)
   } else if (!parts.length) {
@@ -374,11 +375,11 @@ function buildExtraExplanation(stuProp, text, standardProps) {
   return '该段文字属于案情背景或过程性叙述，未参与本案核心论证推理，参考标准未将其切分为独立命题。'
 }
 
-function buildRelationAdvice(subkind, stdRel, stuRel, stuText, stdText) {
+function buildRelationAdvice(subkind, stdRel, stuRel, stuText, stdText, guide) {
   const stdType = stdRel?.type || ''
   const stuType = stuRel?.type || ''
-  const stdName = stdType ? `${relationLabels[stdType] || stdType}（${stdType}）` : (stdText || '')
-  const stuName = stuType ? `${relationLabels[stuType] || stuType}（${stuType}）` : (stuText || '')
+  const stdName = stdType ? `${labelFor(stdType, guide)}（${stdType}）` : (stdText || '')
+  const stuName = stuType ? `${labelFor(stuType, guide)}（${stuType}）` : (stuText || '')
   const stdDesc = RELATION_DESCRIPTIONS[stdType] || ''
   const stuDesc = RELATION_DESCRIPTIONS[stuType] || ''
   const stdMembers = stdRel?.members || []
@@ -413,7 +414,7 @@ function buildRelationAdvice(subkind, stdRel, stuRel, stuText, stdText) {
 /**
  * 统一诊断归并引擎：批改报告与错题复习共用此规则，保证错题口径与数量 100% 一致。
  */
-export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, answer = {}, mode = 'FULL_GRAPH' } = {}) {
+export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, answer = {}, mode = 'FULL_GRAPH', guideConfig: guide } = {}) {
   const raw = Array.isArray(issues) ? issues : []
   if (!raw.length) return []
 
@@ -481,7 +482,7 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
       preview: pair.stdProp.text,
       headline: `${pair.stdProp.propId} · 命题切分不完整`,
       conciseReason: diff.conciseSummary,
-      scoringBasis: `你的切分与参考标准字符重合度为 ${overlapPct}%（自动评分匹配阈值为 80%）。`,
+      scoringBasis: `作答与标准切分的字符重合度为 ${overlapPct}%（自动评分匹配阈值为 80%）。`,
       advice: `请对照上方红绿修订：${diff.conciseSummary}。调整起止范围覆盖完整句子即可得分。`,
       diff,
       overlapPct,
@@ -507,7 +508,7 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
     const propId = ms.key.replace(/^SEG-/, '')
     const stdProp = stdById.get(propId)
     const text = stdProp?.text || String(ms.item.expectedAnswer || ms.item.prompt || '')
-    const missedExplanation = buildMissedExplanation(stdProp, text, standardRels)
+    const missedExplanation = buildMissedExplanation(stdProp, text, standardRels, guide)
     result.push({
       uid: ms.key,
       diagnosticKey: ms.key,
@@ -516,11 +517,11 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
       category: 'missed',
       categoryLabel: '遗漏命题',
       tagType: 'danger',
-      shortBadge: `遗漏 ${propId}${stdProp?.tag ? ` · ${formatTagShort(stdProp.tag)}` : ''}`,
+      shortBadge: `遗漏 ${propId}${stdProp?.tag ? ` · ${formatTagShort(stdProp.tag, guide)}` : ''}`,
       preview: text,
       headline: `${propId} · 遗漏标准命题`,
       conciseReason: missedExplanation,
-      scoringBasis: '该标准命题在你的切分结果中未找到重合片段。',
+      scoringBasis: '作答中未找到与该命题重合的片段。',
       advice: missedExplanation,
       stdProp,
       excerpt: stdProp ? buildExcerpt(body, stdProp.startPos, stdProp.endPos) : null,
@@ -591,7 +592,7 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
 
       const text = stdProp?.text || String(item.prompt || '')
       const topic = classifyTagTopic(stuCode, stdCode)
-      const advice = buildTagExplanation(stuCode, stdCode, text, stdProp)
+      const advice = buildTagExplanation(stuCode, stdCode, text, stdProp, guide)
       result.push({
         uid: key,
         diagnosticKey: key,
@@ -600,13 +601,13 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
         category: 'label',
         categoryLabel: topic === 'source' ? '法源辨析' : '标签偏差',
         tagType: 'warn',
-        shortBadge: `${formatTagShort(stuCode)} → ${formatTagShort(stdCode)}`,
+        shortBadge: `${formatTagShort(stuCode, guide)} → ${formatTagShort(stdCode, guide)}`,
         preview: text,
         headline: `${propId} · ${topic === 'source' ? '法源类型辨析错误' : '命题定性错误'}`,
         studentCode: stuCode,
         expectedCode: stdCode,
-        studentDisplay: formatTagName(stuCode),
-        expectedDisplay: formatTagName(stdCode),
+        studentDisplay: formatTagName(stuCode, guide),
+        expectedDisplay: formatTagName(stdCode, guide),
         advice,
         stdProp,
         excerpt: stdProp ? buildExcerpt(body, stdProp.startPos, stdProp.endPos) : null,
@@ -618,7 +619,7 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
           promptText: text,
           expectedCode: stdCode,
           previousWrongCode: stuCode,
-          options: buildTagOptionList(topic, stdCode),
+          options: buildTagOptionList(topic, stdCode, guide),
           explanation: advice,
           excerpt: stdProp ? buildExcerpt(body, stdProp.startPos, stdProp.endPos) : null
         }
@@ -686,9 +687,9 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
     const members = resolveMemberPropsFromPools(stdRel, standardRels, standardProps)
     const firstProp = members[0] || null
     const stuText = stuRel
-      ? formatRelExpr(`${stuRel.type}[${(stuRel.members || []).map((id) => stuToStd.get(id) || id).join(', ')}]`)
-      : formatRelExpr(item.studentAnswer)
-    const stdText = formatRelExpr(item.expectedAnswer)
+      ? formatRelExpr(`${stuRel.type}[${(stuRel.members || []).map((id) => stuToStd.get(id) || id).join(', ')}]`, guide)
+      : formatRelExpr(item.studentAnswer, guide)
+    const stdText = formatRelExpr(item.expectedAnswer, guide)
 
     let relationSubkind = 'missed'
     if (stuRel && stdRel) {
@@ -702,13 +703,13 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
 
     let headline = `${relId} · 逻辑关系偏差`
     if (relationSubkind === 'missed') {
-      headline = `${relId} · 遗漏${stdRel?.type ? (relationLabels[stdRel.type] || '') : ''}推理关系`
+      headline = `${relId} · 遗漏${stdRel?.type ? labelFor(stdRel.type, guide) : ''}推理关系`
     } else if (relationSubkind === 'wrong-direction') {
       headline = `${relId} · 推理箭头方向颠倒`
     } else {
       headline = `${relId} · 逻辑关系类型错误`
     }
-    const advice = buildRelationAdvice(relationSubkind, stdRel, stuRel, stuText, stdText)
+    const advice = buildRelationAdvice(relationSubkind, stdRel, stuRel, stuText, stdText, guide)
 
     const summaryText = members.length
       ? members.map((m) => `${m.propId}「${m.text.slice(0, 14)}${m.text.length > 14 ? '…' : ''}」`).join(' → ')
@@ -719,19 +720,19 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
       members: members.map((m) => ({
         propId: m.propId,
         tag: m.tag || '',
-        tagLabel: formatTagShort(m.tag),
+        tagLabel: formatTagShort(m.tag, guide),
         text: m.text || ''
       })),
       expectedRel: stdRel ? {
         relId: stdRel.relId,
         type: stdRel.type,
-        typeName: relationLabels[stdRel.type] || stdRel.type,
+        typeName: labelFor(stdRel.type, guide),
         members: stdRel.members || []
       } : null,
       studentRel: stuRel ? {
         relId: stuRel.relId,
         type: stuRel.type,
-        typeName: relationLabels[stuRel.type] || stuRel.type,
+        typeName: labelFor(stuRel.type, guide),
         members: (stuRel.members || []).map((id) => (stuToStd.get(id) || id))
       } : null
     }
@@ -789,25 +790,25 @@ export function buildSmartDiagnostics({ issues = [], body = '', standard = {}, a
     const { item, key, extraRelId: relId, stuRel } = ex
     const members = resolveMemberPropsFromPools(stuRel, studentRels, studentProps)
     const firstProp = members[0] || null
-    const stuText = formatRelExpr(item.studentAnswer)
-    const stdText = formatRelExpr(item.expectedAnswer)
+    const stuText = formatRelExpr(item.studentAnswer, guide)
+    const stdText = formatRelExpr(item.expectedAnswer, guide)
     const summaryText = members.length
       ? members.map((m) => `${m.propId}「${m.text.slice(0, 14)}${m.text.length > 14 ? '…' : ''}」`).join(' → ')
       : String(item.prompt || relId)
-    const advice = buildRelationAdvice('extra', null, stuRel, stuText, stdText)
+    const advice = buildRelationAdvice('extra', null, stuRel, stuText, stdText, guide)
     const miniGraph = {
       subkind: 'extra',
       members: members.map((m) => ({
         propId: m.propId,
         tag: m.tag || '',
-        tagLabel: formatTagShort(m.tag),
+        tagLabel: formatTagShort(m.tag, guide),
         text: m.text || ''
       })),
       expectedRel: null,
       studentRel: stuRel ? {
         relId: stuRel.relId,
         type: stuRel.type,
-        typeName: relationLabels[stuRel.type] || stuRel.type,
+        typeName: labelFor(stuRel.type, guide),
         members: stuRel.members || []
       } : null
     }
@@ -859,6 +860,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
     // 满分答卷即使携带旧版批改明细，也不再生成复习题或订正入口。
     const complete = isFullScore(c.latestScore) || !c.latestIssues?.length
     const mergedPending = complete ? [] : buildSmartDiagnostics({
+      guideConfig: c.guideConfig,
       issues: c.latestIssues || [],
       body: c.body || '',
       standard: c.standard || {},
@@ -877,6 +879,10 @@ export function buildReviewDeck(cases = [], reviews = {}) {
       return {
         ...diag,
         reviewKey,
+        body: c.body || '',
+        latestAnswer: c.latestAnswer,
+        latestVersion: c.latestVersion,
+        guideConfig: c.guideConfig,
         practice: c.practice,
         assignmentId: c.assignmentId,
         assignmentCaseId: c.assignmentCaseId || 0,

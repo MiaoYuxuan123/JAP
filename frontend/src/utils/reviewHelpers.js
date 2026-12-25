@@ -21,9 +21,19 @@ export function relationMemberIds(relation) {
         : [relation?.source, relation?.target].filter(Boolean)
 }
 
+export function selectedPropositionIds(selectedId, relations) {
+    if (!selectedId) return []
+    const ids = new Set([selectedId])
+    const byId = new Map(relations.map(r => [r.relId, r]))
+    for (const id of ids) {
+        for (const member of relationMemberIds(byId.get(id))) ids.add(member)
+    }
+    return [...ids].filter(id => id && !byId.has(id))
+}
+
 const DEFAULT_RELATION_TYPE_LABELS = {
     S: '支持',
-    A: '反对',
+    A: '反驳',
     M: '匹配',
     J: '组合',
     I: '同一'

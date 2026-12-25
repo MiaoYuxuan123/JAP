@@ -5,6 +5,7 @@
         <el-button class="review-back-btn" @click="goHeaderBack">← {{ compareMode ? '返回切割裁定' : '返回文书列表' }}</el-button>
         <span class="mf-wb-badge">{{ compareMode ? '切割结果比对' : '文本切割裁定' }}</span>
         <h1>{{ currentDoc?.document?.title || '选择文书' }}</h1>
+          <TaskGuideDialog kind="research" :id="route.params.taskId" />
       </div>
       <div class="review-header-right">
         <el-button v-if="currentDoc && !compareMode" type="primary" plain @click="compareMode = true">多人差异比对</el-button>
@@ -76,52 +77,12 @@
       </section>
     </div>
 
-    <div v-else-if="currentDoc" class="review-body segment-resizable-body" :style="segmentBodyStyle">
-      <aside class="review-lists segment-review-lists">
-        <div class="review-block segment-proposition-block">
-          <div class="segment-block-head">
-            <h3>要素列表</h3>
-            <el-tag size="small">{{ propositions.length }}</el-tag>
-          </div>
-          <el-table :data="propositions" size="small" stripe empty-text="暂无要素" @row-click="focusProposition">
-            <el-table-column label="序号" width="72" align="center" header-align="center">
-              <template #default="{ row }">{{ circledNo(row) }}</template>
-            </el-table-column>
-            <el-table-column prop="text" label="内容" min-width="120" align="center" header-align="center" show-overflow-tooltip />
-          </el-table>
-        </div>
-      </aside>
-
-      <div
-        class="resize-handle resize-handle--column segment-column-resize"
-        @pointerdown="startSegmentResize"
-      ></div>
-
-      <main class="review-main graph-collapsed segment-review-main">
-        <div class="review-block review-text-block">
-          <div class="review-text-head">
-            <h3>原文展示区</h3>
-            <el-tag :type="currentDoc.allAnnotatorsSubmitted ? 'success' : 'warning'" size="small">
-              {{ currentDoc.allAnnotatorsSubmitted ? '可裁定' : '等待全员提交' }}
-            </el-tag>
-          </div>
-          <div
-            ref="sourceEl"
-            class="review-original source-text segment-review-source"
-          >
-            <template v-for="(part, idx) in annotatedParts" :key="idx">
-              <template v-if="part.type === 'text'">{{ part.text }}</template>
-              <template v-else>
-                <mark class="annotation-mark" :data-prop-id="part.propId">{{ part.label }}</mark><span class="annotation-text" :data-prop-id="part.propId">{{ part.text }}</span>
-              </template>
-            </template>
-          </div>
-        </div>
-      </main>
-
-      <div class="segment-sidebar-gap" aria-hidden="true"></div>
-
+    <div v-else-if="currentDoc" class="review-body annotation-review">
+      <AnnotationWorkbench readonly segmentation :model-value="segmentation" :body="currentDoc.document.content" />
       <aside class="review-sidebar">
+        <el-tag :type="allAnnotatorsSubmitted ? 'success' : 'warning'" size="small">
+          {{ allAnnotatorsSubmitted ? '可裁定' : '等待全员提交' }}
+        </el-tag>
         <h3>标注员列表</h3>
         <div class="review-sidebar-list">
           <button
@@ -180,11 +141,14 @@
 </template>
 
 <script setup>
+import { useNoticesStore } from '../stores/notices'
+const notices = useNoticesStore()
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox, ElTable, ElTableColumn } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
-import { buildAnnotatedParts, circledNo } from '../utils/reviewHelpers'
+import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -194,12 +158,10 @@ const review = ref(null)
 const currentDocId = ref(null)
 const selectedKey = ref('')
 const propositions = ref([])
-const sourceEl = ref(null)
+const segmentation = computed(() => ({ propositions: propositions.value, relations: [] }))
 const rejectDialogVisible = ref(false)
 const rejectReasonInput = ref('')
 const rejectSubmitting = ref(false)
-const segmentListWidth = ref(300)
-const activeSegmentResize = ref(null)
 const compareMode = ref(route.query.compare === '1')
 const compareSourceRefs = ref({ left: null, right: null })
 const compareLeftKey = ref('')
@@ -213,10 +175,9 @@ const activeCompareResize = ref(null)
 const currentDoc = computed(() =>
   review.value?.documents?.find((d) => d.document.id === currentDocId.value)
 )
-const segmentBodyStyle = computed(() => ({
-  gridTemplateColumns: `${segmentListWidth.value}px 14px minmax(360px, 1fr) 14px 240px`,
-  columnGap: '0'
-}))
+watch(currentDoc, doc => {
+  if (doc) notices.viewDocument(taskId, doc.document.id)
+})
 const compareWorkspaceStyle = computed(() => {
   const source = compareSourceWidth.value == null ? 'minmax(260px, 1fr)' : `${compareSourceWidth.value}px`
   return { gridTemplateColumns: `${source} ${source} 14px minmax(300px, 1.1fr)`, columnGap: '0' }
@@ -276,9 +237,6 @@ const canModify = computed(() =>
 const showPendingActions = computed(() => pendingFinal.value)
 const canConfirmFinal = computed(() => showPendingActions.value && allAnnotatorsSubmitted.value)
 
-const annotatedParts = computed(() =>
-  buildAnnotatedParts(currentDoc.value?.document?.content || '', propositions.value)
-)
 
 const comparisonVersions = computed(() => {
   const items = (currentDoc.value?.segmentationResults || []).filter((result) => !result.draft).map((result, index) => ({
@@ -461,32 +419,6 @@ function clonePropositions(items) {
   return JSON.parse(JSON.stringify(items || []))
 }
 
-function startSegmentResize(event) {
-  event.preventDefault()
-  stopSegmentResize()
-  activeSegmentResize.value = {
-    startX: event.clientX,
-    startSize: segmentListWidth.value
-  }
-  window.addEventListener('pointermove', moveSegmentResize)
-  window.addEventListener('pointerup', stopSegmentResize)
-  document.body.classList.add('resizing-workspace')
-}
-
-function moveSegmentResize(event) {
-  const state = activeSegmentResize.value
-  if (!state) return
-  segmentListWidth.value = Math.max(240, Math.min(560, state.startSize + event.clientX - state.startX))
-}
-
-function stopSegmentResize() {
-  if (!activeSegmentResize.value) return
-  activeSegmentResize.value = null
-  window.removeEventListener('pointermove', moveSegmentResize)
-  window.removeEventListener('pointerup', stopSegmentResize)
-  document.body.classList.remove('resizing-workspace')
-}
-
 function partialModify() {
   if (!canModify.value) return
   const query = {
@@ -502,23 +434,6 @@ function partialModify() {
     path: `/segment/${taskId}/${currentDocId.value}`,
     query
   })
-}
-
-function focusProposition(prop) {
-  const container = sourceEl.value
-  const propId = prop?.propId || (prop?.sequenceNo ? `P${prop.sequenceNo}` : '')
-  if (!container || !propId) return
-  const selector = `[data-prop-id="${CSS.escape(propId)}"]`
-  const target = container.querySelector(`${selector}.annotation-text`) || container.querySelector(selector)
-  if (!target) return
-  container.querySelectorAll('.annotation-text.locating, .annotation-mark.locating').forEach((el) => {
-    el.classList.remove('locating')
-  })
-  container.querySelectorAll(selector).forEach((el) => el.classList.add('locating'))
-  target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
-  window.setTimeout(() => {
-    container.querySelectorAll(selector).forEach((el) => el.classList.remove('locating'))
-  }, 1600)
 }
 
 async function adopt() {
@@ -612,46 +527,11 @@ function initializeComparison() {
 onMounted(load)
 
 onUnmounted(() => {
-  stopSegmentResize()
   stopCompareResize()
 })
 </script>
 
 <style scoped>
-.segment-resizable-body {
-  gap: 0;
-}
-
-.segment-column-resize {
-  min-height: 0;
-  margin: 0;
-}
-
-.segment-sidebar-gap {
-  width: 14px;
-}
-
-.segment-resizable-body > .review-sidebar {
-  width: 240px;
-  max-width: 240px;
-}
-
-.segment-review-lists > .segment-proposition-block {
-  flex: 1;
-}
-
-.segment-block-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.segment-block-head h3 {
-  margin: 0;
-}
-
 .segment-sidebar-item {
   align-items: flex-start;
 }

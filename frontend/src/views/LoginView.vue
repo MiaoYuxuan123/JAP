@@ -51,7 +51,7 @@
             <RouterLink class="login-register-link" to="/register">注册</RouterLink>
           </p>
           <div class="quick-demo-box">
-            <span class="quick-demo-label">课程演示一键切换身份：</span>
+            <span class="quick-demo-label">演示身份</span>
             <div class="quick-demo-pills">
               <button type="button" @click="quickLogin('annotator1')">法科生 · 林知夏</button>
               <button type="button" @click="quickLogin('annotator2')">法科生 · 周明远</button>
@@ -149,8 +149,9 @@ async function submit() {
       clearRememberedCredentials()
     }
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    if (redirect && redirect.startsWith('/') && !redirect.startsWith('/login')) router.push(redirect)
-    else router.push(getDefaultRoute(auth))
+    const target = redirect && redirect.startsWith('/') && !redirect.startsWith('/login')
+      ? redirect : getDefaultRoute(auth)
+    if (!await router.push(target)) window.scrollTo(0, 0)
   } catch (error) {
     ElMessage.error(error.response?.data?.message || error.message || '登录失败')
   } finally {

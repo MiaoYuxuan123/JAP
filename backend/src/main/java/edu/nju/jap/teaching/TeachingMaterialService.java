@@ -59,10 +59,10 @@ public class TeachingMaterialService {
         s.one("SELECT id FROM teaching_material WHERE id=? FOR UPDATE",id);
         var m=detail(u,id);
         var standard=s.map(m.get("standard"));
-        if(TeachingGrader.rows(standard.get("propositions")).isEmpty())throw error(400,"该案例尚未配置标准答案，暂不支持自动对标");
+        if(TeachingGrader.rows(standard.get("propositions")).isEmpty())throw error(400,"该案例尚未配置标准答案，暂不支持自动批改");
         String rawMode=str(b,"trainingMode").toUpperCase(Locale.ROOT);
         if("RELATION_PUZZLE".equals(rawMode)&&TeachingGrader.rows(standard.get("relations")).isEmpty())
-            throw error(400,"该案例尚未配置标准论证关系，暂不支持关系拼图练习");
+            throw error(400,"该案例尚未配置标准论证关系，暂不支持关系练习");
         if (!Set.of("ELEMENT_QUIZ","LABEL","FULL_GRAPH","RELATION_PUZZLE","SEGMENTATION").contains(rawMode))
             throw error(400,"无效的练习模式");
         if ("LABEL".equals(rawMode)) rawMode="ELEMENT_QUIZ";
@@ -74,16 +74,18 @@ public class TeachingMaterialService {
         Map<String,Object> answer=new LinkedHashMap<>();
         answer.put("propositions",b.getOrDefault("propositions",List.of()));
         answer.put("relations",b.getOrDefault("relations",List.of()));
+        if (b.get("graphLayout") instanceof Map<?, ?> layout) answer.put("graphLayout", layout);
+        if (b.get("reflectionNote") instanceof String note && !note.isBlank()) answer.put("reflectionNote", note.strip());
         boolean answered=switch(rawMode){
             case "ELEMENT_QUIZ","LABEL"->TeachingGrader.rows(answer.get("propositions")).stream().anyMatch(p->!str(p,"tag").isBlank());
             case "RELATION_PUZZLE"->TeachingGrader.rows(answer.get("relations")).stream().anyMatch(r->!str(r,"type").isBlank());
             default->!TeachingGrader.rows(answer.get("propositions")).isEmpty();
         };
-        if(!answered)throw error(400,"RELATION_PUZZLE".equals(rawMode)?"请先至少搭建 1 条论证关系后再提交":"尚未作答，请完成至少一项后提交");
+        if(!answered)throw error(400,"RELATION_PUZZLE".equals(rawMode)?"请至少添加 1 条关系":"尚未作答，请完成至少一项后提交");
         Map<String,Object> report=new LinkedHashMap<>(TeachingGrader.grade(gradeMode,str(m,"body"),standard,answer));
         if("RELATION_PUZZLE".equals(rawMode)){
             report.put("totalScore",report.get("relationScore"));
-            report.put("rule","关系拼图自选练习：按论证关系拓扑匹配度评分");
+            report.put("rule","论证关系自选练习：按论证关系拓扑匹配度评分");
         }
         if(!teacher(u)){
             int version=s.db.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM practice_attempt WHERE user_id=? AND material_id=? AND mode=?",Integer.class,u.id,id,rawMode);

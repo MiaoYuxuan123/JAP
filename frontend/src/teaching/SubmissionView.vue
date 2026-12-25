@@ -1,4 +1,8 @@
 <script setup>
+import { annotationStyle, annotationLabels } from '../utils/annotationColors'
+import { useNoticesStore } from '../stores/notices'
+const notices = useNoticesStore()
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { isFullScore, reportContext, reportOrigin, reportState, taskContext } from './reportNavigation'
 import { useRoute, useRouter } from 'vue-router'
@@ -18,15 +22,14 @@ import {
   Sparkles
 } from 'lucide-vue-next'
 import client from '../api/client'
+import { relationSemanticKey } from '../utils/reviewHelpers'
 import GraphCanvas from '../components/GraphCanvas.vue'
 import CommentEditor from './CommentEditor.vue'
 import MiniRelationGraph from './MiniRelationGraph.vue'
-import { isTeacher, useRequest, modeLabels } from './shared'
+import { isTeacher, useRequest } from './shared'
 import {
   buildSmartDiagnostics,
-  formatTagName,
-  spanIoU,
-  toneClass
+  spanIoU
 } from './diagnosticEngine'
 
 const route = useRoute()
@@ -43,14 +46,27 @@ const focusGoldRelId = ref('')
 
 const commentExpanded = ref(false)
 const commentBanner = ref(null)
+watch(commentBanner, (banner, _, cleanup) => {
+  if (!banner || teacher || !isClassroomSubmission.value) return
+  const { assignmentId, id } = data.value
+  const seen = () => notices.viewComment(assignmentId, id)
+  if (route.query.focus === 'comment' || typeof IntersectionObserver === 'undefined') {
+    seen()
+    return
+  }
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return
+    observer.disconnect()
+    seen()
+  })
+  observer.observe(banner)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
 
-const trainModeMap = {
-  LABEL: 'ELEMENT_QUIZ',
-  RELATION: 'RELATION_PUZZLE',
-  SEGMENTATION: 'SEGMENTATION',
-  FULL_GRAPH: 'FULL_GRAPH'
-}
+import { trainModeMap, labelFor, modeName } from './taskPresentation'
 
+const formatTagName = code => labelFor(code, data.value?.guideConfig)
+const graphLegend = computed(() => annotationLabels(data.value?.guideConfig))
 const studentProps = computed(() => data.value?.answer?.propositions || [])
 const studentRels = computed(() => (data.value?.answer?.relations || []).filter((r) => Boolean(r.type)))
 const standardProps = computed(() => data.value?.standard?.propositions || [])
@@ -94,8 +110,9 @@ function switchVersion(subId) {
 
 // 统一诊断归并引擎（与「错题复习」共用，保证错题口径与数量 100% 一致）
 const smartIssues = computed(() => {
-  if (!data.value || isFullScore(data.value.totalScore)) return []
+  if (!data.value?.answer || data.value.totalScore == null || isFullScore(data.value.totalScore)) return []
   return buildSmartDiagnostics({
+    guideConfig: data.value.guideConfig,
     issues: data.value.report?.issues || [],
     body: data.value.body || '',
     standard: data.value.standard || {},
@@ -167,7 +184,16 @@ const revisionReason = computed(() => {
 })
 
 const diagPaperRef = ref(null)
-const paperViewMode = ref('standard') // 'standard' | 'answer'
+async function locateGraphProp(mode, prop) {
+  if (!showPropsTab.value) return
+  await switchTab('props')
+  paperViewMode.value = mode
+  await nextTick()
+  const mark = [...(diagPaperRef.value?.querySelectorAll('mark') || [])].find(el => el.dataset.propId === prop.propId)
+  mark?.scrollIntoView?.({ block: 'center' })
+  mark?.focus({ preventScroll: true })
+}
+const paperViewMode = ref('answer') // 'standard' | 'answer'
 
 function issueChipLabel(item) {
   if (!item) return { id: '', status: '', tone: 'warn' }
@@ -454,17 +480,24 @@ function goBack() {
 const focusRequest = ref(0)
 function jumpToGraphForIssue(item) {
   focusRequest.value++
-  if (item?.relId) {
-    if (item.isExtra) {
-      focusStudentRelId.value = item.relId
-      focusGoldRelId.value = ''
-    } else {
-      focusGoldRelId.value = item.relId
-      focusStudentRelId.value =
-        data.value?.mode === 'RELATION' && studentRels.value.some((r) => r.relId === item.relId) ? item.relId : ''
-    }
-  }
+  focusStudentRelId.value = item.miniGraph?.studentRel?.relId || (item.isExtra ? item.relId : '')
+  focusGoldRelId.value = item.miniGraph?.expectedRel?.relId || (item.isExtra ? '' : item.relId)
   activeTab.value = 'graph'
+}
+
+async function locateGraphRelation(student, key) {
+  const rows = student ? studentRels.value : standardRels.value
+  const props = student ? studentProps.value : standardProps.value
+  const row = rows.find(r => r.relId === key || relationSemanticKey(r, rows, props) === key)
+  if (!row) return
+  const focus = student ? focusStudentRelId : focusGoldRelId
+  focus.value = row.relId
+  const side = student ? 'studentRel' : 'expectedRel'
+  const issue = relIssues.value.find(item => item.miniGraph?.[side]?.relId === row.relId)
+  if (issue) {
+    await switchTab('relations')
+    selectIssue(issue)
+  }
 }
 
 async function load() {
@@ -487,14 +520,14 @@ async function load() {
       : null
     const target = match || merged || smartIssues.value[Number(route.query.index) - 1] || smartIssues.value[0]
     activeTab.value = target?.isRel ? 'relations' : 'props'
-    paperViewMode.value = target?.category === 'extra' ? 'answer' : 'standard'
+    paperViewMode.value = target?.category === 'missed' ? 'standard' : 'answer'
     selectedUid.value = target.uid
     if (key && !match && !merged) ElMessage.info('该记录没有单独的诊断项，已打开完整报告。')
     await nextTick()
     if (!target?.isRel) centerDiagPaperHighlight()
   } else {
     activeTab.value = data.value?.mode === 'RELATION' ? 'relations' : 'props'
-    paperViewMode.value = 'standard'
+    paperViewMode.value = 'answer'
   }
 }
 
@@ -517,7 +550,8 @@ onMounted(load)
           </button>
           <RouterLink v-if="teacher && !origin.to && route.query.issueKey" to="/teaching" class="report-home">返回教学概览</RouterLink>
           <h1 class="sub-case-title" :title="data.title || '批改报告'">{{ data.title || '批改报告' }}</h1>
-          <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeLabels[data.mode] || data.mode }}</span>
+          <TaskGuideDialog v-if="isClassroomSubmission" kind="teaching" :id="data.assignmentId" />
+          <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeName(data.mode) }}</span>
           <span v-if="teacher && (data.studentName || data.className)" class="sub-student-chip">
             {{ data.studentName || '学生 #' + data.userId }}<template v-if="data.className"> · {{ data.className }}</template>
           </span>
@@ -564,10 +598,10 @@ onMounted(load)
           </el-dropdown>
 
           <span class="score-readout" :class="{ high: data.totalScore >= 85, warn: data.totalScore < 60 }" aria-label="本次得分">
-            <strong>{{ data.totalScore }}</strong><small>分</small>
+            <strong>{{ data.totalScore ?? '尚未评分' }}</strong><small v-if="data.totalScore != null">分</small>
           </span>
 
-          <CommentEditor v-if="teacher && isClassroomSubmission" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
+          <CommentEditor :key="data.id" v-if="teacher && isClassroomSubmission" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
           <button v-else-if="isHistory" type="button" class="mf-cta-btn sub-action-pill" @click="switchVersion(latest.id)">查看最新版本</button>
           <button v-else-if="!teacher && isPracticeReport && state.canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise()">订正错题</button>
           <button v-else-if="state.complete" type="button" class="mf-cta-btn sub-action-pill" @click="router.push('/learning/cases')">练习其他案例</button>
@@ -621,35 +655,9 @@ onMounted(load)
 
         <!-- ==================== Tab 1 & 2：要素诊断 / 关系诊断 ==================== -->
         <section v-if="activeTab === 'props' || activeTab === 'relations'" class="sub-workspace">
-          <div v-if="!activeTabIssues.length" class="hub-card perfect-state">
-            <CheckCircle2 :size="46" color="#1e8e3e" />
-            <h2 v-if="!smartIssues.length">本次批改未发现错漏</h2>
-            <h2 v-else-if="activeTab === 'props'">本次要素切分与定性未发现错漏</h2>
-            <h2 v-else>本次论证关系标注未发现错漏</h2>
-            <p class="muted">{{ data.report?.rule }}</p>
-            <div class="perfect-actions">
-              <button
-                v-if="activeTab === 'props' && relIssues.length"
-                type="button"
-                class="mf-cta-btn"
-                @click="switchTab('relations')"
-              >
-                查看关系诊断（{{ relIssues.length }} 项） →
-              </button>
-              <button
-                v-else-if="showGraphTab"
-                type="button"
-                class="mf-cta-btn"
-                @click="switchTab('graph')"
-              >
-                查看标准论证图谱 →
-              </button>
-            </div>
-          </div>
-
-          <div v-else class="diag-split" :class="{ 'is-rel-layout': activeTab === 'relations' }">
+          <div class="diag-split" :class="{ 'is-rel-layout': activeTab === 'relations' }">
             <!-- 左栏：要素诊断展示完整原文错题定位；关系诊断展示专注的关系错题列表 -->
-            <aside
+            <aside v-if="activeTab === 'props' || activeTabIssues.length"
               class="hub-card diag-context-pane"
               :aria-label="activeTab === 'relations' ? '关系错题列表' : '原文错题定位'"
             >
@@ -679,7 +687,9 @@ onMounted(load)
                     </button>
                   </div>
                 </div>
+                <div v-if="propIssues.length" class="diag-legend"><span>红色 · 遗漏或多余</span><span>橙色 · 边界或定性</span><span>蓝色 · 当前项</span></div>
                 <article ref="diagPaperRef" class="diag-paper-body">
+                  <span v-if="!data.body">缺少原文</span>
                   <template v-for="(seg, sIdx) in diagPaperSegments" :key="sIdx">
                     <span v-if="seg.type === 'plain'">{{ seg.text }}</span>
                     <mark
@@ -693,12 +703,13 @@ onMounted(load)
                         }
                       ]"
                       :role="seg.issue ? 'button' : undefined"
-                      :tabindex="seg.issue ? 0 : undefined"
+                      :tabindex="seg.issue ? 0 : -1"
+                      :data-prop-id="seg.prop.propId"
                       @click="seg.issue && selectPaperSegment(seg)"
                       @keydown.enter.prevent="seg.issue && selectPaperSegment(seg)"
                     >
                       <span class="diag-paper-badge annotation-mark">
-                        <span class="diag-paper-badge-label"><span class="diag-paper-badge-id">{{ seg.prop.propId }}</span><template v-if="seg.issue"> · {{ issueChipLabel(seg.issue).status }}</template></span>
+                        <span class="diag-paper-badge-label"><span class="diag-paper-badge-id">{{ seg.prop.propId }}</span></span>
                       </span>{{ seg.text }}
                     </mark>
                   </template>
@@ -865,11 +876,11 @@ onMounted(load)
                       v-for="m in selectedRelMembers"
                       :key="m.propId"
                       class="rel-member-card"
-                      :class="toneClass(m.tag)"
+                      :style="annotationStyle(m.tag, graphLegend)"
                     >
                       <div class="rel-member-meta">
-                        <span class="rel-member-id" :class="toneClass(m.tag)">{{ m.propId }}</span>
-                        <span v-if="m.tagName" class="member-tag" :class="toneClass(m.tag)">{{ m.tagName }}</span>
+                        <span class="rel-member-id">{{ m.propId }}</span>
+                        <span v-if="m.tagName" class="member-tag">{{ m.tagName }}</span>
                       </div>
                       <p class="rel-member-text">{{ m.text }}</p>
                     </div>
@@ -879,6 +890,7 @@ onMounted(load)
                 <MiniRelationGraph
                   v-if="selectedItem.miniGraph"
                   :mini-graph="selectedItem.miniGraph"
+                  :guide="data.guideConfig"
                   :teacher="teacher"
                   :compact-nodes="selectedRelMembers.length > 0"
                 />
@@ -931,6 +943,35 @@ onMounted(load)
               </div>
             </div>
           </article>
+          <div v-else class="hub-card perfect-state">
+            <CheckCircle2 v-if="data.answer && data.body && isFullScore(data.totalScore)" :size="46" color="#1e8e3e" />
+            <h2 v-if="data.totalScore == null">尚未评分</h2>
+            <h2 v-else-if="!data.body">缺少原文</h2>
+            <h2 v-else-if="!data.answer">缺少原始答卷</h2>
+            <h2 v-else-if="isFullScore(data.totalScore)">全部正确</h2>
+            <h2 v-else-if="!smartIssues.length">暂无可显示的诊断明细</h2>
+            <h2 v-else-if="activeTab === 'props'">要素定性全部正确</h2>
+            <h2 v-else>本次论证关系标注未发现错漏</h2>
+            <p class="muted">{{ data.report?.rule }}</p>
+            <div class="perfect-actions">
+              <button
+                v-if="activeTab === 'props' && relIssues.length"
+                type="button"
+                class="mf-cta-btn"
+                @click="switchTab('relations')"
+              >
+                查看关系诊断（{{ relIssues.length }} 项） →
+              </button>
+              <button
+                v-else-if="showGraphTab"
+                type="button"
+                class="mf-cta-btn"
+                @click="switchTab('graph')"
+              >
+                查看标准论证图谱 →
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -944,8 +985,12 @@ onMounted(load)
             </header>
             <div class="graph-stage">
               <GraphCanvas
+                :legend="graphLegend"
+                :layout-override="data.answer?.graphLayout"
+                @select-prop="locateGraphProp('answer', $event)"
                 :propositions="studentProps"
                 :relations="studentRels"
+                @select-relation="locateGraphRelation(true, $event)"
                 :active-relation-id="focusStudentRelId"
                 :focus-relation-request="focusStudentRelId ? focusRequest : 0"
               />
@@ -958,8 +1003,12 @@ onMounted(load)
             </header>
             <div class="graph-stage">
               <GraphCanvas
+                :legend="graphLegend"
+                :layout-override="data.standard?.graphLayout"
+                @select-prop="locateGraphProp('standard', $event)"
                 :propositions="standardProps"
                 :relations="standardRels"
+                @select-relation="locateGraphRelation(false, $event)"
                 :active-relation-id="focusGoldRelId"
                 :focus-relation-request="focusGoldRelId ? focusRequest : 0"
               />
@@ -968,6 +1017,10 @@ onMounted(load)
         </div>
       </section>
 
+        <div v-if="data.answer?.reflectionNote || data.reflectionNote" class="submission-question">
+          <strong>存疑的问题</strong>
+          <p>{{ data.answer?.reflectionNote || data.reflectionNote }}</p>
+        </div>
         <!-- 教师评语（有评语才展示，置于报告最下方） -->
         <div v-if="data.teacherComment" ref="commentBanner" tabindex="-1" class="teacher-banner">
           <div class="tb-main">
@@ -1175,6 +1228,17 @@ onMounted(load)
 }
 
 /* 教师评语条 */
+.submission-question {
+  padding: 12px 16px;
+  background: #fff;
+  border-top: 1px solid #dce3ed;
+  font-size: 14px;
+}
+.submission-question p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0 0;
+}
 .teacher-banner {
   display: flex;
   align-items: flex-start;
@@ -1243,6 +1307,10 @@ onMounted(load)
 }
 
 /* Tab 1：左右诊断台 */
+.diag-legend { display:flex; gap:12px; flex-wrap:wrap; padding:6px 14px; color:#175ab3; font-size:13px; }
+.diag-legend span:first-child { color:#bb261e; }
+.diag-legend span:nth-child(2) { color:#995000; }
+.perfect-state:only-child { grid-column:1/-1; }
 .perfect-state {
   padding: 56px 24px;
   display: flex;
@@ -1803,10 +1871,7 @@ onMounted(load)
   gap: 6px;
 }
 
-.rel-member-card.tone-gm { border-left-color: #1967d2; }
-.rel-member-card.tone-sf { border-left-color: #1e8e3e; }
-.rel-member-card.tone-gf { border-left-color: #8430ce; }
-.rel-member-card.tone-sm { border-left-color: #b06000; }
+.rel-member-card { border-left-color: var(--tone-fg); background:var(--tone-bg); }
 
 .rel-member-meta {
   display: flex;
@@ -1826,10 +1891,7 @@ onMounted(load)
   color: #334155;
 }
 
-.rel-member-id.tone-gm { background: #1967d2; color: #ffffff; }
-.rel-member-id.tone-sf { background: #1e8e3e; color: #ffffff; }
-.rel-member-id.tone-gf { background: #8430ce; color: #ffffff; }
-.rel-member-id.tone-sm { background: #b06000; color: #ffffff; }
+.rel-member-id { background: var(--tone-fg); color:white; }
 
 .rel-member-text {
   margin: 0;
@@ -1917,11 +1979,7 @@ onMounted(load)
   border-radius: 999px;
 }
 
-.member-tag.tone-gm { background: #e8f0fe; color: #1967d2; }
-.member-tag.tone-sf { background: #e6f4ea; color: #1e8e3e; }
-.member-tag.tone-gf { background: #f3e8fd; color: #8430ce; }
-.member-tag.tone-sm { background: #fef7e0; color: #b06000; }
-.member-tag.tone-empty { background: #f1f3f4; color: #5f6368; }
+.member-tag { background: white; color:var(--tone-fg); }
 
 .member-text {
   color: #202124;

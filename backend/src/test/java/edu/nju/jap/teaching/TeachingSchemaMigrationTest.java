@@ -52,6 +52,9 @@ class TeachingSchemaMigrationTest {
                 )
                 """);
             new ResourceDatabasePopulator(new ClassPathResource("db/teaching.sql")).execute(source);
+            db.execute("ALTER TABLE teaching_assignment DROP COLUMN guide_version_id");
+            db.execute("ALTER TABLE teaching_assignment DROP COLUMN guide_snapshot_json");
+            db.execute("ALTER TABLE teaching_assignment DROP COLUMN guide_attachment_key");
             db.update("INSERT INTO teaching_class(id,name,owner_id,join_code) VALUES(1,'Class',1,'CLASS')");
             db.update("INSERT INTO teaching_member(class_id,user_id) VALUES(1,3)");
             db.update("""
@@ -82,8 +85,10 @@ class TeachingSchemaMigrationTest {
 
             var store = new TeachingStore(db, json);
             var classes = new TeachingClassService(store);
-            var dashboard = new TeachingDashboard(store, new TeachingAssignmentService(store, classes, null, null), classes);
+            var assignments = new TeachingAssignmentService(store, classes, null, null, null);
+            var dashboard = new TeachingDashboard(store, assignments, classes);
             var student = new User(3, "student", "", "Student", "user", false, "active");
+            assertEquals("legacy", assignments.guide(student, 10).get("source"));
             assertEquals(1, dashboard.get(student).get("learnedCases"));
 
             db.update("""
@@ -192,7 +197,7 @@ class TeachingSchemaMigrationTest {
             var store = new TeachingStore(db, json);
             var classes = new TeachingClassService(store);
             var materials = new TeachingMaterialService(store);
-            var tasks = new TeachingAssignmentService(store, classes, materials, null);
+            var tasks = new TeachingAssignmentService(store, classes, materials, null, null);
             var search = new TeachingSearch(materials);
             var env = mock(Environment.class);
             when(env.getProperty("jap.ai.base-url", "")).thenReturn("");

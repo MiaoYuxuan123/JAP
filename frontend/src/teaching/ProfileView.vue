@@ -36,7 +36,7 @@ const isAdmin = computed(() => auth.user?.role === 'admin')
 const isTeacherRole = computed(() => isAdmin.value || Boolean(auth.user?.canCreateTask))
 const isStudent = computed(() => !isTeacherRole.value)
 const canJoinClass = computed(() => isStudent.value)
-const roleLabel = computed(() => (isAdmin.value ? '管理员' : isTeacherRole.value ? '授课教师' : '法学实训学生'))
+const roleLabel = computed(() => (isAdmin.value ? '管理员' : isTeacherRole.value ? '授课教师' : '学生'))
 
 // ── 姓名编辑状态 ──
 const editingName = ref(false)
@@ -180,12 +180,12 @@ const coreRings = computed(() =>
       circumference,
       strokeDashoffset,
       statusText: !assessed
-        ? '待首练解锁'
+        ? '暂无数据'
         : value >= 85
-          ? '表现优秀'
+          ? '优秀'
           : value >= 65
-            ? '稳步提升'
-            : '建议优先巩固'
+            ? '良好'
+            : '待提高'
     }
   })
 )
@@ -199,10 +199,10 @@ const overallScore = computed(() => {
 
 const stageLabel = computed(() => {
   if (overallScore.value == null) return '待评估'
-  if (overallScore.value >= 88) return '融会贯通'
-  if (overallScore.value >= 75) return '稳步进阶'
-  if (overallScore.value >= 60) return '初具章法'
-  return '夯实基础'
+  if (overallScore.value >= 88) return '优秀'
+  if (overallScore.value >= 75) return '良好'
+  if (overallScore.value >= 60) return '合格'
+  return '待提高'
 })
 
 const centerDisplay = computed(() => {
@@ -324,7 +324,7 @@ async function saveName() {
   profileError.value = ''
   const trimmed = nameForm.realName.trim()
   if (!trimmed) {
-    profileError.value = '请先填写您的真实姓名后再保存。'
+    profileError.value = '请填写真实姓名。'
     return
   }
   nameBusy.value = true
@@ -664,7 +664,7 @@ onBeforeUnmount(() => {
         <div class="card-head">
           <div>
             <h2 class="card-title">法理素养概览</h2>
-            <p class="card-sub">汇总课堂作业、内置实训与自主练习，悬停圆环或能力项可查看掌握详情</p>
+            <p class="card-sub">汇总课堂作业、实训与自主练习成绩</p>
           </div>
           <span v-if="hasActivity" class="stage-summary-pill" :class="`tone-${centerDisplay.tone}`">
             {{ stageLabel }}
@@ -812,8 +812,8 @@ onBeforeUnmount(() => {
             <div v-if="!hasActivity" class="radar-empty-overlay">
               <div class="radar-empty-inner">
                 <span class="empty-icon-wrap"><Sparkles :size="18" /></span>
-                <strong>完成首篇实训，点亮法理素养环</strong>
-                <p>完成案例定性、论证连线或综合解构后，这里将自动评估你的法理思维强弱项。</p>
+                <strong>暂无评估数据</strong>
+                <p>提交作答后可查看各项能力得分。</p>
                 <button type="button" class="p-btn p-btn-primary" @click="router.push('/learning/cases')">
                   <Compass :size="15" />
                   前往案例库练习
@@ -889,7 +889,7 @@ onBeforeUnmount(() => {
           </div>
 
           <p v-else class="class-empty">
-            {{ isTeacherRole ? '暂无创建中的班级，前往「班级与学生」即可新建。' : '暂未加入班级，输入教师提供的班级码即可一键加入。' }}
+            {{ isTeacherRole ? '暂无班级，可前往「班级与学生」创建。' : '尚未加入班级，请输入教师提供的班级码。' }}
           </p>
 
           <form v-if="canJoinClass" class="class-join-form" @submit.prevent="joinClass">
@@ -1427,6 +1427,7 @@ onBeforeUnmount(() => {
   grid-template-columns: minmax(0, 1.48fr) minmax(320px, 1fr);
 }
 
+.side-stack .account-card { order: -1; }
 .side-stack {
   display: flex;
   flex-direction: column;
@@ -2238,6 +2239,7 @@ onBeforeUnmount(() => {
 
 /* ── 响应式 ── */
 @media (max-width: 1020px) {
+  .profile-grid.has-radar .side-stack { display: contents; }
   .profile-grid.has-radar {
     grid-template-columns: 1fr;
   }

@@ -729,13 +729,17 @@ public class TrainingService implements ApplicationRunner {
         long attemptId;
         try (Connection conn = dataSource.getConnection()) {
             long goldAnnId;
-            try (PreparedStatement ps = conn.prepareStatement("SELECT gold_annotation_id FROM training_case_meta WHERE case_code = ?")) {
+            String sourceText;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT m.gold_annotation_id, g.extracted_text FROM training_case_meta m " +
+                    "JOIN global_document g ON g.id=m.global_doc_id WHERE m.case_code = ?")) {
                 ps.setString(1, caseCode);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) {
                         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "案例不存在: " + caseCode);
                     }
                     goldAnnId = rs.getLong(1);
+                    sourceText = rs.getString(2);
                 }
             }
 
@@ -759,6 +763,8 @@ public class TrainingService implements ApplicationRunner {
             }
 
             Map<String, Object> studentPayload = new LinkedHashMap<>();
+            studentPayload.put("sourceText", sourceText);
+            if (body.get("graphLayout") instanceof Map<?, ?> layout) studentPayload.put("graphLayout", layout);
             studentPayload.put("propositions", stuProps);
             studentPayload.put("relations", stuRels);
 
@@ -1106,7 +1112,7 @@ public class TrainingService implements ApplicationRunner {
                     "level", "warning",
                     "category", "诉辩交锋与反方抗辩意识",
                     "title", "遗漏了 " + missedAttackCount + " 处『反对/驳斥关系（A）』",
-                    "advice", "阅读判决书时切忌只盯住胜诉方理由！请留意『辩称…但未能提供证据』『本院不予采纳』等诉辩交锋表述，用空心圆（○ A）还原法官排除反方抗辩的过程。"
+                    "advice", "请核对“辩称……但未能提供证据”“本院不予采纳”等表述，用反对关系（A）标注法院驳回抗辩的理由。"
             ));
         }
         if ("FULL_GRAPH".equals(mode) && propMissing > 0) {
@@ -1121,7 +1127,7 @@ public class TrainingService implements ApplicationRunner {
             cards.add(Map.of(
                     "level", "success",
                     "category", "法律论证思维表现优异",
-                    "title", "三段论骨架完整，事实与规范边界清晰！",
+                    "title", "三段论结构完整，事实与规范区分清晰",
                     "advice", "你已准确把握本案的争议焦点与说理脉络。建议尝试更高难度的指导性案例，或在『多人协同标注』中与同学探讨复杂嵌套结构。"
             ));
         }

@@ -84,7 +84,7 @@ export function resolveTaskDeadlineMeta(summary, options = {}) {
     }
   }
 
-  const diff = ts - Date.now()
+  const diff = ts - (options.now ?? Date.now())
   const formatted = formatShortDeadline(activeRaw)
 
   if (diff <= 0) {

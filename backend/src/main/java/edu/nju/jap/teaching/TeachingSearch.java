@@ -32,7 +32,14 @@ public class TeachingSearch {
     private static final List<String> DISTINCTIVE_RELS = List.of("A", "M", "J", "I", "S");
 
     final TeachingMaterialService materials;
-    public TeachingSearch(TeachingMaterialService materials){this.materials=materials;}
+    private final CaseSimilarityProvider provider;
+    public TeachingSearch(TeachingMaterialService materials){this(materials,null);}
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TeachingSearch(TeachingMaterialService materials, @org.springframework.lang.Nullable CaseSimilarityProvider provider) {
+        this.materials = materials;
+        this.provider = provider;
+    }
     public List<Map<String,Object>> corpus(User u){
         return materials.list(u,true);
     }
@@ -309,9 +316,16 @@ public class TeachingSearch {
         out.sort(Comparator.<Map<String,Object>>comparingDouble(m->-((Number)m.get("score")).doubleValue()).thenComparingLong(m->num(m.get("id"))));return out;
     }
 
-    @SuppressWarnings("unchecked")
     public Map<String,Object> graph(User u){
+        return graph(u, null, 5);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String,Object> graph(User u, Long focus, int limit){
         var docs=corpus(u);
+        if (focus != null && docs.stream().noneMatch(d -> num(d.get("id")) == focus)) {
+            throw error(404, "案例不存在或不可访问");
+        }
         var idf=cleanIdf(docs);
         Map<Long, Map<String, Double>> textVectors = new HashMap<>();
         Map<Long, String> cleanBodies = new HashMap<>();
@@ -336,6 +350,7 @@ public class TeachingSearch {
         List<Map<String,Object>> edges=new ArrayList<>();
         for(var a:docs){
             long aid=num(a.get("id"));
+            if (focus != null && aid != focus) continue;
             var profA = profiles.get(aid);
             var structA = structVectors.get(aid);
             List<String> statutesA = (List<String>) profA.get("statutes");
@@ -377,7 +392,7 @@ public class TeachingSearch {
                         ? (0.50 * semanticScore + 0.25 * tagScore + 0.25 * structureScore)
                         : (0.72 * semanticScore + 0.28 * tagScore);
 
-                if (score <= 0.02 && semanticScore <= 0.02 && structureScore <= 0.02) continue;
+                if ((focus == null || provider == null) && score <= 0.02 && semanticScore <= 0.02 && structureScore <= 0.02) continue;
 
                 List<String> sharedRelTypes = DISTINCTIVE_RELS.stream()
                         .filter(rt -> relsA.getOrDefault(rt, 0) > 0 && relsB.getOrDefault(rt, 0) > 0)
@@ -415,6 +430,8 @@ public class TeachingSearch {
                 candidates.add(row);
             }
 
+            if (focus != null) return focusedGraph(focus, limit, nodeList, candidates);
+
             // 合并综合 / 案情法源 / 论证结构三个视角下的高相关候选，保证切换视角时都能精准聚焦
             LinkedHashMap<Long, Map<String, Object>> selectedByTarget = new LinkedHashMap<>();
             candidates.stream()
@@ -443,6 +460,29 @@ public class TeachingSearch {
                 "edges", edges,
                 "method", "案情法源语义 50% + 争点标签 25% + 论证结构 25%（支持按视角切换）"
         );
+    }
+
+    private Map<String,Object> focusedGraph(long focus, int limit, List<Map<String,Object>> nodes,
+                                            List<Map<String,Object>> candidates) {
+        Map<Long,Map<String,Object>> visible = new LinkedHashMap<>(), byTarget = new HashMap<>();
+        nodes.forEach(node -> visible.put(num(node.get("id")), node));
+        candidates.forEach(edge -> byTarget.put(num(edge.get("target")), edge));
+        int count = Math.min(Math.max(1, limit), visible.size() - 1);
+        // Use this request's scored edges directly so neither document data nor permissions are cached.
+        CaseSimilarityProvider ranking = provider != null ? provider : (id, ids, size) -> candidates.stream()
+                .filter(edge -> ((Number) edge.get("score")).doubleValue() > 0.02)
+                .sorted(Comparator.<Map<String,Object>>comparingDouble(edge -> -((Number) edge.get("score")).doubleValue())
+                        .thenComparingLong(edge -> num(edge.get("target"))))
+                .map(edge -> num(edge.get("target"))).limit(size).toList();
+        var neighbors = ranking.findSimilar(focus, Set.copyOf(visible.keySet()), Math.min(count + 1, visible.size() - 1))
+                .stream().filter(id -> id != null && id != focus && visible.containsKey(id) && byTarget.containsKey(id))
+                .distinct().limit(count + 1L).toList();
+        var selected = neighbors.stream().limit(count).toList();
+        var result = new ArrayList<Map<String,Object>>();
+        result.add(visible.get(focus));
+        selected.forEach(id -> result.add(visible.get(id)));
+        return Map.of("nodes", result, "edges", selected.stream().map(byTarget::get).toList(),
+                "hasMore", neighbors.size() > count);
     }
 
     private static double round3(double value) {

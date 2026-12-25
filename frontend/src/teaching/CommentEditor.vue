@@ -19,7 +19,7 @@ const original = computed(() => props.submission.teacherComment || '')
 const dirty = computed(() => comment.value.trim() !== original.value.trim())
 const canSend = computed(() => dirty.value && !!comment.value.trim() && !sending.value)
 const continuous = computed(() => route.query.from === 'comments' && !props.history)
-usePendingChanges(dirty, computed(() => !!sending.value), '未发送的评语会丢失。你可以留在报告中继续编辑。')
+usePendingChanges(dirty, computed(() => !!sending.value), '离开后，未发送的评语将丢失。')
 
 const suggestions = [
   ['切分范围', '请检查每个片段能否独立表达一个完整的意思，注意保留否定词和限定条件。'],
@@ -68,7 +68,7 @@ async function save(advance) {
   <button type="button" class="mf-ghost-btn sub-action-pill" @click="open = true">
     <MessageSquareText :size="15" /> {{ dirty ? '继续编辑（未发送）' : original ? '编辑评语' : '写评语' }}
   </button>
-  <el-drawer v-model="open" title="教师评语" size="min(480px, 96vw)"
+  <el-drawer v-model="open" @opened="input?.focus()" title="教师评语" size="min(480px, 96vw)"
     :show-close="!sending" :close-on-click-modal="!sending" :close-on-press-escape="!sending">
     <div class="comment-drawer-body">
       <div class="recipient">

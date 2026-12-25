@@ -5,6 +5,7 @@ import edu.nju.jap.service.MessageService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -29,6 +30,12 @@ public class MessageController {
     @PutMapping("/{id}/read")
     ApiResponse<Void> markRead(@PathVariable long id, HttpServletRequest request) {
         messageService.markRead(id, request);
+        return ApiResponse.ok(null, null);
+    }
+
+    @PutMapping("/read-selected")
+    ApiResponse<Void> markSelected(@RequestBody List<Long> ids, HttpServletRequest request) {
+        messageService.markSelected(ids, request);
         return ApiResponse.ok(null, null);
     }
 

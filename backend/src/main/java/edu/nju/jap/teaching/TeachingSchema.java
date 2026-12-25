@@ -47,7 +47,13 @@ public class TeachingSchema implements ApplicationRunner {
         db.update("INSERT INTO teaching_assignment_case(assignment_id, material_id, sort_order, snapshot_json) SELECT a.id, a.material_id, 0, a.snapshot_json FROM teaching_assignment a WHERE NOT EXISTS (SELECT 1 FROM teaching_assignment_case c WHERE c.assignment_id=a.id)");
         if (!isMySql()) {
             upgradeH2(db);
+            db.execute("ALTER TABLE teaching_assignment ADD COLUMN IF NOT EXISTS guide_version_id BIGINT NULL");
+            db.execute("ALTER TABLE teaching_assignment ADD COLUMN IF NOT EXISTS guide_snapshot_json LONGTEXT NULL");
+            db.execute("ALTER TABLE teaching_assignment ADD COLUMN IF NOT EXISTS guide_attachment_key VARCHAR(36) NULL");
         } else {
+            addColumn(db, "teaching_assignment", "guide_version_id", "ALTER TABLE teaching_assignment ADD COLUMN guide_version_id BIGINT NULL");
+            addColumn(db, "teaching_assignment", "guide_snapshot_json", "ALTER TABLE teaching_assignment ADD COLUMN guide_snapshot_json LONGTEXT NULL");
+            addColumn(db, "teaching_assignment", "guide_attachment_key", "ALTER TABLE teaching_assignment ADD COLUMN guide_attachment_key VARCHAR(36) NULL");
             addColumn(db, "teaching_material", "gold_task_id", "ALTER TABLE teaching_material ADD COLUMN gold_task_id BIGINT NULL");
             addColumn(db, "teaching_material", "gold_document_id", "ALTER TABLE teaching_material ADD COLUMN gold_document_id BIGINT NULL");
             addColumn(db, "teaching_submission", "assignment_case_id", "ALTER TABLE teaching_submission ADD COLUMN assignment_case_id BIGINT NULL");

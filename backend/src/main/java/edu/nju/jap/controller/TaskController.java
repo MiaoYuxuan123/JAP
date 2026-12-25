@@ -4,6 +4,9 @@ import edu.nju.jap.common.ApiResponse;
 import edu.nju.jap.model.dto.response.TaskDetail;
 import edu.nju.jap.model.entity.ArbitrationResult;
 import edu.nju.jap.service.TaskService;
+import edu.nju.jap.service.ConfigService;
+import edu.nju.jap.service.support.GuideAttachment;
+import org.springframework.http.ResponseEntity;
 import edu.nju.jap.service.TaskDocumentUploadService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +21,10 @@ public class TaskController {
     private final TaskService taskService;
     private final TaskDocumentUploadService taskDocumentUploadService;
 
-    public TaskController(TaskService taskService, TaskDocumentUploadService taskDocumentUploadService) {
+    private final ConfigService configs;
+
+    public TaskController(TaskService taskService, TaskDocumentUploadService taskDocumentUploadService, ConfigService configs) {
+        this.configs = configs;
         this.taskService = taskService;
         this.taskDocumentUploadService = taskDocumentUploadService;
     }
@@ -31,6 +37,11 @@ public class TaskController {
                                           @RequestParam(defaultValue = "createdDesc") String sort,
                                           HttpServletRequest request) {
         return ApiResponse.ok(taskService.list(status, keyword, page, pageSize, sort, request));
+    }
+
+    @GetMapping("/home-summary")
+    ApiResponse<Map<String, Object>> homeSummary(HttpServletRequest request) {
+        return ApiResponse.ok(Map.of("items", taskService.homeSummary(request)));
     }
 
     @GetMapping("/my")
@@ -51,6 +62,17 @@ public class TaskController {
     @PostMapping("/documents/upload")
     ApiResponse<Map<String, Object>> uploadDocuments(@RequestParam("files") MultipartFile[] files) {
         return ApiResponse.ok("解析完成", taskDocumentUploadService.upload(files));
+    }
+
+    @GetMapping("/{id}/guide")
+    ApiResponse<?> guide(@PathVariable int id, HttpServletRequest request) {
+        return ApiResponse.ok(Map.of("config", taskService.guide(id, request)));
+    }
+
+    @GetMapping("/{id}/guide/attachment")
+    ResponseEntity<?> guideAttachment(@PathVariable int id, HttpServletRequest request) {
+        var guide = taskService.guide(id, request);
+        return new GuideAttachment(configs.getAttachmentFile((int) guide.id).toPath(), guide.attachmentName).response();
     }
 
     @GetMapping("/{id}")

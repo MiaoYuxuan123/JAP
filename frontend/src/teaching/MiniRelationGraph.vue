@@ -1,13 +1,18 @@
 <script setup>
+import { annotationStyle, annotationLabels } from '../utils/annotationColors'
+import { labelFor } from './taskPresentation'
 import { computed } from 'vue'
-import { isDirectedRelationType, toneClass } from './diagnosticEngine'
+import { isDirectedRelationType } from './diagnosticEngine'
 
 const props = defineProps({
+  guide: Object,
   miniGraph: { type: Object, required: true },
   teacher: { type: Boolean, default: false },
   compactNodes: { type: Boolean, default: false }
 })
 
+const labels = computed(() => annotationLabels(props.guide))
+const nodeName = node => node?.tag ? labelFor(node.tag, props.guide) : node?.tagLabel
 const memberMap = computed(() => {
   const m = new Map()
   for (const item of props.miniGraph?.members || []) {
@@ -51,10 +56,10 @@ function edgeText(rel, prefix = '') {
         </div>
 
         <template v-if="isDirectedRel(miniGraph.studentRel)">
-          <div class="mrg-node" :class="toneClass(studentNodes[0]?.tag)">
+          <div class="mrg-node" :style="annotationStyle(studentNodes[0]?.tag, labels)">
             <div class="mrg-node-meta">
               <span class="mrg-id">{{ studentNodes[0]?.propId }}</span>
-              <span class="mrg-tag">{{ studentNodes[0]?.tagLabel }}</span>
+              <span class="mrg-tag">{{ nodeName(studentNodes[0]) }}</span>
             </div>
             <p class="mrg-node-text" :title="studentNodes[0]?.text">{{ studentNodes[0]?.text }}</p>
           </div>
@@ -67,10 +72,10 @@ function edgeText(rel, prefix = '') {
             <span class="mrg-edge-pill is-wrong">{{ edgeText(miniGraph.studentRel) }}</span>
           </div>
 
-          <div class="mrg-node" :class="toneClass(studentNodes[1]?.tag)">
+          <div class="mrg-node" :style="annotationStyle(studentNodes[1]?.tag, labels)">
             <div class="mrg-node-meta">
               <span class="mrg-id">{{ studentNodes[1]?.propId }}</span>
-              <span class="mrg-tag">{{ studentNodes[1]?.tagLabel }}</span>
+              <span class="mrg-tag">{{ nodeName(studentNodes[1]) }}</span>
             </div>
             <p class="mrg-node-text" :title="studentNodes[1]?.text">{{ studentNodes[1]?.text }}</p>
           </div>
@@ -79,10 +84,10 @@ function edgeText(rel, prefix = '') {
         <template v-else>
           <div class="mrg-multi-badge is-wrong">{{ edgeText(miniGraph.studentRel) }}</div>
           <div class="mrg-multi-nodes">
-            <div v-for="n in studentNodes" :key="n.propId" class="mrg-node compact" :class="toneClass(n.tag)">
+            <div v-for="n in studentNodes" :key="n.propId" class="mrg-node compact" :style="annotationStyle(n.tag, labels)">
               <div class="mrg-node-meta">
                 <span class="mrg-id">{{ n.propId }}</span>
-                <span class="mrg-tag">{{ n.tagLabel }}</span>
+                <span class="mrg-tag">{{ nodeName(n) }}</span>
               </div>
               <p class="mrg-node-text" :title="n.text">{{ n.text }}</p>
             </div>
@@ -97,10 +102,10 @@ function edgeText(rel, prefix = '') {
         </div>
 
         <template v-if="isDirectedRel(miniGraph.expectedRel)">
-          <div class="mrg-node" :class="toneClass(expectedNodes[0]?.tag)">
+          <div class="mrg-node" :style="annotationStyle(expectedNodes[0]?.tag, labels)">
             <div class="mrg-node-meta">
               <span class="mrg-id">{{ expectedNodes[0]?.propId }}</span>
-              <span class="mrg-tag">{{ expectedNodes[0]?.tagLabel }}</span>
+              <span class="mrg-tag">{{ nodeName(expectedNodes[0]) }}</span>
             </div>
             <p class="mrg-node-text" :title="expectedNodes[0]?.text">{{ expectedNodes[0]?.text }}</p>
           </div>
@@ -113,10 +118,10 @@ function edgeText(rel, prefix = '') {
             <span class="mrg-edge-pill is-gold">{{ edgeText(miniGraph.expectedRel) }}</span>
           </div>
 
-          <div class="mrg-node" :class="toneClass(expectedNodes[1]?.tag)">
+          <div class="mrg-node" :style="annotationStyle(expectedNodes[1]?.tag, labels)">
             <div class="mrg-node-meta">
               <span class="mrg-id">{{ expectedNodes[1]?.propId }}</span>
-              <span class="mrg-tag">{{ expectedNodes[1]?.tagLabel }}</span>
+              <span class="mrg-tag">{{ nodeName(expectedNodes[1]) }}</span>
             </div>
             <p class="mrg-node-text" :title="expectedNodes[1]?.text">{{ expectedNodes[1]?.text }}</p>
           </div>
@@ -125,10 +130,10 @@ function edgeText(rel, prefix = '') {
         <template v-else>
           <div class="mrg-multi-badge is-gold">{{ edgeText(miniGraph.expectedRel) }}</div>
           <div class="mrg-multi-nodes">
-            <div v-for="n in expectedNodes" :key="n.propId" class="mrg-node compact" :class="toneClass(n.tag)">
+            <div v-for="n in expectedNodes" :key="n.propId" class="mrg-node compact" :style="annotationStyle(n.tag, labels)">
               <div class="mrg-node-meta">
                 <span class="mrg-id">{{ n.propId }}</span>
-                <span class="mrg-tag">{{ n.tagLabel }}</span>
+                <span class="mrg-tag">{{ nodeName(n) }}</span>
               </div>
               <p class="mrg-node-text" :title="n.text">{{ n.text }}</p>
             </div>
@@ -141,10 +146,10 @@ function edgeText(rel, prefix = '') {
     <div v-else class="mrg-single-panel" :class="miniGraph.subkind === 'extra' ? 'is-wrong' : 'is-missed'">
       <template v-if="isDirectedRel(miniGraph.subkind === 'extra' ? miniGraph.studentRel : miniGraph.expectedRel)">
         <template v-for="pair in [miniGraph.subkind === 'extra' ? { nodes: studentNodes, rel: miniGraph.studentRel, prefix: '多余连线' } : { nodes: expectedNodes, rel: miniGraph.expectedRel, prefix: '遗漏的关系' }]" :key="pair.prefix">
-          <div class="mrg-node" :class="toneClass(pair.nodes[0]?.tag)">
+          <div class="mrg-node" :style="annotationStyle(pair.nodes[0]?.tag, labels)">
             <div class="mrg-node-meta">
               <span class="mrg-id">{{ pair.nodes[0]?.propId }}</span>
-              <span class="mrg-tag">{{ pair.nodes[0]?.tagLabel }}</span>
+              <span class="mrg-tag">{{ nodeName(pair.nodes[0]) }}</span>
               <span class="mrg-role-hint">依据 / 前提</span>
             </div>
             <p class="mrg-node-text" :title="pair.nodes[0]?.text">{{ pair.nodes[0]?.text }}</p>
@@ -165,10 +170,10 @@ function edgeText(rel, prefix = '') {
             </span>
           </div>
 
-          <div class="mrg-node" :class="toneClass(pair.nodes[1]?.tag)">
+          <div class="mrg-node" :style="annotationStyle(pair.nodes[1]?.tag, labels)">
             <div class="mrg-node-meta">
               <span class="mrg-id">{{ pair.nodes[1]?.propId }}</span>
-              <span class="mrg-tag">{{ pair.nodes[1]?.tagLabel }}</span>
+              <span class="mrg-tag">{{ nodeName(pair.nodes[1]) }}</span>
               <span class="mrg-role-hint">指向 / 结论</span>
             </div>
             <p class="mrg-node-text" :title="pair.nodes[1]?.text">{{ pair.nodes[1]?.text }}</p>
@@ -187,11 +192,11 @@ function edgeText(rel, prefix = '') {
             v-for="n in (miniGraph.subkind === 'extra' ? studentNodes : expectedNodes)"
             :key="n.propId"
             class="mrg-node compact"
-            :class="toneClass(n.tag)"
+            :style="annotationStyle(n.tag, labels)"
           >
             <div class="mrg-node-meta">
               <span class="mrg-id">{{ n.propId }}</span>
-              <span class="mrg-tag">{{ n.tagLabel }}</span>
+              <span class="mrg-tag">{{ nodeName(n) }}</span>
             </div>
             <p class="mrg-node-text" :title="n.text">{{ n.text }}</p>
           </div>
@@ -263,10 +268,7 @@ function edgeText(rel, prefix = '') {
   border-left-width: 3.5px;
 }
 
-.mrg-node.tone-gm { border-left-color: #1967d2; background: #f5f9ff; }
-.mrg-node.tone-sf { border-left-color: #1e8e3e; background: #f5fbf6; }
-.mrg-node.tone-gf { border-left-color: #8430ce; background: #faf6fe; }
-.mrg-node.tone-sm { border-left-color: #b06000; background: #fffaf0; }
+.mrg-node { border-left-color:var(--tone-fg); background:var(--tone-bg); }
 
 .mrg-node-meta {
   display: flex;
@@ -279,8 +281,8 @@ function edgeText(rel, prefix = '') {
 .mrg-id {
   padding: 1px 7px;
   border-radius: 999px;
-  background: #e8f0fe;
-  color: #174ea6;
+  background: var(--tone-fg);
+  color: white;
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -288,7 +290,7 @@ function edgeText(rel, prefix = '') {
 .mrg-tag {
   font-size: 11.5px;
   font-weight: 600;
-  color: #5f6368;
+  color: var(--tone-fg);
 }
 
 .mrg-role-hint {

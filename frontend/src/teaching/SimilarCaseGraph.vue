@@ -21,6 +21,8 @@ const STAR_SLOTS = {
   6: [[19, 17], [81, 17], [85, 50], [81, 83], [19, 83], [15, 50]]
 }
 
+const emit = defineEmits(['focus'])
+const zoom = ref(100)
 const focusId = ref(null)
 const compareId = ref(null)
 const hoveredId = ref(null)
@@ -33,7 +35,7 @@ const focusNode = computed(() => {
   return nodeMap.value.get(String(focusId.value)) || nodes.value[0] || null
 })
 
-// 以当前基准案例为中心，提取最相似的 Top 6 案例
+// 聚焦查询保留服务端排序，旧全库图谱仍按分数排序。
 const neighbors = computed(() => {
   const base = focusNode.value
   if (!base) return []
@@ -46,7 +48,7 @@ const neighbors = computed(() => {
     if (src !== baseKey && dst !== baseKey) continue
     const otherKey = src === baseKey ? dst : src
     const otherNode = nodeMap.value.get(otherKey)
-    if (!otherNode) continue
+    if (!otherNode || otherKey === baseKey) continue
     const score = Number(e.score || 0)
     const prev = byOther.get(otherKey)
     if (!prev || score > prev.score) {
@@ -61,19 +63,18 @@ const neighbors = computed(() => {
   }
 
   const list = [...byOther.values()]
-    .filter(item => item.score > 0.02)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6)
+  if (props.graph.hasMore == null) list.sort((a, b) => b.score - a.score)
 
-  const slots = STAR_SLOTS[list.length] || STAR_SLOTS[6]
+  const slots = STAR_SLOTS[list.length]
   const maxScore = list[0]?.score || 1
   const minScore = list[list.length - 1]?.score || 0
   const span = Math.max(0.05, maxScore - minScore)
 
   return list.map((item, idx) => {
-    const [baseX, baseY] = slots[idx] || [81, 50]
+    const rows = Math.ceil(list.length / 2)
+    const [baseX, baseY] = slots ? slots[idx] : [idx % 2 ? 84 : 16, (Math.floor(idx / 2) + 0.5) * 100 / rows]
     const closeness = list.length > 1 ? (item.score - minScore) / span : 1
-    const radialFactor = 1.0 - closeness * 0.09
+    const radialFactor = slots ? 1.0 - closeness * 0.09 : 1
     const x = Number((50 + (baseX - 50) * radialFactor).toFixed(2))
     const y = Number((50 + (baseY - 50) * radialFactor).toFixed(2))
     const cleanReasons = (item.reasons || []).filter(r => !/^同含.*结构$/.test(String(r)))
@@ -127,6 +128,7 @@ function setAsFocus(id) {
   if (id == null || !nodeMap.value.has(String(id))) return
   const prevFocus = focusId.value
   focusId.value = nodeMap.value.get(String(id)).id
+  emit('focus', focusId.value)
   if (prevFocus != null && String(prevFocus) !== String(id)) {
     compareId.value = prevFocus
   }
@@ -158,7 +160,8 @@ function caseSummary(node) {
         <label class="analogy-label" for="analogy-base-select">基准案例</label>
         <el-select
           id="analogy-base-select"
-          v-model="focusId"
+          :model-value="focusId"
+          @update:model-value="setAsFocus"
           filterable
           placeholder="搜索或选择一篇基准案例"
           class="analogy-select"
@@ -177,6 +180,11 @@ function caseSummary(node) {
         </el-select>
       </div>
       <span v-if="focusNode" class="star-count-pill">已匹配 {{ neighbors.length }} 篇相似案例</span>
+      <div class="zoom-controls">
+        <el-button size="small" aria-label="缩小图谱" :disabled="zoom <= 60" @click="zoom -= 20">−</el-button>
+        <el-button size="small" aria-label="复位图谱" @click="zoom = 100">{{ zoom }}%</el-button>
+        <el-button size="small" aria-label="放大图谱" :disabled="zoom >= 180" @click="zoom += 20">+</el-button>
+      </div>
     </section>
 
     <div v-if="!nodes.length" class="teaching-card teaching-empty">
@@ -187,7 +195,9 @@ function caseSummary(node) {
     <section v-else class="analogy-main">
       <!-- 左侧：星型焦点图谱 -->
       <div class="teaching-card star-card">
-        <div class="star-stage" role="region" aria-label="相似案例星型焦点图">
+        <div class="star-viewport">
+        <div class="star-stage" role="region" aria-label="相似案例星型焦点图"
+          :style="{ zoom: zoom / 100, '--stage-height': Math.max(510, Math.ceil(neighbors.length / 2) * 138) + 'px' }">
           <div class="star-ring star-ring-outer" aria-hidden="true" />
           <div class="star-ring star-ring-inner" aria-hidden="true" />
 
@@ -213,7 +223,7 @@ function caseSummary(node) {
           <div v-if="focusNode" class="star-center-node">
             <div class="star-center-top">
               <span class="star-center-badge">当前基准</span>
-              <span class="star-center-stat">{{ focusNode.propCount || 0 }} 命题 · {{ focusNode.relCount || 0 }} 关系</span>
+              <span class="star-center-stat">{{ focusNode.propCount || 0 }} 要素 · {{ focusNode.relCount || 0 }} 关系</span>
             </div>
             <strong class="star-center-title" :title="focusNode.title">{{ shortTitle(focusNode.title, 22) }}</strong>
             <div v-if="focusNode.tags?.length" class="star-center-tags">
@@ -250,6 +260,7 @@ function caseSummary(node) {
           </div>
         </div>
 
+        </div>
         <div class="star-footer-legend">
           <span><i class="lg-chip base" /> 中心：当前基准案例</span>
           <span><i class="lg-chip active" /> 蓝框：右侧正在预览的相似案例</span>
@@ -415,10 +426,15 @@ function caseSummary(node) {
   gap: 12px;
 }
 
+.star-viewport {
+  overflow:auto;
+  max-height:65vh;
+}
 .star-stage {
   position: relative;
   width: 100%;
-  height: 510px;
+  min-width:640px;
+  height: var(--stage-height);
   border-radius: 16px;
   border: 1px solid #e2e8f0;
   background: radial-gradient(circle at 50% 50%, #ffffff 0%, #f8fbff 60%, #f1f5fb 100%);
@@ -802,6 +818,7 @@ function caseSummary(node) {
 
 @media (max-width: 720px) {
   .star-stage {
+    min-width:0;
     height: auto;
     padding: 16px;
     display: flex;
