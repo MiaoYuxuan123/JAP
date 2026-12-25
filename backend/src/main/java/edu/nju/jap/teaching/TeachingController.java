@@ -15,6 +15,14 @@ public class TeachingController {
     final CurrentUserService current;final TeachingClassService classes;final TeachingMaterialService materials;final TeachingAssignmentService tasks;final TeachingDashboard dashboard;final TeachingSearch search;final TeachingAssistant assistant;final TeachingExport export;
     public TeachingController(CurrentUserService current,TeachingClassService classes,TeachingMaterialService materials,TeachingAssignmentService tasks,TeachingDashboard dashboard,TeachingSearch search,TeachingAssistant assistant,TeachingExport export,PracticeRecords records){this.records=records;this.current=current;this.classes=classes;this.materials=materials;this.tasks=tasks;this.dashboard=dashboard;this.search=search;this.assistant=assistant;this.export=export;}
     User user(HttpServletRequest req){return current.requireCurrent(req);}
+    @GetMapping("/assignments/{id}/guide")
+    public ApiResponse<?> guide(HttpServletRequest request,@PathVariable long id) {
+        return ApiResponse.ok(tasks.guide(user(request),id));
+    }
+    @GetMapping("/assignments/{id}/guide/attachment")
+    public ResponseEntity<?> guideAttachment(HttpServletRequest request,@PathVariable long id) {
+        return tasks.guideAttachment(user(request),id).response();
+    }
     @GetMapping("/dashboard") public ApiResponse<?> dashboard(HttpServletRequest r){return ApiResponse.ok(dashboard.get(user(r)));}
     @GetMapping("/dashboard/next-comment") public ApiResponse<?> nextComment(HttpServletRequest r){return ApiResponse.ok(dashboard.nextComment(user(r)));}
     @GetMapping("/classes") public ApiResponse<?> classes(HttpServletRequest r){return ApiResponse.ok(classes.list(user(r)));}
@@ -68,7 +76,11 @@ public class TeachingController {
     @PostMapping("/mistakes/review") public ApiResponse<?> recordMistakeReview(HttpServletRequest r,@RequestBody Map<String,Object> b){return ApiResponse.ok(tasks.recordMistakeReview(user(r),b));}
     @PutMapping("/mistakes/{id}") public ApiResponse<?> master(HttpServletRequest r,@PathVariable long id,@RequestBody Map<String,Object>b){tasks.master(user(r),id,yes(b.get("mastered")));return ApiResponse.ok("错题状态已保存",null);}
     @GetMapping("/search") public ApiResponse<?> search(HttpServletRequest r,@RequestParam(defaultValue="")String query,@RequestParam(defaultValue="")String tag){return ApiResponse.ok(search.search(user(r),query,tag));}
-    @GetMapping("/graph") public ApiResponse<?> graph(HttpServletRequest r){return ApiResponse.ok(search.graph(user(r)));}
+    @GetMapping("/graph")
+    public ApiResponse<?> graph(HttpServletRequest r, @RequestParam(required=false) Long focus,
+                                @RequestParam(defaultValue="5") int limit) {
+        return ApiResponse.ok(search.graph(user(r), focus, limit));
+    }
     @PostMapping("/assistant") public ApiResponse<?> assistant(HttpServletRequest r,@RequestBody Map<String,Object>b){return ApiResponse.ok(assistant.ask(user(r),b));}
     @GetMapping("/assignments/{id}/export") public ResponseEntity<byte[]> export(HttpServletRequest r,@PathVariable long id){return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/zip")).header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=teaching-task-"+id+".zip").body(export.export(user(r),id));}
 }

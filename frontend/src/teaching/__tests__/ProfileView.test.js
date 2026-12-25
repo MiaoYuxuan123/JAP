@@ -239,7 +239,7 @@ describe('ProfileView (Clean Hero + Concentric Literacy Rings + Bento Personal C
     await mountPage('/account')
 
     expect(root.querySelector('.radar-empty-overlay')).not.toBeNull()
-    expect(root.textContent).toContain('完成首篇实训，点亮法理素养环')
+    expect(root.textContent).toContain('暂无评估数据')
     expect(root.querySelectorAll('.ring-arc')).toHaveLength(0)
   })
 

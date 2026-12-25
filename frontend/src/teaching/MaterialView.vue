@@ -3,8 +3,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { GitCompareArrows, Sparkles } from 'lucide-vue-next'
+import SimilarCaseDialog from './SimilarCaseDialog.vue'
 import client from '../api/client'
-import ReasoningEditor from './ReasoningEditor.vue'
+import WorkbenchModeSwitch from '../components/annotation/WorkbenchModeSwitch.vue'
+import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 import { isTeacher, tagTone, useRequest } from './shared'
 
 const route = useRoute()
@@ -36,7 +38,11 @@ const selectedFile = ref(null)
 const canEdit = computed(() => teacher && model.canEdit)
 const isEditing = computed(() => editing.value && canEdit.value)
 const isFullscreen = computed(() => Boolean(route.meta.fullscreen))
-const libraryPath = computed(() => (teacher ? '/teaching/materials' : '/learning/cases'))
+const showSimilar = ref(false)
+const libraryPath = computed(() => {
+  const { q, tag, page, density, y } = route.query
+  return { path: teacher ? '/teaching/materials' : '/learning/cases', query: { q, tag, page, density, y } }
+})
 const ready = computed(() => Boolean(model.id && model.body?.trim()))
 const hasStandard = computed(() => ready.value && model.standard?.propositions?.length > 0)
 let savedMaterial = null
@@ -85,7 +91,7 @@ async function save() {
     if (route.params.id) {
       showSaved(result)
     } else {
-      router.replace(`/teaching/materials/${result.id}`)
+      router.replace({ path: `/teaching/materials/${result.id}`, query: libraryPath.value.query })
     }
   })
 }
@@ -122,7 +128,7 @@ async function copy() {
       published: false,
       archived: false
     })
-    router.push(`/teaching/materials/${result.id}`)
+    router.push({ path: `/teaching/materials/${result.id}`, query: libraryPath.value.query })
   })
 }
 
@@ -162,40 +168,12 @@ async function openGold() {
         </div>
 
         <div class="annotate-workbar-actions">
-          <div v-if="ready" class="mf-mode-switch" role="group" aria-label="工作台布局模式">
-            <button
-              type="button"
-              class="mf-mode-btn"
-              :class="{ active: layoutPreset === 'standard' }"
-              :aria-pressed="layoutPreset === 'standard'"
-              @click="layoutPreset = 'standard'"
-            >
-              标准三栏
-            </button>
-            <button
-              type="button"
-              class="mf-mode-btn"
-              :class="{ active: layoutPreset === 'focus' }"
-              :aria-pressed="layoutPreset === 'focus'"
-              @click="layoutPreset = 'focus'"
-            >
-              专注原文
-            </button>
-            <button
-              type="button"
-              class="mf-mode-btn"
-              :class="{ active: layoutPreset === 'graph' }"
-              :aria-pressed="layoutPreset === 'graph'"
-              @click="layoutPreset = 'graph'"
-            >
-              原文与图谱
-            </button>
-          </div>
+          <WorkbenchModeSwitch v-if="ready" v-model="layoutPreset" label="工作台布局模式" editing />
 
           <el-button
             v-if="ready"
             class="topbar-btn ghost"
-            @click="router.push({ path: libraryPath, query: { view: 'graph', focus: String(model.id) } })"
+            @click="showSimilar = true"
           >
             <GitCompareArrows :size="15" style="margin-right: 5px" /> 找相似案例
           </el-button>
@@ -232,14 +210,13 @@ async function openGold() {
     </header>
 
     <p v-if="error" class="teaching-error material-wb-error" role="alert">{{ error }}</p>
+    <SimilarCaseDialog v-if="showSimilar" :origin="model.id" :teacher="teacher" :library="libraryPath" @close="showSimilar = false" />
 
-    <ReasoningEditor
+    <AnnotationWorkbench
       v-if="ready"
       v-model="model.standard"
       :body="model.body"
-      mode="FULL_GRAPH"
       readonly
-      columns
       :layout-preset="layoutPreset"
     />
     <div v-else-if="!busy && !error" class="material-empty-wrap">
@@ -328,13 +305,11 @@ async function openGold() {
           </el-form>
         </section>
 
-        <ReasoningEditor
+        <AnnotationWorkbench
           v-if="model.body"
           v-model="model.standard"
           :body="model.body"
-          mode="FULL_GRAPH"
-          :readonly="false"
-          :columns="false"
+          style="height:clamp(560px,75vh,900px);flex:none"
         />
       </div>
     </div>
@@ -611,6 +586,6 @@ async function openGold() {
   .mf-wb-badge { display: none; }
   .annotate-page :deep(.el-button) { padding-inline: 10px; }
   .mf-mode-switch { max-width: 100%; flex-wrap: wrap; }
-  .mf-mode-btn { padding-inline: 6px; }
+  :deep(.mf-mode-btn) { padding-inline: 6px; }
 }
 </style>

@@ -33,7 +33,7 @@
           <button
             type="button"
             class="ge-bar-btn"
-            title="保留当前节点位置，一键将所有未锁定连线规整为正交或直线"
+            title="保留节点位置，将未锁定的连线调整为正交线或直线"
             @click="tidyAllEdges"
           >
             ⇼ 规整连线
@@ -253,7 +253,7 @@
                 :disabled="selectedNode.data?.locked"
                 @change="applyNodeForm"
               />
-              <span v-if="selectedNode.data?.tag" class="tonal-tag ge-prop-tag-pill" :class="tagTone(selectedNode.data.tag)">{{ selectedNode.data.tag }}</span>
+              <span v-if="selectedNode.data?.tag" class="tonal-tag ge-prop-tag-pill" :class="tagTone(selectedNode.data.tag)" :style="annotationStyle(selectedNode.data.tag, graphLabels)">{{ selectedNode.data.tag }}</span>
             </template>
 
             <span class="ge-ctx-sep" />
@@ -350,7 +350,7 @@
         >
           <el-checkbox :label="item.propId">
             <span class="prop-picker-id">{{ item.propId }}</span>
-            <span class="tonal-tag" :class="tagTone(item.tag)">{{ item.tag || '未标类型' }}</span>
+            <span class="tonal-tag" :class="tagTone(item.tag)" :style="annotationStyle(item.tag, graphLabels)">{{ item.tag || '未标类型' }}</span>
             <span class="prop-picker-text">{{ item.textPreview }}</span>
             <span v-if="item.instanceCount" class="tonal-tag tone-neutral">画布已有 {{ item.instanceCount }}</span>
           </el-checkbox>
@@ -367,7 +367,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { annotationStyle, annotationLabels } from '../utils/annotationColors'
+import { computed, onMounted, provide, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
@@ -392,6 +393,7 @@ const router = useRouter()
 const isArbitration = computed(() => isArbitrationMode(route.query))
 const props = defineProps({
   embedded: { type: Boolean, default: false },
+  guide: Object,
   initialDocumentTitle: { type: String, default: '' },
   initialPropositions: { type: Array, default: () => [] },
   initialRelations: { type: Array, default: () => [] },
@@ -402,6 +404,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'saved'])
 
+const loadedGuide = ref(null)
+const graphLabels = computed(() => annotationLabels(props.guide || loadedGuide.value))
+provide('graphAnnotationLabels', graphLabels)
 const loaded = ref(false)
 const saving = ref(false)
 const dirty = ref(false)
@@ -464,7 +469,7 @@ const tools = [
 
 const relTypes = [
   { id: 'S', label: '支持' },
-  { id: 'A', label: '反对' },
+  { id: 'A', label: '反驳' },
   { id: 'M', label: '涵摄' },
   { id: 'J', label: '组合' },
   { id: 'I', label: '同一' }
@@ -899,6 +904,7 @@ async function load() {
 
   const { taskId, dataId } = route.params
   const data = await fetchAnnotationItem(client, taskId, dataId, route.query)
+  loadedGuide.value = data.config
   documentTitle.value = data.document?.title || ''
   propositions.value = [...(data.annotation?.propositions || [])]
   relations.value = [...(data.annotation?.relations || [])]

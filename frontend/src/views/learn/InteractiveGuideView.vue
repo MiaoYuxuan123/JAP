@@ -1,7 +1,7 @@
 <template>
   <main class="mf-page" v-loading="loading">
     <div class="mf-section-header">
-      <h1 class="mf-page-title">标注指南</h1>
+      <h1 class="mf-page-title">通用参考 · 教学说明</h1>
     </div>
 
     <!-- 五种逻辑关系图示符号速查 -->
@@ -54,7 +54,7 @@
               @click="toggleTag(row.code)"
               @keydown.enter.prevent="toggleTag(row.code)"
             >
-              <span><span class="tonal-tag" :class="tagTone(row.code)">{{ row.code }} · {{ row.name }}</span></span>
+              <span><span class="tonal-tag" :class="tagTone(row.code)" :style="annotationStyle(row.code)">{{ row.code }} · {{ row.name }}</span></span>
               <span class="tag-level">{{ row.level }}</span>
               <span>{{ row.roleLabel }}</span>
               <span class="tag-cue-cell">{{ row.cueWords }}</span>
@@ -76,6 +76,7 @@
 </template>
 
 <script setup>
+import { annotationStyle } from '../../utils/annotationColors'
 import { computed, onMounted, ref } from 'vue'
 import client from '../../api/client'
 import { tagLabels, tagTone } from '../../teaching/shared'
@@ -109,7 +110,7 @@ const relationCards = [
   { code: 'S', symbol: '● →', name: '支持关系', desc: '单一命题或组合/匹配结构为另一结论成立提供正面理由。', cues: '因此、所以、据此认定、综上' },
   { code: 'J', symbol: '⊕', name: '组合关系', desc: '多个前提缺一不可，共同合取后方能支撑结论或匹配规范。', cues: '同时、且、综合上述一二三项事实' },
   { code: 'M', symbol: '⊕ →', name: '匹配关系', desc: '本案查明事实/评价（小前提）与法律规范要件（大前提）形成涵摄对应。', cues: '符合…规定之情形、按此约定' },
-  { code: 'A', symbol: '○ →', name: '反对关系', desc: '为当事人主张或某一推理不成立提供反驳否定理由。', cues: '不能成立、本院不予采信、于法无据' },
+  { code: 'A', symbol: '○ →', name: '反驳关系', desc: '为当事人主张或某一推理不成立提供反驳否定理由。', cues: '不能成立、本院不予采信、于法无据' },
   { code: 'I', symbol: 'P1/P2', name: '同一关系', desc: '前后两个命题在语义上表达同一法律判断的重述。', cues: '亦即、换言之、综上重申' }
 ]
 

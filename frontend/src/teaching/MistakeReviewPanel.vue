@@ -1,4 +1,7 @@
 <script setup>
+import { annotationStyle, annotationLabels } from '../utils/annotationColors'
+import ReviewWorkbench from './ReviewWorkbench.vue'
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { usePendingChanges } from './usePendingChanges'
 import { useRouter } from 'vue-router'
@@ -25,9 +28,8 @@ import { tagTone } from './shared'
 import {
   ALL_RELATION_OPTIONS,
   buildReviewDeck,
-  formatTagName,
-  isDirectedRelationType,
-  toneClass
+  formatTagName as defaultTagName,
+  isDirectedRelationType
 } from './diagnosticEngine'
 
 const props = defineProps({
@@ -43,12 +45,7 @@ const props = defineProps({
 const emit = defineEmits(['review-recorded'])
 const router = useRouter()
 
-const trainModeMap = {
-  LABEL: 'ELEMENT_QUIZ',
-  RELATION: 'RELATION_PUZZLE',
-  SEGMENTATION: 'SEGMENTATION',
-  FULL_GRAPH: 'FULL_GRAPH'
-}
+import { labelFor, trainModeMap } from './taskPresentation'
 
 const topicIconMap = {
   label: Tag,
@@ -175,7 +172,7 @@ const savingReview = ref(false)
 usePendingChanges(
   computed(() => unsaved.value.size > 0),
   computed(() => savingReview.value || retrying.value),
-  '离开后，未保存的复习记录会丢失。你可以留在此页重新保存。'
+  '离开后，未保存的复习记录将丢失。'
 )
 
 // 当前题交互态
@@ -184,9 +181,20 @@ const selectedRelType = ref('')
 const selectedRelDirection = ref('') // '' | 'firstToSecond' | 'secondToFirst'（不预选，须主动判断）
 const displaySwapped = ref(false)
 const segmentRevealed = ref(false)
+const attemptText = ref('')
 const submittedCurrent = ref(false)
 const currentPassed = ref(false)
 
+const labels = computed(() => annotationLabels(currentItem.value?.guideConfig))
+const formatTagName = code => defaultTagName(code, currentItem.value?.guideConfig)
+const relationOptions = computed(() => {
+  const types = currentItem.value?.guideConfig?.relationTypes
+  if (!types?.length) return ALL_RELATION_OPTIONS
+  return types.map(t => {
+    const code = t.shortName || t.code
+    return { code, label: t.name || labelFor(code), desc: t.description || ALL_RELATION_OPTIONS.find(r => r.code === code)?.desc }
+  })
+})
 const currentItem = computed(() => sessionQueue.value[sessionIndex.value] || null)
 
 const currentOptionLetters = 'ABCDEFGHIJ'
@@ -205,6 +213,7 @@ function resetQuestionInput() {
   selectedRelDirection.value = ''
   displaySwapped.value = Math.random() < 0.5
   segmentRevealed.value = false
+  attemptText.value = ''
   submittedCurrent.value = false
   currentPassed.value = false
 }
@@ -421,6 +430,7 @@ watch(
         </button>
         <div class="mr-session-meta">
           <strong>{{ sessionTitle }}</strong>
+          <TaskGuideDialog v-if="!sessionDone && !currentItem?.practice" kind="teaching" :id="currentItem?.assignmentId" />
           <span v-if="!sessionDone" class="mr-step-counter">第 {{ sessionIndex + 1 }} / {{ sessionQueue.length }} 题</span>
         </div>
         <div v-if="!sessionDone && currentItem" class="mr-source-chip">
@@ -483,7 +493,9 @@ watch(
       </div>
 
       <!-- 单题卡片 -->
-      <article v-else-if="currentItem" class="mr-question-card">
+      <ReviewWorkbench v-else-if="currentItem" :key="currentItem.reviewKey + ':' + currentItem.latestSubmissionId"
+        :item="currentItem" :answered="submittedCurrent || segmentRevealed" @capture="attemptText = $event.text">
+      <article class="mr-question-card">
         <div class="mr-q-head">
           <span class="mr-topic-pill">{{ currentItem.categoryLabel }}</span>
           <span class="mr-q-source">来源：{{ currentItem.assignmentTitle }} · {{ currentItem.caseTitle }}</span>
@@ -519,7 +531,7 @@ watch(
               v-for="(opt, oIdx) in currentItem.drill.options"
               :key="opt.code"
               type="button"
-              class="mr-option-btn"
+              class="mr-option-btn" :style="annotationStyle(opt.code, labels)"
               :class="{
                 selected: selectedTagCode === opt.code,
                 correct: submittedCurrent && opt.code === currentItem.drill.expectedCode,
@@ -587,11 +599,11 @@ watch(
               v-for="m in displayedRelationMembers"
               :key="m.propId"
               class="mr-rel-member-card"
-              :class="toneClass(m.tag)"
+              :style="annotationStyle(m.tag, labels)"
             >
               <div class="mr-rm-head">
                 <span class="mr-rm-id">{{ m.propId }}</span>
-                <span class="mr-rm-tag">{{ m.tagLabel }}</span>
+                <span class="mr-rm-tag">{{ m.tag ? labelFor(m.tag, currentItem.guideConfig) : m.tagLabel }}</span>
               </div>
               <p class="mr-rm-text">{{ m.text }}</p>
             </div>
@@ -599,7 +611,7 @@ watch(
 
           <div class="mr-rel-types">
             <button
-              v-for="rt in ALL_RELATION_OPTIONS"
+              v-for="rt in relationOptions"
               :key="rt.code"
               type="button"
               class="mr-rel-type-btn"
@@ -658,7 +670,7 @@ watch(
               <strong>{{ currentPassed ? '推理关系判断正确' : '判断与标准图谱有差异，请核对下方微图谱' }}</strong>
             </div>
 
-            <MiniRelationGraph v-if="currentItem.miniGraph" :mini-graph="currentItem.miniGraph" />
+            <MiniRelationGraph :guide="currentItem.guideConfig" v-if="currentItem.miniGraph" :mini-graph="currentItem.miniGraph" />
             <p class="mr-fb-reason">{{ currentItem.drill.explanation }}</p>
 
             <div class="mr-q-footer">
@@ -685,13 +697,19 @@ watch(
             <blockquote v-if="currentItem.stuProp?.text" class="mr-quote-box">
               上次切分：“{{ currentItem.stuProp.text }}”
             </blockquote>
-            <p v-else class="mr-reveal-hint">请先在脑海中回想该段裁判说理应如何划分完整独立命题，再展开字级标准对照。</p>
-            <button type="button" class="mf-cta-btn" @click="segmentRevealed = true">
-              展开参考标准与字级差异
+            <label class="mr-attempt">
+              {{ currentItem.isRel ? '写下你判断的关系与方向' : '在原文中划选或输入你认为正确的片段' }}
+              <textarea v-model="attemptText" rows="2" />
+            </label>
+            <button v-if="!currentItem.isRel" type="button" class="mr-tonal-btn" @click="attemptText = '无需此要素'">无需此要素</button>
+            <button type="button" class="mf-cta-btn" :disabled="!attemptText.trim()" @click="segmentRevealed = true">
+              对照参考标准
             </button>
           </div>
 
           <div v-else class="mr-segment-revealed">
+            <p>本次作答：{{ attemptText }}</p>
+            <p v-if="currentItem.diff">以下对比展示上次提交与参考标准的差异。</p>
             <div v-if="currentItem.diff" class="mr-diff-box">
               <div class="mr-diff-legend">
                 <span class="lg-missed">绿底 = 漏划</span>
@@ -707,7 +725,7 @@ watch(
               <p class="mr-diff-note">{{ currentItem.conciseReason }}</p>
             </div>
 
-            <MiniRelationGraph v-else-if="currentItem.miniGraph" :mini-graph="currentItem.miniGraph" />
+            <MiniRelationGraph :guide="currentItem.guideConfig" v-else-if="currentItem.miniGraph" :mini-graph="currentItem.miniGraph" />
 
             <blockquote v-else class="mr-quote-box">
               {{ currentItem.preview }}
@@ -743,6 +761,7 @@ watch(
           </div>
         </template>
       </article>
+      </ReviewWorkbench>
     </section>
 
     <!-- ==================== 视图 A：错题复习主页 ==================== -->
@@ -866,7 +885,7 @@ watch(
           <BookOpenCheck v-else :size="26" aria-hidden="true" />
           <div>
             <h2>{{ correctedGroups.length ? '错题已全部订正' : '暂无待复习错题' }}</h2>
-            <p>{{ correctedGroups.length ? `以下 ${correctedGroups.length} 个案例的最新作答均无错题。` : '提交后有错题时，会自动收录到这里。' }}</p>
+            <p>{{ correctedGroups.length ? `以下 ${correctedGroups.length} 个案例的最新作答均无错题。` : '暂无错题。' }}</p>
           </div>
         </div>
         <RouterLink class="mf-cta-btn" to="/learning/cases">
@@ -954,6 +973,7 @@ watch(
               <span v-if="cg.reviewPassedCount === cg.pendingCount" class="mr-pass-badge">已复习通过</span>
             </div>
             <h4>{{ cg.caseTitle }}</h4>
+            <span class="mr-case-sub">{{ [...new Set(cg.items.map(i => i.categoryLabel))].join(' · ') }}</span>
             <p class="mr-case-sub">
               待复习 <b>{{ Math.max(0, cg.pendingCount - cg.reviewPassedCount) }}</b> 题 · 已通过 <b>{{ cg.reviewPassedCount }}</b> / {{ cg.pendingCount }}
             </p>
@@ -1425,16 +1445,12 @@ watch(
 
 /* 按案例列表 */
 .mr-case-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  border-top: 1px solid #dadce0;
 }
-
 .mr-case-card {
-  background: #ffffff;
-  border: 1px solid #dadce0;
-  border-radius: 16px;
-  padding: 18px 22px;
+  background: #fff;
+  border-bottom: 1px solid #dadce0;
+  padding: 10px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1518,8 +1534,10 @@ watch(
 }
 
 /* ==================== 单题重练工作台 ==================== */
+.mr-attempt { display:grid; gap:8px; margin:12px 0; }
+.mr-attempt textarea { padding:10px; font:inherit; border:1px solid #aebacc; resize:vertical; }
 .mr-session-shell {
-  max-width: 880px;
+  max-width: 100%;
   width: 100%;
   margin: 0 auto;
   display: flex;
@@ -1724,7 +1742,8 @@ watch(
   flex-shrink: 0;
 }
 
-.mr-option-btn.selected .mr-opt-letter { background: #1a73e8; color: #fff; }
+.mr-option-btn .mr-opt-letter { background:var(--tone-bg); color:var(--tone-fg); }
+.mr-option-btn.selected .mr-opt-letter { background: var(--tone-fg); color: #fff; }
 .mr-option-btn.correct .mr-opt-letter { background: #1e8e3e; color: #fff; }
 .mr-option-btn.wrong .mr-opt-letter { background: #d93025; color: #fff; }
 
@@ -1765,9 +1784,7 @@ watch(
   border-left: 4px solid #1a73e8;
 }
 
-.mr-rel-member-card.tone-sf { border-left-color: #1e8e3e; background: #f5fbf6; }
-.mr-rel-member-card.tone-sm { border-left-color: #b06000; background: #fffaf0; }
-.mr-rel-member-card.tone-gf { border-left-color: #8430ce; background: #faf6fe; }
+.mr-rel-member-card { border-left-color:var(--tone-fg); background:var(--tone-bg); }
 
 .mr-rm-head {
   display: flex;
@@ -1779,8 +1796,8 @@ watch(
 .mr-rm-id {
   padding: 1px 8px;
   border-radius: 999px;
-  background: #e8f0fe;
-  color: #174ea6;
+  background: var(--tone-fg);
+  color: white;
   font-size: 12px;
   font-weight: 700;
 }
@@ -1788,7 +1805,7 @@ watch(
 .mr-rm-tag {
   font-size: 12px;
   font-weight: 600;
-  color: #5f6368;
+  color: var(--tone-fg);
 }
 
 .mr-rm-text {

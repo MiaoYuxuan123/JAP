@@ -1,5 +1,5 @@
 <template>
-  <div v-if="data" class="segment-page" :class="{ 'has-reject-alert': rejectReason }">
+  <div v-if="data" class="segment-page">
     <header class="segment-topbar">
       <div class="segment-brand">
         <el-button class="annotate-back-btn" @click="isArbitration ? cancelArbitration() : goBack()">
@@ -7,6 +7,7 @@
         </el-button>
         <span class="mf-wb-badge">{{ isArbitration ? '统一切割修订' : '文本要素切割' }}</span>
         <strong>{{ data.document.title }}</strong>
+          <TaskGuideDialog kind="research" :id="route.params.taskId" />
       </div>
       <div class="segment-actions">
         <template v-if="isArbitration">
@@ -30,45 +31,26 @@
       @close="rejectAlertVisible = false"
     />
 
-    <main class="segment-workbench">
-      <aside class="segment-panel segment-list-panel">
-        <div class="segment-heading"><h3>要素列表</h3><el-tag>{{ propositions.length }}</el-tag></div>
-        <div class="segment-list">
-          <div v-for="p in propositions" :key="p.propId" class="segment-list-row" @click="focusProposition(p)">
-            <strong>{{ p.propId }}</strong>
-            <el-tooltip :content="p.text" placement="top"><span>{{ p.text }}</span></el-tooltip>
-            <el-button v-if="!readonly" link type="danger" @click.stop="removeProposition(p)">删除</el-button>
-          </div>
-          <el-empty v-if="!propositions.length" description="暂无要素" :image-size="70" />
-        </div>
-      </aside>
-
-      <section class="segment-panel segment-source-panel">
-        <div class="segment-heading">
-          <div><h3>原文切分区</h3></div>
-          <div><el-button :disabled="readonly" @click="undo">撤回</el-button><el-button :disabled="readonly" @click="redo">重做</el-button></div>
-        </div>
-        <el-alert v-if="submitted && !isArbitration" title="文本切割已提交，正在等待其他标注者和裁定者处理" type="success" :closable="false" />
-        <div ref="sourceTextEl" class="segment-source" :class="{ readonly }" @mouseup="handleSelection" v-html="markedHtml"></div>
-      </section>
-    </main>
+    <el-alert v-if="readonly" title="文本切割已提交，正在等待其他标注者和裁定者处理" type="success" :closable="false" />
+    <AnnotationWorkbench v-model="answer" segmentation :readonly="!!readonly" :body="data.document.content" />
   </div>
 </template>
 
 <script setup>
+import { useNoticesStore } from '../stores/notices'
+const notices = useNoticesStore()
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
-import { selectionSpanFromSourceElement } from '../utils/reviewHelpers'
+import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 
 const route = useRoute()
 const router = useRouter()
 const data = ref(null)
-const propositions = ref([])
-const history = ref([])
-const redoStack = ref([])
-const sourceTextEl = ref(null)
+const answer = ref({ propositions: [], relations: [] })
+const propositions = computed(() => answer.value.propositions)
 const saving = ref(false)
 const rejectAlertVisible = ref(true)
 const isArbitration = computed(() => route.query.mode === 'segmentation-arbitration')
@@ -82,68 +64,6 @@ const rejectReason = computed(() => {
 watch(rejectReason, (reason) => {
   if (reason) rejectAlertVisible.value = true
 })
-
-const markedHtml = computed(() => {
-  const text = data.value?.document?.content || ''
-  let html = ''
-  let cursor = 0
-  for (const p of [...propositions.value].sort((a, b) => a.startPos - b.startPos)) {
-    html += escapeHtml(text.slice(cursor, p.startPos))
-    html += `<mark class="segment-id annotation-mark" data-prop-id="${p.propId}">${p.propId}</mark><span class="segment-mark annotation-highlight" data-prop-id="${p.propId}">${escapeHtml(text.slice(p.startPos, p.endPos))}</span>`
-    cursor = p.endPos
-  }
-  return html + escapeHtml(text.slice(cursor))
-})
-
-function escapeHtml(value) {
-  return String(value)
-    .replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
-    .replace(/\n/g, '<br>')
-}
-
-function snapshot() { history.value.push(JSON.stringify(propositions.value)); redoStack.value = [] }
-function normalize() {
-  propositions.value = [...propositions.value].sort((a, b) => a.startPos - b.startPos).map((p, i) => ({ ...p, propId: `P${i + 1}`, sequenceNo: i + 1, tag: '' }))
-}
-function overlaps(start, end) { return propositions.value.some((p) => Math.max(start, p.startPos) < Math.min(end, p.endPos)) }
-
-function handleSelection(event) {
-  if (readonly.value) return
-  const span = selectionSpanFromSourceElement(event.currentTarget, data.value.document.content || '')
-  if (!span) return
-  if (overlaps(span.start, span.end)) {
-    ElMessage.warning('该范围与已有要素重叠')
-    window.getSelection()?.removeAllRanges()
-    return
-  }
-  snapshot()
-  propositions.value.push({ propId: '', sequenceNo: 0, startPos: span.start, endPos: span.end, text: span.text, tag: '' })
-  normalize()
-  window.getSelection()?.removeAllRanges()
-}
-
-function removeProposition(prop) {
-  if (readonly.value) return
-  snapshot()
-  propositions.value = propositions.value.filter((p) => p.propId !== prop.propId)
-  normalize()
-}
-function undo() {
-  if (readonly.value || !history.value.length) return
-  redoStack.value.push(JSON.stringify(propositions.value))
-  propositions.value = JSON.parse(history.value.pop())
-}
-function redo() {
-  if (readonly.value || !redoStack.value.length) return
-  history.value.push(JSON.stringify(propositions.value))
-  propositions.value = JSON.parse(redoStack.value.pop())
-}
-function focusProposition(prop) {
-  const target = sourceTextEl.value?.querySelector(`[data-prop-id="${prop.propId}"].segment-mark`)
-  target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  target?.classList.add('locating')
-  setTimeout(() => target?.classList.remove('locating'), 1400)
-}
 
 async function save(isDraft) {
   if (!isDraft && !propositions.value.length) return ElMessage.warning('请先完成文本切割')
@@ -213,9 +133,7 @@ async function loadArbitration() {
     document: doc.document,
     segmentation: { propositions: clonePropositions(source?.propositions), draft: true }
   }
-  propositions.value = clonePropositions(source?.propositions)
-  history.value = []
-  redoStack.value = []
+  answer.value = { propositions: data.value.segmentation.propositions, relations: [] }
 }
 
 async function load() {
@@ -224,31 +142,15 @@ async function load() {
     return
   }
   data.value = await client.get(`/segmentations/tasks/${route.params.taskId}/items/${route.params.dataId}`)
-  propositions.value = [...(data.value.segmentation?.propositions || [])]
+  notices.viewDocument(route.params.taskId, route.params.dataId)
+  answer.value = { propositions: data.value.segmentation?.propositions || [], relations: [] }
 }
 onMounted(load)
 </script>
 
 <style scoped>
-.segment-page{min-height:100vh;background:#f5f8fd;color:#101d43}
+.segment-page{height:100dvh;display:flex;flex-direction:column;background:#f5f8fd;color:#101d43}
 .segment-topbar{height:60px;background:rgba(255,255,255,0.96);backdrop-filter:blur(10px);border-bottom:1px solid #dde6f3;display:flex;align-items:center;justify-content:space-between;padding:0 24px;box-shadow:0 1px 3px rgba(16,29,67,0.04)}
-.segment-brand,.segment-actions,.segment-heading{display:flex;align-items:center;gap:12px}
+.segment-brand,.segment-actions{display:flex;align-items:center;gap:12px}
 .segment-brand strong{font-size:15.5px;color:#101d43;font-family:var(--font-display)}
-.segment-workbench{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:16px;height:calc(100vh - 60px);box-sizing:border-box}
-.segment-page.has-reject-alert .segment-workbench{height:calc(100vh - 126px)}
-.segment-panel{background:#ffffff;border:1px solid #dde6f3;border-radius:14px;padding:18px 20px;min-height:0;box-shadow:0 4px 14px rgba(16,29,67,0.04)}
-.segment-list-panel,.segment-source-panel{display:flex;flex-direction:column}
-.segment-heading{justify-content:space-between}
-.segment-heading h3{margin:0;color:#101d43}
-.segment-list{overflow:auto;margin-top:12px}
-.segment-list-row{display:grid;grid-template-columns:46px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid #edf2fa;border-radius:8px;cursor:pointer;transition:background 0.14s ease}
-.segment-list-row:hover{background:#f2f7ff}
-.segment-list-row strong{color:#175cd3;font-size:13px}
-.segment-list-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.segment-source{margin-top:14px;padding:26px 28px;overflow:auto;flex:1;border:1px solid #dbe6f6;background:#f9fbff;border-radius:12px;font-size:17px;line-height:2.05;user-select:text;color:#101d43}
-.segment-source.readonly{cursor:default}
-.segment-source :deep(.segment-id){margin-right:5px;padding:1px 7px;background:#64748b;color:#fff;font-weight:700;font-size:0.76em}
-.segment-source :deep(.segment-mark){background:#e2e8f0;border-bottom:0;padding:1px 4px}
-.segment-source :deep(.segment-mark.locating){background:#fef3c7;box-shadow:0 0 0 2px rgba(240,180,41,.36)}
-@media(max-width:900px){.segment-workbench{grid-template-columns:1fr;height:auto}.segment-list-panel{max-height:320px}.segment-source{min-height:480px}}
 </style>

@@ -3,12 +3,13 @@
     <section class="mf-task-banner">
       <div class="mf-task-banner-left">
         <button type="button" class="mf-ghost-btn back-pill" @click="$router.push('/tasks')">
-          ← 返回我的科研列表
+          ← 返回科研标注列表
         </button>
         <div class="mf-task-head">
           <h1 class="mf-hub-title" style="padding-left: 0; font-size: 22px">
             {{ detail.summary.taskName }}
           </h1>
+          <TaskGuideDialog kind="research" :id="route.params.id" />
         </div>
         <p v-if="detail.summary.description" class="banner-desc">
           {{ detail.summary.description }}
@@ -107,7 +108,9 @@
               已存草稿
             </span>
           </div>
-          <h3 class="mf-doc-title">{{ row.title }}</h3>
+          <h3 class="mf-doc-title">
+            {{ row.title }}
+          </h3>
         </div>
 
         <div class="doc-progress-slot">
@@ -187,6 +190,9 @@
 </template>
 
 <script setup>
+import { useNoticesStore } from '../stores/notices'
+const notices = useNoticesStore()
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElLoading, ElMessage, ElMessageBox } from 'element-plus'
@@ -521,6 +527,7 @@ async function load() {
     client.get(`/reviews/${id}`)
   ])
   detail.value = detailData
+  notices.viewTask('research', id)
   review.value = reviewData
   segmentationReview.value = null
   if (detailData?.summary?.workflowVersion >= 2 && detailData?.reviewers?.some((reviewer) => reviewer.id === auth.user?.id)) {

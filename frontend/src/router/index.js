@@ -43,7 +43,10 @@ const routes = [
   { path: '/learn/workbench/:caseCode', component: () => import('../views/learn/ReasoningWorkbenchView.vue'), meta: { immersive: true } },
   { path: '/learn/report/:attemptId', component: () => import('../teaching/SubmissionView.vue'), meta: { fullscreen: true } },
   { path: '/learn/profile', redirect: '/account' },
-  { path: '/learn/guide', component: () => import('../views/learn/InteractiveGuideView.vue') },
+  { path: '/learn/guide', redirect: () => {
+    const user = useAuthStore().user
+    return user?.role === 'admin' ? '/configs' : user?.canCreateTask ? '/teaching/tasks' : '/learning/tasks'
+  } },
   { path: '/teach', redirect: () => getDefaultRoute(useAuthStore()) },
 
   // === 独立模块：多人协同标注 / 裁定 / 后台资源维护 ===

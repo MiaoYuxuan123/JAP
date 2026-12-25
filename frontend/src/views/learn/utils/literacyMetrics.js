@@ -2,9 +2,8 @@ import { modeLabels, relationLabels, tagLabels } from '../../../teaching/shared'
 
 export const TRAINING_MODE_LABELS = {
   ...modeLabels,
-  ELEMENT_QUIZ: '要素定性',
-  RELATION_PUZZLE: '逻辑拼图',
-  FULL_GRAPH: '综合解构',
+  ELEMENT_QUIZ: modeLabels.LABEL,
+  RELATION_PUZZLE: modeLabels.RELATION,
   XRAY: '说理透视'
 }
 

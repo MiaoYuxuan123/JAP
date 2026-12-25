@@ -104,6 +104,7 @@ public class SegmentationReviewService {
         upsert(taskId, td.getId(), reviewerId, annotationId, annotatorId, true);
         reconcileAnnotations(taskId, td);
         stageSyncService.afterSegmentationConfirmed(taskId, td.getId());
+        messageService.reviewHandled(reviewerId, taskId, td.getId());
     }
 
     @Transactional
@@ -142,6 +143,7 @@ public class SegmentationReviewService {
         snapshotMapper.update(snap);
         reconcileAnnotations(taskId, td);
         stageSyncService.afterSegmentationConfirmed(taskId, td.getId());
+        messageService.reviewHandled(reviewerId, taskId, td.getId());
     }
 
     @Transactional
@@ -213,11 +215,12 @@ public class SegmentationReviewService {
         }
         TaskItem task = requireReviewer(taskId, request);
         TaskDocument td = taskDocumentResolver.requireTaskDocument(taskId, dataId);
-        requireAssignedReviewer(task, td, request);
+        long reviewerId = requireAssignedReviewer(task, td, request);
         requireNotConfirmed(task, td);
         persistence.rejectSegmentation(taskId, td.getId(), annotatorId, reason);
 
         stageSyncService.afterSegmentationRejected(taskId, td.getId());
+        messageService.reviewHandled(reviewerId, taskId, td.getId());
 
         String docTitle = taskDocumentResolver.toDocumentItem(td).title;
         messageService.send(annotatorId, "ARBITRATION", "文本切割不予采纳",

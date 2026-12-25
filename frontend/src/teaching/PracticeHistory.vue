@@ -74,7 +74,7 @@ function open(row) {
         layout="prev, pager, next" @current-change="changePage" />
     </template>
     <div v-else-if="!busy" class="teaching-empty">
-      暂无练习记录。提交自主练习后，可以在这里查看每次的批改报告。
+      暂无练习记录。
       <el-button type="primary" link @click="$emit('browse')">浏览案例</el-button>
     </div>
   </section>

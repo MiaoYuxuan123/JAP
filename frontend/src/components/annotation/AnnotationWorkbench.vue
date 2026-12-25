@@ -1,0 +1,176 @@
+<script setup>
+import { computed, ref, watch, toRaw, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAnnotationEditor } from '../../composables/useAnnotationEditor'
+import { annotationStyle } from '../../utils/annotationColors'
+import { dependents } from '../../utils/annotationEdits'
+import { selectedPropositionIds } from '../../utils/reviewHelpers'
+import { mergeDocumentWithAnnotation } from '../../utils/graphDocument'
+import { tagLabels, relationLabels, tagTone } from '../../teaching/shared'
+import WorkbenchLayout from '../WorkbenchLayout.vue'
+import ElementList from './ElementList.vue'
+import SourceText from './SourceText.vue'
+import GraphPanel from './GraphPanel.vue'
+import PanelActions from './PanelActions.vue'
+import RelationBuilder from './RelationBuilder.vue'
+
+defineOptions({ inheritAttrs:false })
+const props = defineProps({
+  initialSelection:String, allowCapture:Boolean, modelValue:Object, body:String, guide:Object, readonly:Boolean, locked:Boolean, relationsOnly:Boolean, layoutPreset:String,
+  saveStatus:String, saving:Boolean, canSave:Boolean, segmentation:Boolean
+})
+const emit = defineEmits(['update:modelValue','save','select','capture'])
+const { state, dispatch, undo, redo, canUndo, canRedo, reset } = useAnnotationEditor({
+  initial:props.modelValue, permissions:()=>props, guide:()=>props.guide
+})
+const menu = ref(null)
+const layoutRef = ref(null)
+const builder = ref(null)
+const focusRequest = ref(0)
+const merging = ref(false)
+const selected = computed(()=>state.value.selectedId)
+const selectedProp = computed(() => state.value.propositions.find(p => p.propId === selected.value))
+function choices(items, fallback) {
+  return items?.length ? items.map(t=>({...t,code:t.shortName || t.code})) :
+    Object.entries(fallback).map(([code,name])=>({code,name}))
+}
+const labels = computed(()=>choices(props.guide?.primaryTags?.length
+  ? [...props.guide.primaryTags,...(props.guide.secondaryTags || [])] : null, tagLabels))
+const legend = computed(()=>labels.value.filter(t=>!t.parentTag && (props.guide?.primaryTags?.length || !t.code.includes('-'))))
+const types = computed(()=>choices(props.guide?.relationTypes,relationLabels))
+const members = computed(() => selectedPropositionIds(selected.value, state.value.relations))
+function select(id) {
+  state.value = { ...state.value, selectedId:id }
+  if (state.value.relations.some(r=>r.relId===id)) focusRequest.value++
+  emit('select',id)
+}
+onMounted(() => { if (props.initialSelection) select(props.initialSelection) })
+watch(()=>props.initialSelection, id => select(id || ''))
+watch(()=>props.modelValue,value=>{
+  if (toRaw(value?.propositions) !== toRaw(state.value.propositions) || toRaw(value?.relations) !== toRaw(state.value.relations)) {
+    reset(value)
+    menu.value = null
+    builder.value?.edit()
+  } else if (value?.graphLayout !== state.value.graphLayout) {
+    state.value = {...state.value, graphLayout:value?.graphLayout}
+  }
+})
+function publish() {
+  const { propositions,relations,graphLayout } = state.value
+  emit('update:modelValue',{ ...props.modelValue, propositions, relations, graphLayout })
+  select(selected.value)
+  menu.value = null
+  builder.value?.edit()
+}
+async function change(command) {
+  if (props.readonly || merging.value) return
+  try {
+    if (command === 'undo') undo()
+    else if (command === 'redo') redo()
+    else {
+      dispatch(command)
+      const snapshot = state.value
+      if (snapshot.graphLayout?.version===2 && command.kind!=='layout' && command.kind!=='tag') {
+        merging.value = true
+        try {
+          const layout = await mergeDocumentWithAnnotation(snapshot.graphLayout,snapshot.propositions,snapshot.relations)
+          if (snapshot.propositions !== state.value.propositions) return
+          state.value = {...state.value,graphLayout:layout}
+        } catch(error) {
+          undo()
+          throw error
+        } finally { merging.value = false }
+      }
+    }
+    publish()
+  } catch(error) { ElMessage.warning(error.message) }
+}
+async function remove(id) {
+  const ids = [...dependents(state.value.relations,id)]
+  try {
+    await ElMessageBox.confirm('将删除 '+ids.join('、')+'。确认继续？','删除标注',{type:'warning',confirmButtonText:'删除',cancelButtonText:'取消'})
+    change({kind:'remove',id})
+  } catch { /* cancelled */ }
+}
+function openMenu(command,event) {
+  const point = event.changedTouches?.[0] || event
+  const x = Math.max(8,Math.min(innerWidth-338,(point.clientX || 20)-90))
+  const y = Math.max(8,Math.min(innerHeight-330,(point.clientY || 70)+10))
+  menu.value = { command,style:{left:x+'px',top:y+'px'} }
+}
+function capture(span,event) {
+  if (props.locked || props.readonly) return
+  if (state.value.propositions.some(p=>p.startPos < span.endPos && span.startPos < p.endPos)) {
+    menu.value = null
+    ElMessage.warning('所选范围与已有要素重叠')
+    return
+  }
+  openMenu({kind:'insert',...span},event)
+}
+function edit(id,event) {
+  select(id)
+  const rel = state.value.relations.find(r=>r.relId===id)
+  if (rel) {
+    layoutRef.value?.revealBuilder()
+    builder.value?.edit(rel)
+  }
+  else if (!props.relationsOnly) openMenu({kind:'tag',id},event)
+}
+function choose(tag) {
+  change({...menu.value.command,tag})
+  window.getSelection()?.removeAllRanges()
+}
+watch(()=>props.readonly,()=>{ menu.value=null })
+</script>
+<template>
+  <WorkbenchLayout v-bind="$attrs" ref="layoutRef" :segmentation="segmentation" :layout-preset="layoutPreset" :legend="segmentation ? [] : legend" :readonly="readonly"
+    :can-undo="canUndo" :can-redo="canRedo" :selected-id="selected" @undo="change('undo')" @redo="change('redo')">
+    <template #actions>
+      <span v-if="locked">{{ relationsOnly ? '命题与标签已锁定' : '切分已锁定' }}</span>
+      <span v-if="selected" class="material-focus-pill" :style="annotationStyle(selectedProp?.tag, labels)">{{ selected }}</span>
+      <button v-if="selected" @click="select('')">清除高亮</button>
+      <template v-if="canSave && !readonly">
+        <span role="status">{{ saveStatus }}</span>
+        <button :disabled="saving || merging" @click="$emit('save')">{{ saveStatus?.includes('失败') ? '重试保存' : '立即保存' }}</button>
+      </template>
+    </template>
+    <template #elements="panel">
+      <ElementList v-bind="panel" :propositions="state.propositions" :relations="state.relations" :body="body"
+        :selected-id="selected" :member-ids="members" :legend="labels" :types="types" :readonly="readonly" :locked="locked"
+        :segmentation="segmentation" @select="select" @edit="edit" @remove="remove"
+        @move="(id,to)=>change({kind:'move',id,to})" />
+    </template>
+    <template #document="{ visible }">
+      <div v-show="visible.source" class="source-heading"><strong>原文</strong><PanelActions panel="source" /></div>
+      <SourceText v-show="visible.source" :body="body" :propositions="state.propositions" :selected-id="selected" :member-ids="members" :legend="labels"
+        :readonly="(readonly || locked) && !allowCapture" @select="select"
+        @capture="(span,event) => allowCapture ? emit('capture',span) : capture(span,event)" />
+      <RelationBuilder v-if="!readonly && !segmentation" v-show="visible.builder" :expanded="!visible.source" ref="builder" :types="types" :propositions="state.propositions"
+        :relations="state.relations" @save="change"/>
+    </template>
+    <template v-if="!segmentation" #graph>
+      <GraphPanel :propositions="state.propositions" :relations="state.relations" :layout="state.graphLayout" :legend="labels"
+        :legacy-positions="modelValue.graphPositions" :readonly="readonly" :selected-id="selected"
+        :focus-request="focusRequest" @select="select" @layout="change({kind:'layout',layout:$event})"><slot name="graph-actions"/></GraphPanel>
+    </template>
+  </WorkbenchLayout>
+  <div v-if="menu && !readonly" class="menu-shade" @pointerdown.self="menu=null" @keydown.esc="menu=null">
+    <div class="annotation-menu" role="dialog" aria-label="选择要素标签" :style="menu.style">
+      <strong>{{ menu.command.text || menu.command.id }}</strong>
+      <template v-if="!segmentation">
+        <button v-for="item in labels" :key="item.code" :class="tagTone(item.code)" :style="annotationStyle(item.code,labels)" @click="choose(item.code)">{{ item.code }} · {{ item.name }}</button>
+      </template>
+      <button @click="choose('')">{{ segmentation ? '确认提取' : '暂不定性' }}</button>
+      <button @click="menu=null">取消</button>
+    </div>
+  </div>
+</template>
+<style scoped>
+.source-heading{display:flex;align-items:center;padding:5px 12px;border-bottom:1px solid #dce3ec;font-size:14px;color:#24364e}
+.menu-shade{position:fixed;inset:0;z-index:2001}
+.annotation-menu{position:absolute;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(330px,calc(100vw - 16px));gap:6px;max-height:min(310px,90vh);overflow:auto;border:1px solid #ccd6e5;background:white;box-shadow:0 5px 20px #18345630;border-radius:8px;padding:12px}
+.annotation-menu strong{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.annotation-menu button{padding:8px 4px;border:none;border-radius:4px;cursor:pointer;background:var(--tone-bg,#f0f4fa);color:var(--tone-fg,#234267)}
+.annotation-menu button:hover{outline:1px solid}
+.material-focus-pill{color:var(--tone-fg);background:var(--tone-bg);padding:3px 7px;border-radius:4px;font-weight:700}
+</style>

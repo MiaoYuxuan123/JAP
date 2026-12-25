@@ -1,11 +1,13 @@
 <template>
   <div
     class="ag-prop-node"
-    :class="{
+    :style="{ '--prop-color': color }"
+    :class="[data.tone,{
+      'ag-prop-node--colored': Boolean(color),
       'ag-prop-node--highlighted': selected || data.highlighted,
       'ag-prop-node--editable': data.editable,
       'ag-prop-node--locked': data.locked
-    }"
+    }]"
   >
     <span v-if="data.locked" class="ag-lock-badge">锁</span>
     <span class="ag-prop-label">{{ data.label }}</span>
@@ -26,12 +28,17 @@
 </template>
 
 <script setup>
+import { computed, inject } from 'vue'
+import { annotationColor } from '../../utils/annotationColors'
 import { Handle, Position } from '@vue-flow/core'
 
 const props = defineProps({
   data: { type: Object, default: () => ({}) },
   selected: { type: Boolean, default: false }
 })
+
+const labels = inject('graphAnnotationLabels', null)
+const color = computed(() => props.data.color || (props.data.tag ? annotationColor(props.data.tag, labels?.value) : undefined))
 
 function onHandleClick(handleId) {
   if (!props.data.showHandles || !props.data.onHandlePick) return
@@ -69,6 +76,12 @@ const handles = [
   position: relative;
 }
 
+.ag-prop-node[class*="tone-"]:not(.ag-prop-node--highlighted):not(.ag-prop-node--locked) {
+  border-color: var(--prop-color,var(--tone-fg));
+  color: var(--prop-color,var(--tone-fg));
+  background: var(--tone-bg);
+}
+
 .ag-prop-node--editable {
   pointer-events: all;
   cursor: grab;
@@ -102,6 +115,16 @@ const handles = [
   border-color: #1769f5;
   background: #eff6ff;
   box-shadow: 0 0 0 4px rgba(99, 102, 241, .16), 0 0 0 8px rgba(23, 105, 245, .2);
+}
+
+.ag-prop-node.ag-prop-node--colored {
+  border-color: var(--prop-color);
+  color: color-mix(in srgb, var(--prop-color) 80%, black);
+  background: color-mix(in srgb, var(--prop-color) 17%, white);
+}
+.ag-prop-node.ag-prop-node--highlighted.ag-prop-node--colored {
+  background: color-mix(in srgb, var(--prop-color) 30%, white);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--prop-color) 28%, transparent);
 }
 
 .ag-lock-badge {

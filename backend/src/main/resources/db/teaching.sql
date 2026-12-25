@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS teaching_assignment (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, owner_id BIGINT NOT NULL, class_id BIGINT NOT NULL,
  material_id BIGINT NOT NULL, title VARCHAR(255) NOT NULL, description LONGTEXT,
  mode VARCHAR(32) NOT NULL, deadline TIMESTAMP NULL, allow_retry INT NOT NULL,
+ guide_version_id BIGINT NULL, guide_snapshot_json LONGTEXT NULL, guide_attachment_key VARCHAR(36) NULL,
  snapshot_json LONGTEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS teaching_assignment_case (

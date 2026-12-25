@@ -6,6 +6,7 @@
         <span class="detail-doc-pill">共 {{ detail?.summary?.documentCount || 0 }} 篇文书</span>
       </div>
       <h3 class="detail-title">{{ detail?.summary?.taskName || '未命名任务' }}</h3>
+      <TaskGuideDialog kind="research" :id="detail?.summary?.taskId" />
       <p v-if="detail?.summary?.description" class="detail-desc">
         {{ detail.summary.description }}
       </p>
@@ -36,25 +37,17 @@
 
       <label>标注指南</label>
       <div class="field-value config-row">
-        <span>{{ detail?.configSnapshot?.versionName || '标准标注指南' }}</span>
-        <el-button
-          v-if="detail?.configSnapshot?.id"
-          link
-          type="primary"
-          size="small"
-          @click="openConfigView"
-        >
-          查看标注指南详情 →
-        </el-button>
+        <span>{{ detail?.configSnapshot?.versionName || '未指定指南' }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { buildGuideViewRoute } from '../../utils/navigationReturn'
+import { useNoticesStore } from '../../stores/notices'
+const notices = useNoticesStore()
+import TaskGuideDialog from './TaskGuideDialog.vue'
+import { computed, watch } from 'vue'
 import { stageLabel } from '../../utils/taskRows'
 import { formatShortDeadline } from '../../utils/taskDeadline'
 
@@ -65,7 +58,9 @@ const props = defineProps({
   returnRowKey: { type: [String, null], default: null }
 })
 
-const router = useRouter()
+watch(() => props.detail?.summary?.taskId, id => {
+  if (id) notices.viewTask('research', id)
+}, { immediate: true })
 
 const annotatorNames = computed(() =>
   (props.detail?.annotators || []).map((u) => u.realName).join('、') || '—'
@@ -100,17 +95,6 @@ const isExpired = computed(() => {
   const d = props.detail?.summary?.deadline
   return Boolean(d && new Date(d) < new Date() && props.detail?.summary?.status !== '可导出')
 })
-
-function openConfigView() {
-  const configId = props.detail?.configSnapshot?.id
-  const taskId = props.detail?.summary?.taskId
-  if (!configId) return
-  router.push(buildGuideViewRoute(configId, {
-    returnPath: '/tasks',
-    taskId,
-    rowKey: props.returnRowKey
-  }))
-}
 </script>
 
 <style scoped>

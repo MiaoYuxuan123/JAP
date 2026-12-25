@@ -50,6 +50,8 @@ import { layoutArgumentGraphWithElk } from '../utils/argumentGraphElkLayout'
 import { applyLayoutOverride, EMPTY_LAYOUT } from '../utils/graphLayoutOverride'
 import { updateEdgesAfterNodeMove, decorateEdgeEndpointShapes, rebuildEdgePaths, savedGraphDocumentForDisplay } from '../utils/graphDocument'
 import { highlightGraphElements } from '../utils/graphHighlight'
+import { annotationColor } from '../utils/annotationColors'
+import { tagTone } from '../teaching/shared'
 
 const emit = defineEmits(['select-prop', 'select-relation', 'update:layoutOverride'])
 function nodeProps(node) {
@@ -71,6 +73,7 @@ function onNodeClick({ node }) {
 }
 
 const props = defineProps({
+  legend: Array,
   minZoom: { type: Number, default: 0.25 },
   movable: Boolean,
   legacyPositions: { type: Object, default: null },
@@ -122,6 +125,13 @@ const hasGraphInput = computed(
 )
 
 function applyHighlight(nextNodes, nextEdges) {
+  const byId = new Map(props.propositions.map(p=>[p.propId,p]))
+  nextNodes = nextNodes.map(node=>{
+    if (node.type !== 'prop') return node
+    const p = nodeProps(node).map(id=>byId.get(id)).find(Boolean)
+    const color = annotationColor(p?.tag, props.legend)
+    return { ...node, data:{...node.data,tone:tagTone(p?.tag),color} }
+  })
   if (props.movable) {
     nextNodes = nextNodes.map(node => ({ ...node, draggable: !node.data?.locked }))
   }
@@ -216,6 +226,13 @@ function queueFit(showAll = false) {
   fitFrame = requestAnimationFrame(() => {
     fitFrame = null
     if (layouting.value || !nodes.value.length) return
+    if (!showAll && props.activePropId) {
+      const id = nodes.value.find(node=>nodeProps(node).includes(props.activePropId))?.id
+      if (id) {
+        fitView({ nodes:[id],padding:0.35,maxZoom:1.15 })
+        return
+      }
+    }
     if (!showAll && props.focusRelationRequest && (props.activeRelationId || props.activeRelationKey)) {
       const { focusNodeIds } = highlightGraphElements(
         nodes.value, edges.value, props.relations, props.propositions,
@@ -254,7 +271,7 @@ watch(
 )
 
 watch(
-  () => [props.activeRelationId, props.activeRelationKey, props.activePropId, props.memberIds.join(',')],
+  () => [props.legend, props.activeRelationId, props.activeRelationKey, props.activePropId, props.memberIds.join(',')],
   () => {
     if (!nodes.value.length) return
     applyHighlight(nodes.value, edges.value)
@@ -262,6 +279,7 @@ watch(
 )
 
 watch(() => props.focusRelationRequest, () => queueFit())
+watch(() => props.activePropId, () => queueFit())
 
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange)

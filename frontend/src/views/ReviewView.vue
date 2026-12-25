@@ -7,37 +7,10 @@
         </el-button>
         <span class="mf-wb-badge">{{ isComparePage ? '多人差异比对' : '冲突裁定台' }}</span>
         <h1>{{ currentDoc?.document?.title || '选择文书' }}</h1>
-        <el-button v-if="guideAttachmentName" size="small" type="primary" plain @click="openAttachment">
-          标注指南
-        </el-button>
+        <TaskGuideDialog kind="research" :id="route.params.taskId" />
       </div>
       <div class="review-header-right">
-        <div v-if="!isComparePage" class="mf-mode-switch" role="tablist" aria-label="裁定视图切换">
-          <button
-            type="button"
-            class="mf-mode-btn"
-            :class="{ active: reviewLayoutPreset === 'standard' }"
-            @click="applyReviewPreset('standard')"
-          >
-            完整视图
-          </button>
-          <button
-            type="button"
-            class="mf-mode-btn"
-            :class="{ active: reviewLayoutPreset === 'text' }"
-            @click="applyReviewPreset('text')"
-          >
-            专注原文
-          </button>
-          <button
-            type="button"
-            class="mf-mode-btn"
-            :class="{ active: reviewLayoutPreset === 'graph' }"
-            @click="applyReviewPreset('graph')"
-          >
-            全景图谱
-          </button>
-        </div>
+        <WorkbenchModeSwitch v-if="!isComparePage" v-model="reviewLayoutPreset" label="裁定视图切换" />
         <el-button v-if="!isComparePage" type="primary" plain @click="openComparison">多人差异比对</el-button>
         <el-select v-model="currentDocId" class="review-doc-select" placeholder="切换文书">
           <el-option
@@ -159,7 +132,7 @@
         </div>
 
         <component
-          :is="GraphCanvas"
+          :is="GraphCanvas" :legend="comparisonLegend"
           v-else-if="showGraph && GraphCanvas"
           :key="`${currentDocId}-${compareLeftKey}-left`"
           :propositions="leftComparisonData.propositions"
@@ -210,7 +183,7 @@
         </div>
 
         <component
-          :is="GraphCanvas"
+          :is="GraphCanvas" :legend="comparisonLegend"
           v-else-if="showGraph && GraphCanvas"
           :key="`${currentDocId}-${compareRightKey}-right`"
           :propositions="rightComparisonData.propositions"
@@ -222,97 +195,9 @@
     </main>
     </template>
 
-    <div v-else class="review-body review-resizable-body" :style="reviewBodyStyle">
-      <aside v-if="showReviewLists" class="review-lists review-resizable-stack">
-        <div v-if="showReviewPropositions" class="review-block" :style="reviewPropositionStyle">
-          <h3>要素列表</h3>
-          <el-table :data="activeData.propositions" size="small" stripe empty-text="暂无要素" @row-click="focusProposition">
-            <el-table-column label="序号" width="54" align="center" header-align="center">
-              <template #default="{ row }">{{ circledNo(row) }}</template>
-            </el-table-column>
-            <el-table-column prop="text" label="内容" min-width="120" align="center" header-align="center" show-overflow-tooltip />
-            <el-table-column prop="tag" label="类型" width="72" align="center" header-align="center" />
-          </el-table>
-        </div>
-
-        <div
-          v-if="showReviewPropositions && showReviewRelations"
-          class="resize-handle resize-handle--row"
-          @pointerdown="startReviewStackResize('lists', $event)"
-        ></div>
-
-        <div v-if="showReviewRelations" class="review-block review-relation-list-block">
-          <h3>关系列表</h3>
-          <el-table
-            class="review-relation-table"
-            :data="relationRows"
-            :row-class-name="relationRowClassName"
-            size="small"
-            stripe
-            empty-text="暂无关系"
-            @row-click="focusRelation"
-          >
-            <el-table-column label="序号" width="72" align="center" header-align="center">
-              <template #default="{ row }">{{ row.relId }}</template>
-            </el-table-column>
-            <el-table-column label="内容" min-width="120" align="center" header-align="center">
-              <template #default="{ row }"><code class="review-formula">{{ row.formula }}</code></template>
-            </el-table-column>
-            <el-table-column label="类型" width="58" align="center" header-align="center">
-              <template #default="{ row }">{{ row.typeText }}</template>
-            </el-table-column>
-          </el-table>
-        </div>
-      </aside>
-
-      <div
-        v-if="showReviewLists && showReviewMain"
-        class="resize-handle resize-handle--column review-column-resize"
-        @pointerdown="startReviewColumnResize"
-      ></div>
-
-      <main
-        v-if="showReviewMain"
-        class="review-main review-resizable-main"
-        :class="{ 'graph-collapsed': !showReviewGraph }"
-        :style="reviewMainStyle"
-      >
-        <div v-if="showReviewText" class="review-block review-text-block">
-          <div class="review-text-head">
-            <h3>原文展示区</h3>
-          </div>
-          <div ref="sourceEl" class="review-original source-text">
-            <template v-for="(part, idx) in annotatedParts" :key="idx">
-              <template v-if="part.type === 'text'">{{ part.text }}</template>
-              <template v-else>
-                <mark class="annotation-mark" :class="tagTone(propTagById.get(part.propId))" :data-prop-id="part.propId">{{ part.label }}</mark><span class="annotation-text" :class="tagTone(propTagById.get(part.propId))" :data-prop-id="part.propId">{{ part.text }}</span>
-              </template>
-            </template>
-          </div>
-        </div>
-
-        <div
-          v-if="showReviewText && showReviewGraph"
-          class="resize-handle resize-handle--row"
-          @pointerdown="startReviewStackResize('main', $event)"
-        ></div>
-
-        <div v-if="showReviewGraph" class="review-block review-graph-block">
-          <div class="review-block-title"><h3>图示区</h3></div>
-          <component
-            :is="GraphCanvas"
-            v-if="showGraph && GraphCanvas"
-            :key="`${currentDocId}-${selectedKey}`"
-            :propositions="activeData.propositions"
-            :relations="activeData.relations"
-            :active-relation-id="activeRelationId"
-            :active-relation-key="activeRelationKey"
-            :layout-override="activeData.graphLayout"
-          />
-        </div>
-      </main>
-
-      <div class="review-sidebar-gap" aria-hidden="true"></div>
+    <div v-else class="review-body annotation-review">
+      <AnnotationWorkbench readonly :model-value="activeData" :guide="taskDetail?.configSnapshot"
+        :body="currentDoc?.document?.content || ''" :layout-preset="reviewLayoutPreset" />
 
       <aside class="review-sidebar">
         <h3>标注员列表</h3>
@@ -367,49 +252,30 @@
       </template>
     </el-dialog>
   </div>
-  <el-dialog v-model="previewVisible" title="标注指南附件预览" width="80%" :close-on-click-modal="true">
-    <div style="height:70vh">
-      <template v-if="isPreviewable">
-        <iframe v-if="previewUrl" :key="previewUrl" :src="previewUrl" style="width:100%;height:100%;border:none" />
-      </template>
-      <div v-else style="display:flex;align-items:center;justify-content:center;height:100%;color:#a8a29e;font-size:16px">
-        该文件类型不支持在线预览，请下载后查看
-      </div>
-    </div>
-    <template #footer>
-      <el-button @click="previewVisible=false">关闭</el-button>
-      <el-button type="primary" @click="downloadAttachment">下载</el-button>
-    </template>
-  </el-dialog>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { useNoticesStore } from '../stores/notices'
+const notices = useNoticesStore()
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox, ElTable, ElTableColumn } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
-import { tagTone } from '../teaching/shared'
-import { getToken } from '../utils/authStorage'
-import { buildAnnotatedParts, buildPropositionComparison, buildRelationComparison, circledNo, relationDisplayRows, relationSemanticKey } from '../utils/reviewHelpers'
+import WorkbenchModeSwitch from '../components/annotation/WorkbenchModeSwitch.vue'
+import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
+import { annotationLabels } from '../utils/annotationColors'
+import { buildAnnotatedParts, buildPropositionComparison, buildRelationComparison, relationSemanticKey } from '../utils/reviewHelpers'
 import { allAnnotatorsSubmitted as checkAllAnnotatorsSubmitted, countSubmittedAnnotators } from '../utils/taskRows'
 
 const route = useRoute()
 const router = useRouter()
 const taskId = computed(() => Number(route.params.taskId))
 const isComparePage = computed(() => route.path.endsWith('/compare'))
-const reviewPanelOptions = [
-  { value: 'propositions', label: '要素列表' },
-  { value: 'relations', label: '关系列表' },
-  { value: 'text', label: '原文展示区' },
-  { value: 'graph', label: '图示区' }
-]
-
 const review = ref(null)
 const taskDetail = ref(null)
+const comparisonLegend = computed(() => annotationLabels(taskDetail.value?.configSnapshot))
 const currentDocId = ref(null)
-const guideAttachmentName = ref(''), guideVersionId = ref(null)
-const previewVisible = ref(false), previewUrl = ref('')
-const isPreviewable = computed(() => guideAttachmentName.value.toLowerCase().endsWith('.pdf') || guideAttachmentName.value.toLowerCase().endsWith('.txt'))
 const selectedKey = ref('')
 const reviewViewMode = ref('propositions')
 const compareLeftKey = ref('')
@@ -417,20 +283,6 @@ const compareRightKey = ref('')
 const compareCategoryFilter = ref('')
 const onlyDifferent = ref(false)
 const reviewLayoutPreset = ref('standard')
-const visibleReviewPanels = ref(reviewPanelOptions.map((panel) => panel.value))
-
-function applyReviewPreset(mode) {
-  reviewLayoutPreset.value = mode
-  if (mode === 'text') {
-    visibleReviewPanels.value = ['propositions', 'relations', 'text']
-  } else if (mode === 'graph') {
-    visibleReviewPanels.value = ['text', 'graph']
-  } else {
-    visibleReviewPanels.value = reviewPanelOptions.map((panel) => panel.value)
-  }
-}
-const reviewWorkspaceSizes = reactive({ lists: 300, proposition: 300, text: 320 })
-const activeReviewResize = ref(null)
 const comparisonWorkspace = ref(null)
 const comparisonSourceWidth = ref(null)
 const activeComparisonResize = ref(null)
@@ -447,31 +299,8 @@ const rightCompareScroll = ref(null)
 let comparisonScrollSource = ''
 
 const currentDoc = computed(() => review.value?.documents.find((d) => d.document.id === currentDocId.value))
-const showReviewPropositions = computed(() => visibleReviewPanels.value.includes('propositions'))
-const showReviewRelations = computed(() => visibleReviewPanels.value.includes('relations'))
-const showReviewText = computed(() => visibleReviewPanels.value.includes('text'))
-const showReviewGraph = computed(() => visibleReviewPanels.value.includes('graph'))
-const showReviewLists = computed(() => showReviewPropositions.value || showReviewRelations.value)
-const showReviewMain = computed(() => showReviewText.value || showReviewGraph.value)
-const reviewBodyStyle = computed(() => {
-  const columns = []
-  if (showReviewLists.value) {
-    columns.push(showReviewMain.value ? `${reviewWorkspaceSizes.lists}px` : 'minmax(360px, 1fr)')
-  }
-  if (showReviewLists.value && showReviewMain.value) columns.push('14px')
-  if (showReviewMain.value) columns.push('minmax(360px, 1fr)')
-  columns.push('14px', '240px')
-  return { gridTemplateColumns: columns.join(' '), columnGap: '0' }
-})
-const reviewPropositionStyle = computed(() => {
-  if (!showReviewPropositions.value || !showReviewRelations.value) return { flex: '1 1 0' }
-  return { flex: `0 0 ${reviewWorkspaceSizes.proposition}px` }
-})
-const reviewMainStyle = computed(() => {
-  if (showReviewText.value && showReviewGraph.value) {
-    return { gridTemplateRows: `${reviewWorkspaceSizes.text}px 14px minmax(240px, 1fr)`, rowGap: '0' }
-  }
-  return { gridTemplateRows: 'minmax(0, 1fr)', rowGap: '0' }
+watch(currentDoc, doc => {
+  if (doc) notices.viewDocument(taskId.value, doc.document.id)
 })
 const comparisonWorkspaceStyle = computed(() => {
   if (reviewViewMode.value === 'graph') {
@@ -671,19 +500,6 @@ const activeRelationKey = computed(() => {
   return relationSemanticKey(relation, activeData.value.relations, activeData.value.propositions)
 })
 
-const annotatedParts = computed(() => buildAnnotatedParts(
-  currentDoc.value?.document?.content || '',
-  activeData.value.propositions
-))
-const propTagById = computed(() => new Map((activeData.value.propositions || []).map((p) => [p.propId, p.tag || ''])))
-
-const relationRows = computed(() =>
-  relationDisplayRows(
-    activeData.value.relations || [],
-    activeData.value.propositions || []
-  )
-)
-
 const pendingFinal = computed(() => {
   const f = currentDoc.value?.finalResult
   return f && typeof f === 'object' && f.propositions && f.finalResult === false
@@ -757,12 +573,8 @@ async function waitForLayout() {
 
 async function refreshGraph() {
   showGraph.value = false
-  if (isComparePage.value) {
-    if (reviewViewMode.value !== 'graph'
-        || (!leftComparisonData.value.propositions?.length && !rightComparisonData.value.propositions?.length)) return
-  } else if (!showReviewGraph.value || !activeData.value.propositions?.length) {
-    return
-  }
+  if (!isComparePage.value || reviewViewMode.value !== 'graph'
+      || (!leftComparisonData.value.propositions?.length && !rightComparisonData.value.propositions?.length)) return
   await waitForLayout()
   if (!GraphCanvas.value) {
     GraphCanvas.value = (await import('../components/GraphCanvas.vue')).default
@@ -770,64 +582,8 @@ async function refreshGraph() {
   showGraph.value = true
 }
 
-function normalizeVisibleReviewPanels(value) {
-  if (value?.length) return
-  visibleReviewPanels.value = ['text']
-  ElMessage.info('至少保留一个裁定结果区域')
-}
-
 function clampReviewSize(value, min, max) {
   return Math.max(min, Math.min(max, value))
-}
-
-function startReviewColumnResize(event) {
-  event.preventDefault()
-  stopReviewResize()
-  activeReviewResize.value = {
-    kind: 'column',
-    startX: event.clientX,
-    startSize: reviewWorkspaceSizes.lists
-  }
-  window.addEventListener('pointermove', moveReviewResize)
-  window.addEventListener('pointerup', stopReviewResize)
-  document.body.classList.add('resizing-workspace')
-}
-
-function startReviewStackResize(target, event) {
-  event.preventDefault()
-  stopReviewResize()
-  activeReviewResize.value = {
-    kind: 'stack',
-    target,
-    startY: event.clientY,
-    startSize: target === 'lists' ? reviewWorkspaceSizes.proposition : reviewWorkspaceSizes.text
-  }
-  window.addEventListener('pointermove', moveReviewResize)
-  window.addEventListener('pointerup', stopReviewResize)
-  document.body.classList.add('resizing-workspace')
-}
-
-function moveReviewResize(event) {
-  const state = activeReviewResize.value
-  if (!state) return
-  if (state.kind === 'column') {
-    reviewWorkspaceSizes.lists = clampReviewSize(state.startSize + event.clientX - state.startX, 240, 560)
-    return
-  }
-  const nextSize = state.startSize + event.clientY - state.startY
-  if (state.target === 'lists') {
-    reviewWorkspaceSizes.proposition = clampReviewSize(nextSize, 160, 620)
-  } else {
-    reviewWorkspaceSizes.text = clampReviewSize(nextSize, 180, 680)
-  }
-}
-
-function stopReviewResize() {
-  if (!activeReviewResize.value) return
-  activeReviewResize.value = null
-  window.removeEventListener('pointermove', moveReviewResize)
-  window.removeEventListener('pointerup', stopReviewResize)
-  document.body.classList.remove('resizing-workspace')
 }
 
 function comparisonContentWidth() {
@@ -1016,7 +772,6 @@ watch([
   compareLeftKey,
   compareRightKey,
   selectedKey,
-  showReviewGraph,
   () => leftComparisonData.value.propositions.length,
   () => rightComparisonData.value.propositions.length,
   () => activeData.value.propositions.length
@@ -1051,9 +806,6 @@ async function load() {
   ])
   review.value = reviewData
   taskDetail.value = detail
-  const snap = detail.configSnapshot
-  guideVersionId.value = snap?.id || null
-  guideAttachmentName.value = snap?.attachmentName || ''
   const queryDoc = route.query.docId ? Number(route.query.docId) : null
   currentDocId.value = queryDoc || reviewData.documents[0]?.document.id
   if (route.query.select === 'final' && currentDoc.value?.finalResult) {
@@ -1154,25 +906,9 @@ function partialModify() {
   })
 }
 
-function openAttachment() {
-  if (!guideVersionId.value || !guideAttachmentName.value) return
-  const token = getToken()
-  previewUrl.value = `/api/configs/versions/${guideVersionId.value}/attachment?token=${token}&t=${Date.now()}`
-  previewVisible.value = true
-}
-
-function downloadAttachment() {
-  if (!previewUrl.value || !guideAttachmentName.value) return
-  const a = document.createElement('a')
-  a.href = previewUrl.value
-  a.download = guideAttachmentName.value
-  a.click()
-}
-
 onMounted(load)
 
 onUnmounted(() => {
-  stopReviewResize()
   stopComparisonResize()
 })
 </script>
@@ -1185,13 +921,6 @@ onUnmounted(() => {
   color: #b88a3e;
 }
 
-.review-relation-table :deep(.el-table__body tr) {
-  cursor: pointer;
-}
-
-.review-relation-table :deep(.el-table__body tr.active-relation-row > td.el-table__cell) {
-  background: #fef2f2;
-}
 
 .review-compare-toolbar {
   min-height: 54px;
@@ -1351,32 +1080,6 @@ onUnmounted(() => {
   width: 178px;
 }
 
-.review-resizable-body {
-  gap: 0;
-}
-
-.review-resizable-stack,
-.review-resizable-main {
-  gap: 0;
-}
-
-.review-resizable-stack > .review-block,
-.review-resizable-main > .review-block {
-  min-height: 0;
-}
-
-.review-relation-list-block {
-  flex: 1 1 0;
-}
-
-.review-sidebar-gap {
-  width: 14px;
-}
-
-.review-resizable-body > .review-sidebar {
-  width: 240px;
-  max-width: 240px;
-}
 
 .compare-scroll-list {
   flex: 1;

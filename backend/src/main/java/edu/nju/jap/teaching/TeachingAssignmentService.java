@@ -2,6 +2,7 @@ package edu.nju.jap.teaching;
 
 import edu.nju.jap.model.entity.User;
 import edu.nju.jap.service.MessageService;
+import edu.nju.jap.service.support.GuideAttachment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -14,7 +15,8 @@ import static edu.nju.jap.teaching.TeachingStore.*;
 @Service
 public class TeachingAssignmentService {
     final TeachingStore s; final TeachingClassService classes; final TeachingMaterialService materials; final MessageService messages;
-    public TeachingAssignmentService(TeachingStore s,TeachingClassService classes,TeachingMaterialService materials,MessageService messages){this.s=s;this.classes=classes;this.materials=materials;this.messages=messages;}
+    private final AssignmentGuideService guides;
+    public TeachingAssignmentService(TeachingStore s,TeachingClassService classes,TeachingMaterialService materials,MessageService messages,AssignmentGuideService guides){this.guides=guides;this.s=s;this.classes=classes;this.materials=materials;this.messages=messages;}
     Map<String,Object> accessible(User u,long id){
         var a=s.one("SELECT * FROM teaching_assignment WHERE id=?",id);
         if(teacher(u)){owner(u,a.get("ownerId"));}
@@ -64,7 +66,8 @@ public class TeachingAssignmentService {
         Object deadline=parseDeadline(b.get("deadline"));
         if(deadline!=null&&((Timestamp)deadline).toInstant().isBefore(Instant.now()))throw error(400,"截止时间应晚于当前时间");
         var first=chosen.get(0);
-        long id=s.insert("INSERT INTO teaching_assignment(owner_id,class_id,material_id,title,description,mode,deadline,allow_retry,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?)",u.id,classId,first.get("id"),required(b,"title",255),str(b,"description"),mode,deadline,yes(b.getOrDefault("allowRetry",true))?1:0,s.write(first));
+        var guide=guides.snapshot(b.get("guideVersionId"),mode,chosen);
+        long id=s.insert("INSERT INTO teaching_assignment(owner_id,class_id,material_id,title,description,mode,deadline,allow_retry,snapshot_json,guide_version_id,guide_snapshot_json,guide_attachment_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",u.id,classId,first.get("id"),required(b,"title",255),str(b,"description"),mode,deadline,yes(b.getOrDefault("allowRetry",true))?1:0,s.write(first),guide.config().id,s.write(guide.config()),guide.key());
         int order=0; for(var material:chosen) s.db.update("INSERT INTO teaching_assignment_case(assignment_id,material_id,sort_order,snapshot_json) VALUES(?,?,?,?)",id,material.get("id"),order++,s.write(material));
         for(var m:classes.members(u,classId))assign(id,num(m.get("id")),str(b,"title"));
         return detail(u,id);
@@ -129,8 +132,28 @@ public class TeachingAssignmentService {
         s.db.update("UPDATE teaching_assignment SET title=?,description=?,deadline=?,allow_retry=? WHERE id=?",required(b,"title",255),str(b,"description"),deadline,yes(b.get("allowRetry"))?1:0,id);
         return detail(u,id);
     }
+    private Map<String,Object> guideConfig(Map<String,Object> assignment) {
+        var snapshot = assignment.get("guideSnapshotJson");
+        return snapshot == null ? null : s.map(snapshot);
+    }
+    public Map<String,Object> guide(User user,long id) {
+        var assignment=accessible(user,id);
+        var result=new LinkedHashMap<String,Object>();
+        var snapshot=assignment.get("guideSnapshotJson");
+        result.put("source",snapshot==null?"legacy":"snapshot");
+        result.put("config",guideConfig(assignment));
+        return result;
+    }
+    public GuideAttachment guideAttachment(User user,long id) {
+        var assignment=accessible(user,id);
+        if(assignment.get("guideSnapshotJson")==null) throw error(404,"历史任务未指定指南");
+        return guides.attachment(assignment.get("guideAttachmentKey"),s.map(assignment.get("guideSnapshotJson")));
+    }
     public Map<String,Object> detail(User u,long id){
         var a=accessible(u,id);var snapshot=s.map(a.remove("snapshotJson"));var standard=s.map(snapshot.get("standard"));
+        a.put("guideConfig",guideConfig(a));
+        a.remove("guideSnapshotJson");
+        a.remove("guideAttachmentKey");
         a.put("body",snapshot.get("body"));a.put("materialTitle",snapshot.get("title"));a.put("tags",snapshot.get("tags"));a.put("revision",snapshot.get("revision"));
         a.put("className",s.one("SELECT name FROM teaching_class WHERE id=?",a.get("classId")).get("name"));
         a.put("cases",caseSummaries(id,u));
@@ -211,6 +234,7 @@ public class TeachingAssignmentService {
         Map<String,Object> out=new LinkedHashMap<>();
         out.put("title",snap.get("title"));out.put("caseCode","TASK");out.put("caseNo",Objects.toString(snap.get("caseNo"),""));out.put("difficulty",modeLabel(mode));out.put("cleanText",snap.get("body"));
         out.put("disputeFocus",Objects.toString(snap.get("caseNo"),""));out.put("learningGoal",Objects.toString(a.get("description"),""));
+        out.put("guideConfig",guideConfig(a));
         out.put("lockedMode",train);out.put("assignmentMode",mode);out.put("assignmentTitle",a.get("title"));out.put("assignmentCaseId",caseId);
         out.put("deadline",a.get("deadline"));out.put("overdue",isOverdue);out.put("archived",archived);out.put("allowRetry",allowRetry);
         out.put("readonly",readonly);out.put("readonlyReason",readonlyReason);out.put("hasSubmitted",hasSubmitted);
@@ -231,6 +255,8 @@ public class TeachingAssignmentService {
     }
     @Transactional public Map<String,Object> submitCase(User u,long id,long caseId,Map<String,Object> b){
         Map<String,Object> answer=new LinkedHashMap<>();answer.put("propositions",b.getOrDefault("propositions",List.of()));answer.put("relations",b.getOrDefault("relations",List.of()));
+        if (b.get("graphLayout") instanceof Map<?, ?> layout) answer.put("graphLayout", layout);
+        if (b.get("reflectionNote") instanceof String note && !note.isBlank()) answer.put("reflectionNote", note.strip());
         Map<String,Object> body=new LinkedHashMap<>(b);body.put("answer",answer);body.put("assignmentCaseId",caseId);
         if(str(body,"requestKey").isBlank())body.put("requestKey",UUID.randomUUID().toString());
         return submit(u,id,body);
@@ -272,6 +298,7 @@ public class TeachingAssignmentService {
                 s.db.update("INSERT INTO teaching_mistake(assignment_id,assignment_case_id,user_id,question_key,detail_json) VALUES(?,?,?,?,?)",id,caseId,u.id,questionKey,s.write(issue));
         }
         s.db.update("DELETE FROM teaching_draft WHERE assignment_id=? AND assignment_case_id=? AND user_id=?",id,caseId,u.id);
+        messages.teachingSubmitted(u.id, id);
         return submission(u,sid);
     }
     public Map<String,Object> submission(User u,long id){
@@ -282,6 +309,7 @@ public class TeachingAssignmentService {
         if(teacher(u))owned(u,assignmentId);else if(num(sub.get("userId"))!=u.id)throw error(403,"无权查看他人答卷");
         var a=s.one("SELECT * FROM teaching_assignment WHERE id=?",assignmentId);
         var cls=s.one("SELECT archived,name FROM teaching_class WHERE id=?",a.get("classId"));
+        sub.put("guideConfig",guideConfig(a));
         sub.put("className",cls.get("name"));
         Long caseId=sub.get("assignmentCaseId")==null?null:num(sub.get("assignmentCaseId"));
         Map<String,Object> snap=caseId==null?s.map(a.get("snapshotJson")):caseSnapshot(assignmentId,caseId);
@@ -340,7 +368,7 @@ public class TeachingAssignmentService {
     public Map<String,Object> reviewCenter(User u){
         var rawMistakes=s.list("""
             SELECT m.*, a.title assignment_title, a.mode assignment_mode, a.allow_retry, a.deadline,
-                   a.snapshot_json assignment_snapshot, c.archived, ac.snapshot_json case_snapshot
+                   a.snapshot_json assignment_snapshot, a.guide_snapshot_json, c.archived, ac.snapshot_json case_snapshot
             FROM teaching_mistake m
             JOIN teaching_assignment a ON m.assignment_id=a.id
             JOIN teaching_class c ON a.class_id=c.id
@@ -369,6 +397,7 @@ public class TeachingAssignmentService {
                 for(var issue:latestIssues) pendingKeys.add(str(issue,"key"));
 
                 Map<String,Object> scope=new LinkedHashMap<>();
+                scope.put("guideConfig",guideConfig(row));
                 scope.put("scopeKey",scopeKey);
                 scope.put("assignmentId",assignmentId);
                 scope.put("assignmentCaseId",caseId);

@@ -1,19 +1,24 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Bell, BookOpen, CheckCircle2, ClipboardList, Users, ChartNoAxesColumn } from 'lucide-vue-next'
+import ResearchSummary from './ResearchSummary.vue'
 import { isFullScore } from './reportNavigation'
 import { useAuthStore } from '../stores/auth'
 import client from '../api/client'
-import { isTeacher, useRequest, formatTime, messageRoute, modeLabels } from './shared'
+import { isTeacher, useRequest, formatTime, messageRoute } from './shared'
 
-const auth = useAuthStore(), router = useRouter(), teacher = isTeacher(), data = ref({}), messages = ref([])
+import { useNoticesStore, isUnread, messageGroup } from '../stores/notices'
+const notices = useNoticesStore()
+const auth = useAuthStore(), router = useRouter(), teacher = isTeacher(), data = ref({})
 const { busy, error, run } = useRequest()
+const { busy: reading, error: readError, run: markRead } = useRequest()
+const recentTitle = teacher ? '最近提交（最多 12 条）' : '最近 8 次提交'
 const loaded = ref(false)
 const panel = useRoute().query.panel
 const leftTab = ref(teacher
-  ? (panel === 'comments' ? 'comments' : 'recent')
+  ? (panel === 'recent' ? 'recent' : 'comments')
   : (panel === 'recent' ? 'recent' : 'todo'))
 const assignmentsById = computed(() => new Map((data.value.tasks || []).map(t => [String(t.id), t])))
 function withSubmissionContext(row) {
@@ -24,7 +29,7 @@ function withSubmissionContext(row) {
 }
 const pendingComments = computed(() => (data.value.pendingComments || []).map(withSubmissionContext))
 const recentRows = computed(() => {
-  const rows = data.value.recent || []
+  const rows = (data.value.recent || []).slice(0, teacher ? 12 : 8)
   return teacher ? rows.map(withSubmissionContext) : rows
 })
 const joinCode = ref('')
@@ -33,27 +38,32 @@ const joinError = ref('')
 const joinCodeValid = computed(() => /^[a-z0-9]{4,32}$/i.test(joinCode.value.trim()))
 const joinDialog = ref(false)
 
-const trainModeMap = {
-  LABEL: 'ELEMENT_QUIZ',
-  RELATION: 'RELATION_PUZZLE',
-  SEGMENTATION: 'SEGMENTATION',
-  FULL_GRAPH: 'FULL_GRAPH'
-}
+import { trainModeMap, taskState, modeName } from './taskPresentation'
 
-const isUnread = m => !(m.isRead || m.read)
-const isTestDirtyText = value => /\btest\d*\b/i.test(String(value || ''))
 const hasClasses = computed(() => (data.value.classes || []).length > 0)
 
 function taskOf(m) {
   if (!m?.taskId || !String(m.type || '').startsWith('TEACHING_')) return null
   return assignmentsById.value.get(String(m.taskId)) || null
 }
-function isDirtyMessage(m) {
-  const task = taskOf(m)
-  return [m?.title, m?.content, task?.title, task?.className].some(isTestDirtyText)
+const cleanMessages = computed(() => notices.clean)
+const unreadCount = computed(() => notices.unreadCounts.all)
+const messageBoard = ref(null)
+const messageList = ref(null)
+const sources = { all:'全部', research:'科研任务', teaching:'教学任务', home:'系统消息' }
+const expanded = ref(new Set())
+function toggleThread(key) {
+  if (expanded.value.has(key)) expanded.value.delete(key)
+  else expanded.value.add(key)
 }
-const cleanMessages = computed(() => messages.value.filter(m => !isDirtyMessage(m)))
-const unreadCount = computed(() => cleanMessages.value.filter(isUnread).length)
+function resetInbox() {
+  expanded.value.clear()
+  if (messageList.value) messageList.value.scrollTop = 0
+}
+function selectSource(key) {
+  noticeSource.value = key
+  resetInbox()
+}
 
 const selectedError = ref(null)
 const sourceQuery = ref('')
@@ -78,7 +88,7 @@ function showSources(item) {
 const topErrorsTotal = computed(() => data.value.errorTotal ?? (data.value.topErrors || []).reduce((acc, item) => acc + Number(item.count || 0), 0))
 
 const topErrorBars = computed(() => {
-  const list = data.value.topErrors || []
+  const list = [...(data.value.topErrors || [])].sort((a,b) => b.count - a.count).slice(0, 5)
   if (!list.length) return []
   const total = topErrorsTotal.value
   const toneMap = { '标签': 'blue', '关系': 'purple', '切割': 'amber', '图示': 'teal' }
@@ -98,7 +108,7 @@ const topErrorBars = computed(() => {
       count,
       tone: toneMap[category] || 'blue',
       sharePct,
-      barPct: count <= 0 ? 0 : sharePct
+      barPct: count > 0 ? count / list[0].count * 100 : 0
     }
   })
 })
@@ -107,12 +117,13 @@ const needsAnswer = c => c.status !== '已完成' && !isFullScore(c.score)
 const taskCaseTotal = t => (t.cases || []).length || 1
 const completedCaseCount = t => (t.cases || []).filter(c => !needsAnswer(c)).length
 const taskProgressPct = t => Math.round(Math.min(1, completedCaseCount(t) / taskCaseTotal(t)) * 100)
+const deadlineState = t => taskState(t, teacher ? 'teacher' : 'student')
 const taskIsDone = t => t.status === '已完成'
 const taskHasStarted = t => Boolean(t.latest || completedCaseCount(t) > 0)
 
 const pendingTasks = computed(() => {
   const list = (data.value.tasks || []).filter(t =>
-    !taskIsDone(t) && (!t.cases?.length || t.cases.some(needsAnswer)) && !t.archived && !t.overdue && (!t.deadline || Date.parse(t.deadline) > Date.now()))
+    !taskIsDone(t) && (!t.cases?.length || t.cases.some(needsAnswer)) && !deadlineState(t).isExpired)
   return list.sort((a, b) => {
     const aTime = a.deadline ? new Date(a.deadline).getTime() : Number.MAX_SAFE_INTEGER
     const bTime = b.deadline ? new Date(b.deadline).getTime() : Number.MAX_SAFE_INTEGER
@@ -145,10 +156,10 @@ function formatCompactTime(value) {
 }
 
 function deadlineBadge(t) {
-  if (!t.deadline) return { text: '不限时', tone: 'neutral' }
-  const diff = new Date(t.deadline).getTime() - Date.now()
-  if (diff <= 0 || t.overdue) return { text: '已截止', tone: 'danger' }
-  if (diff <= 24 * 3600 * 1000) return { text: '24小时内截止', tone: 'warn' }
+  const meta = deadlineState(t)
+  if (meta.isExpired) return { text: meta.badgeText, tone: 'danger' }
+  if (!meta.hasDeadline) return { text: '不限时', tone: 'neutral' }
+  if (meta.remainingMs <= 24 * 3600 * 1000) return { text: '24小时内截止', tone: 'warn' }
   return { text: `截止 ${formatCompactTime(t.deadline)}`, tone: 'info' }
 }
 
@@ -175,14 +186,14 @@ function messageStatusChip(m) {
 function messageContext(m) {
   const task = taskOf(m)
   if (!task) return ''
-  return [task.className, modeLabels[task.mode] || task.mode].filter(Boolean).join(' · ')
+  return [task.className, modeName(task.mode)].filter(Boolean).join(' · ')
 }
 const messageBadges = {
   TEACHING_REMINDER: { text: '截止提醒', tone: 'amber' },
   TEACHING_COMMENT: { text: '教师评语', tone: 'blue' },
   TEACHING_TASK: { text: '新任务', tone: 'green' },
-  SUBMISSION: { text: '协同提交', tone: 'amber' },
-  COMPLETION: { text: '协同完成', tone: 'green' }
+  SUBMISSION: { text: '科研提交', tone: 'amber' },
+  COMPLETION: { text: '科研完成', tone: 'green' }
 }
 const statusTones = { danger: 'red', warn: 'amber', info: 'blue', neutral: 'neutral', green: 'green' }
 const quotedCases = list => list.filter(c => c.title).map(c => `《${c.title}》`).join('')
@@ -197,7 +208,7 @@ function messageBadge(m) {
   }
   if (type === 'TASK') {
     return title.includes('截止')
-      ? { text: '协同提醒', tone: 'amber' }
+      ? { text: '科研提醒', tone: 'amber' }
       : { text: '标注任务', tone: 'blue' }
   }
   return null
@@ -242,33 +253,33 @@ function messageStatus(m) {
   return chip ? { text: chip.text, tone: statusTones[chip.tone] || 'neutral' } : null
 }
 function hasMessageFoot(m) {
-  return Boolean(taskOf(m) || m.taskId || messageAction(m))
+  return Boolean(isUnread(m) || taskOf(m) || m.taskId || messageAction(m))
 }
 
+const noticeSource = ref('all')
 const noticeFilter = ref('all')
 function toggleUnreadFilter() {
+  selectSource('all')
+  nextTick(() => messageBoard.value?.scrollIntoView?.({ block:'start', behavior:'smooth' }))
   noticeFilter.value = noticeFilter.value === 'unread' ? 'all' : 'unread'
 }
 const visibleMessages = computed(() => {
-  const list = cleanMessages.value.filter(m => noticeFilter.value !== 'unread' || isUnread(m))
-  return [...list].sort((a, b) => {
-    const unreadDiff = Number(isUnread(b)) - Number(isUnread(a))
-    if (unreadDiff) return unreadDiff
-    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime() || Number(b.id) - Number(a.id)
-  })
+  const threads = notices.threads.filter(t => noticeSource.value === 'all' || t.source === noticeSource.value)
+  if (noticeFilter.value !== 'unread') return threads
+  return threads.filter(t => t.unread).map(t => ({ ...t, messages: t.messages.filter(isUnread) }))
 })
 
-const teacherKpis = computed(() => [
-  { key: 'todo', label: '班级学生', icon: Users, value: data.value.totalStudents || 0, action: () => router.push('/teaching/classes') },
-  { key: 'rate', label: '任务完成率', icon: CheckCircle2, value: (data.value.completionRate || 0) + '%', action: () => router.push('/teaching/tasks') },
-  { key: 'learned', label: '最新答卷均分', icon: ChartNoAxesColumn, value: data.value.avgScore ?? '—' },
-  { key: 'unread', label: '未读消息', icon: Bell, value: unreadCount.value, active: noticeFilter.value === 'unread', action: unreadCount.value ? toggleUnreadFilter : null }
-])
-const studentKpis = computed(() => [
-  { key: 'todo', label: '待办任务', icon: ClipboardList, value: pendingTasks.value.length, active: false, action: () => { leftTab.value = 'todo' } },
-  { key: 'rate', label: '任务完成率', icon: CheckCircle2, value: `${data.value.completionRate || 0}%`, active: false, action: null },
-  { key: 'learned', label: '已学习案例', icon: BookOpen, value: data.value.learnedCases || 0, active: false, action: () => router.push('/learning/cases') },
-  { key: 'unread', label: '未读消息', icon: Bell, value: unreadCount.value, active: noticeFilter.value === 'unread', action: unreadCount.value ? toggleUnreadFilter : null }
+const boards = [
+  { key: 'research', title: '科研待办', link: '/tasks', action: '全部科研任务' },
+  { key: 'teaching', title: '教学待办', link: teacher ? '/teaching/tasks' : '/learning/tasks', action: '全部教学任务' }
+]
+const kpis = computed(() => [
+  teacher ? { key: 'todo', label: '班级学生', icon: Users, value: data.value.totalStudents || 0, action: () => router.push('/teaching/classes') }
+  : { key: 'todo', label: '教学待办', icon: ClipboardList, value: pendingTasks.value.length, active: false, action: () => { leftTab.value = 'todo' } },
+  { key: 'rate', label: '任务完成率', icon: CheckCircle2, value: `${data.value.completionRate || 0}%`, active: false, action: teacher ? () => router.push('/teaching/tasks') : null },
+  teacher ? { key: 'learned', label: '最新答卷均分', icon: ChartNoAxesColumn, value: data.value.avgScore ?? '—' }
+  : { key: 'learned', label: '已学习案例', icon: BookOpen, value: data.value.learnedCases || 0, active: false, action: () => router.push('/learning/cases') },
+  { key: 'unread', label: '未读提醒', icon: Bell, value: unreadCount.value, active: noticeFilter.value === 'unread', action: unreadCount.value || noticeFilter.value === 'unread' ? toggleUnreadFilter : null }
 ])
 
 function studentTaskRoute(t) {
@@ -282,18 +293,18 @@ function studentTaskRoute(t) {
   return `/learning/tasks/${t.id}`
 }
 function openPendingTask(t) {
-  router.push(studentTaskRoute(t))
+  router.push(deadlineState(t).isExpired ? `/learning/tasks/${t.id}` : studentTaskRoute(t))
 }
 
 async function load() {
   await run(async () => {
-    const [d, m] = await Promise.all([client.get('/teaching/dashboard'), client.get('/messages')])
+    const userId = auth.user?.id
+    const d = await client.get('/teaching/dashboard')
+    if (auth.user?.id !== userId) return
     data.value = d
-    messages.value = m.list || []
+    notices.tasks = d.tasks || []
     loaded.value = true
-    if (!teacher && !pendingTasks.value.length && (d.recent || []).length) {
-      leftTab.value = 'recent'
-    }
+
   })
 }
 
@@ -322,9 +333,7 @@ async function joinClass() {
 async function openMessage(m) {
   const task = taskOf(m)
   if (isUnread(m)) {
-    await client.put(`/messages/${m.id}/read`)
-    m.isRead = true
-    m.read = true
+    await markRead(() => notices.read(m.id))
   }
   let target = messageRoute(m)
   if (!teacher) {
@@ -334,20 +343,17 @@ async function openMessage(m) {
       if (taskIsDone(task)) {
         target = task.latest?.id ? `/learning/submissions/${task.latest.id}?from=home` : `/learning/tasks/${task.id}`
       } else {
-        target = studentTaskRoute(task)
+        target = deadlineState(task).isExpired ? `/learning/tasks/${task.id}` : studentTaskRoute(task)
       }
     } else if (m.taskId && String(m.type || '').startsWith('TEACHING_')) {
       target = `/learning/tasks/${m.taskId}`
     }
   }
   if (target) router.push(target)
-  else await load()
+  else await notices.load()
 }
 async function markAllRead() {
-  await run(async () => {
-    await client.put('/messages/read-all')
-    messages.value.forEach(m => { m.isRead = true; m.read = true })
-  })
+  await markRead(() => notices.readAll(noticeSource.value))
 }
 function messageAction(m) {
   if (teacher) {
@@ -360,17 +366,24 @@ function messageAction(m) {
   if (m.type === 'TEACHING_COMMENT' && m.dataId) return '查看评语'
   if (task) {
     if (taskIsDone(task)) return '查看答卷'
+    if (deadlineState(task).isExpired) return '查看详情'
     return taskHasStarted(task) ? '继续作答' : '去作答'
   }
   if (m.taskId && String(m.type || '').startsWith('TEACHING_')) return '查看详情'
   if (m.taskId) return isUnread(m) ? '去处理' : '查看'
   return isUnread(m) ? '标为已读' : ''
 }
-onMounted(load)
+function refreshInbox() { notices.load() }
+onMounted(() => {
+  notices.load()
+  load()
+  window.addEventListener('focus', refreshInbox)
+})
+onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 </script>
 
 <template>
-  <div class="teaching-page home-page" v-loading="busy">
+  <div class="teaching-page home-page">
     <header class="student-welcome">
       <div class="student-welcome-copy">
         <h1>{{ auth.user?.realName }}，欢迎回来</h1>
@@ -392,7 +405,7 @@ onMounted(load)
     <div class="student-kpi-strip" role="group" :aria-label="teacher ? '教学概览' : '学习概览'">
       <component
         :is="kpi.action ? 'button' : 'div'"
-        v-for="kpi in (teacher ? teacherKpis : studentKpis)"
+        v-for="kpi in kpis"
         :key="kpi.key"
         :type="kpi.action ? 'button' : undefined"
         class="student-kpi"
@@ -403,11 +416,10 @@ onMounted(load)
           <component :is="kpi.icon" class="student-kpi-icon" :size="16" :stroke-width="1.9" aria-hidden="true" />
           <span class="student-kpi-label-text">{{ kpi.label }}</span>
         </span>
-        <strong>{{ kpi.value }}</strong>
+        <strong>{{ !loaded && kpi.key !== 'unread' ? '—' : kpi.value }}</strong>
       </component>
     </div>
 
-    <p v-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载</el-button></p>
 
     <!-- 新学生未加入任何班级时的首页直接引导条 -->
     <section v-if="!teacher && loaded && !hasClasses" class="join-onboarding-bar">
@@ -417,46 +429,35 @@ onMounted(load)
       </div>
       <form class="join-ob-form" @submit.prevent="joinClass">
         <el-input v-model="joinCode" aria-label="班级加入码" @input="joinError = ''" placeholder="输入班级加入码" maxlength="32" clearable style="width: 220px" />
-        <el-button type="primary" native-type="submit" :loading="joinBusy" :disabled="!joinCode.trim()">立即加入</el-button>
+        <el-button type="primary" native-type="submit" :loading="joinBusy" :disabled="!joinCode.trim()">加入班级</el-button>
       </form>
       <span v-if="joinError" role="alert" class="join-error">{{ joinError }}</span>
     </section>
 
     <div class="teaching-two">
-      <section class="teaching-card recent-board">
+      <section v-for="board in boards" :key="board.key" class="teaching-card todo-board"
+        :class="board.key === 'research' ? 'research-board' : 'recent-board'" :aria-label="board.title">
         <div class="teaching-heading">
-          <template v-if="!teacher">
-            <div class="mf-lock-pills" role="tablist" aria-label="切换待办任务与近期记录">
-              <button type="button" class="mf-lock-pill" :class="{ active: leftTab === 'todo' }" role="tab" :aria-selected="leftTab === 'todo'" @click="leftTab = 'todo'">
-                待办任务 <span class="mf-lock-count">{{ pendingTasks.length }}</span>
-              </button>
-              <button type="button" class="mf-lock-pill" :class="{ active: leftTab === 'recent' }" role="tab" :aria-selected="leftTab === 'recent'" @click="leftTab = 'recent'">
-                近期记录 <span class="mf-lock-count">{{ (data.recent || []).length }}</span>
-              </button>
-            </div>
-            <RouterLink to="/learning/tasks" class="home-all-link">全部任务 →</RouterLink>
-          </template>
-          <template v-else>
-            <div class="mf-lock-pills" role="group" aria-label="答卷筛选">
-              <button type="button" class="mf-lock-pill" :class="{ active: leftTab === 'recent' }" :aria-pressed="leftTab === 'recent'" @click="leftTab = 'recent'">近期提交</button>
-              <button type="button" class="mf-lock-pill" :class="{ active: leftTab === 'comments' }" :aria-pressed="leftTab === 'comments'" @click="leftTab = 'comments'">
-                待点评 <span class="mf-lock-count">{{ pendingComments.length }}</span>
-              </button>
-            </div>
-            <RouterLink to="/teaching/tasks" class="home-all-link">全部任务 →</RouterLink>
-          </template>
+          <h2>{{ board.key === 'teaching' && leftTab === 'recent' ? recentTitle : board.title }}</h2>
+          <div class="board-heading-actions">
+            <button v-if="board.key === 'teaching'" type="button" class="msg-filter-btn" @click="leftTab = leftTab === 'recent' ? (teacher ? 'comments' : 'todo') : 'recent'">
+              {{ leftTab === 'recent' ? '返回待办' : recentTitle }}
+            </button>
+            <RouterLink :to="board.link" class="home-all-link">{{ board.action }} →</RouterLink>
+          </div>
         </div>
-
-        <div class="panel-scroll">
-          <!-- 学生待办任务列表 -->
-          <template v-if="!teacher && leftTab === 'todo'">
+        <div class="panel-scroll" :key="board.key === 'research' ? board.key : leftTab">
+          <ResearchSummary v-if="board.key === 'research'" />
+          <div v-else-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载教学任务</el-button></div>
+          <span v-else-if="busy" class="muted" role="status">正在加载教学任务…</span>
+          <template v-else-if="!teacher && leftTab === 'todo'">
             <div v-if="!pendingTasks.length" class="home-empty">
               <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
                 <rect x="32" y="16" width="56" height="64" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
                 <rect x="48" y="9" width="24" height="14" rx="7" fill="#e8f0fe" stroke="#c6dafc" stroke-width="2" />
                 <path d="m48 50 8 8 16-18" stroke="#1a73e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
-              <p class="home-empty-text">{{ hasClasses ? '太棒了，当前没有待完成的课堂任务' : '加入班级后，教师布置的任务会第一时间显示在这里' }}</p>
+              <p class="home-empty-text">{{ hasClasses ? '暂无待完成的教学任务' : '加入班级后可查看教学任务' }}</p>
               <RouterLink to="/learning/cases" class="home-empty-cta">前往案例库自选练习 <span aria-hidden="true">→</span></RouterLink>
             </div>
             <article v-for="t in pendingTasks" :key="t.id" class="student-task-row">
@@ -466,7 +467,7 @@ onMounted(load)
                   <span class="due-pill" :class="deadlineBadge(t).tone">{{ deadlineBadge(t).text }}</span>
                 </div>
                 <div class="student-task-meta">
-                  <span class="student-task-context">{{ t.className }} · {{ modeLabels[t.mode] || t.mode }}</span>
+                  <span class="student-task-context">{{ t.className }} · {{ modeName(t.mode) }}</span>
                   <span class="student-progress">
                     <span class="student-progress-track" aria-hidden="true">
                       <i class="student-progress-fill" :style="{ width: `${taskProgressPct(t)}%` }" />
@@ -482,8 +483,8 @@ onMounted(load)
           </template>
 
           <template v-else-if="teacher && leftTab === 'comments'">
-            <p class="muted">{{ pendingComments.length ? '每名学生每篇文书只列出尚无评语的最新答卷。' : '暂无待点评答卷。' }}</p>
-            <div v-for="a in pendingComments" :key="a.id" class="teaching-row">
+            <p v-if="!pendingComments.length" class="home-empty muted">暂无待点评答卷。</p>
+            <div v-for="a in pendingComments" :key="a.id" class="teaching-row comment-row">
               <div><RouterLink :to="`/learning/submissions/${a.id}?from=comments`">{{ a.title }} · {{ a.realName }}</RouterLink>
                 <p class="muted">{{ a.context }} · V{{ a.version }} · {{ a.totalScore }} 分</p>
               </div>
@@ -496,7 +497,7 @@ onMounted(load)
                 <rect x="26" y="16" width="68" height="60" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
                 <path d="M42 36h36M42 48h36M42 60h22" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" />
               </svg>
-              <p class="home-empty-text">{{ teacher ? '发布任务后，学生提交会显示在这里' : '还没有提交记录，进入教学任务开始学习' }}</p>
+              <p class="home-empty-text">{{ teacher ? '暂无学生提交记录' : '暂无提交记录' }}</p>
             </div>
             <article v-for="a in recentRows" :key="a.id" class="student-recent-row">
               <div class="student-recent-main">
@@ -510,32 +511,45 @@ onMounted(load)
         </div>
       </section>
 
-      <section class="teaching-card message-board">
+      <section ref="messageBoard" v-loading="reading" class="teaching-card message-board" aria-label="消息提醒">
         <div class="teaching-heading">
           <div class="board-title-wrap">
-            <h2>消息</h2>
-            <span v-if="unreadCount" class="board-unread-count">{{ unreadCount }} 未读</span>
+            <h2>消息提醒</h2>
+            <span v-if="notices.unreadCounts[noticeSource]" class="board-unread-count" title="同一任务的同类提醒合并显示">{{ notices.unreadCounts[noticeSource] }} 组未读</span>
           </div>
           <div class="board-heading-actions">
-            <button v-if="noticeFilter === 'unread'" type="button" class="msg-filter-btn" @click="noticeFilter = 'all'">显示全部</button>
-            <button v-if="unreadCount" type="button" class="student-readall" @click="markAllRead">全部已读</button>
+            <button type="button" class="msg-filter-btn" :aria-pressed="noticeFilter === 'unread'"
+              @click="noticeFilter = noticeFilter === 'unread' ? 'all' : 'unread'; resetInbox()">只看未读</button>
+            <button type="button" class="student-readall" :disabled="!notices.unreadCounts[noticeSource]" @click="markAllRead">
+              {{ noticeSource === 'all' ? '全部标为已读' : '本类全部已读' }}
+            </button>
           </div>
         </div>
 
-        <div v-if="!visibleMessages.length" class="home-empty">
+        <div class="notice-sources" role="group" aria-label="按消息来源筛选">
+          <button v-for="(label,key) in sources" :key="key" v-show="key !== 'home' || cleanMessages.some(m => messageGroup(m) === 'home')"
+            type="button" :aria-pressed="noticeSource===key" @click="selectSource(key)">
+            {{ label }} <b v-if="notices.unreadCounts[key]">{{ notices.unreadCounts[key] }}</b>
+          </button>
+        </div>
+        <p v-if="readError" class="teaching-error" role="alert">{{ readError }}</p>
+        <button v-if="notices.error" type="button" @click="notices.load()">消息加载失败，点击重试</button>
+        <div v-else-if="!visibleMessages.length" class="home-empty">
           <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
             <rect x="24" y="22" width="72" height="50" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
             <path d="m27 25 33 23 33-23" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
             <circle cx="94" cy="24" r="10" fill="#e8f0fe" stroke="#c6dafc" stroke-width="2" />
             <path d="M94 19v10M89 24h10" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" />
           </svg>
-          <p class="home-empty-text">{{ noticeFilter === 'unread' ? '暂无未读消息' : '暂无消息' }}</p>
+          <p class="home-empty-text">{{ noticeFilter === 'unread' ? (noticeSource === 'all' ? '暂无未读消息' : '此分类暂无未读消息') : '暂无消息' }}</p>
         </div>
         <div v-else class="message-scroll-wrap">
-          <div class="panel-scroll">
-            <article v-for="m in visibleMessages" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
+          <div ref="messageList" class="panel-scroll">
+            <div v-for="thread in visibleMessages" :key="thread.key" class="message-thread">
+            <article v-for="m in expanded.has(thread.key) ? thread.messages : thread.messages.slice(0,1)" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
               <div class="student-notice-top">
                 <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
+                <span class="notice-source" :class="messageGroup(m)">{{ sources[messageGroup(m)] }}</span>
                 <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
                 <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
                 <time>{{ formatCompactTime(m.createdAt) }}</time>
@@ -550,11 +564,17 @@ onMounted(load)
                   <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
                   <span v-else-if="m.taskId" class="student-notice-context">科研任务 #{{ m.taskId }}</span>
                 </span>
-                <button v-if="messageAction(m)" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
+                <button v-if="isUnread(m)" class="read-one" type="button" @click="markRead(() => notices.readOne(m.id))">标为已读</button>
+                <button v-if="messageAction(m) && messageAction(m) !== '标为已读'" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
               </div>
             </article>
+            <button v-if="thread.messages.length > 1" class="thread-toggle" type="button"
+              :aria-expanded="expanded.has(thread.key)" @click="toggleThread(thread.key)">
+              {{ expanded.has(thread.key) ? '收起' : '展开 ' + thread.messages.length + ' 条同类提醒' }}
+              <span v-if="thread.unread"> · {{ thread.unread }} 条未读</span>
+            </button>
+            </div>
           </div>
-          <div class="message-fade" aria-hidden="true" />
         </div>
       </section>
     </div>
@@ -568,7 +588,7 @@ onMounted(load)
           最新答卷共 {{ topErrorsTotal }} 条错误记录 · 展示前 {{ topErrorBars.length }} 类
         </span>
       </div>
-      <p v-if="!topErrorBars.length && loaded" class="muted" style="margin: 0">{{ data.recent?.length ? '最新答卷中没有错误记录。' : '尚未收到答卷。学生提交后，这里会汇总常见错误。' }}</p>
+      <p v-if="!topErrorBars.length && loaded" class="muted" style="margin: 0">{{ data.recent?.length ? '最新答卷中没有错误记录。' : '暂无学生提交记录。' }}</p>
       <div v-else class="err-bar-grid">
         <button v-for="item in topErrorBars" :key="item.label" class="err-bar-item" type="button"
           :disabled="!item.sources.length" @click="showSources(item)">
@@ -613,11 +633,9 @@ onMounted(load)
 </template>
 
 <style scoped>
-/* 首页整体锁定在一屏内，内容在卡片内部滚动 */
+
 .home-page {
-  height: calc(100vh - 112px);
-  min-height: 0;
-  overflow: hidden;
+  min-height: calc(100vh - 112px);
 }
 
 .home-page > .teaching-card {
@@ -779,25 +797,10 @@ onMounted(load)
   scrollbar-color: #dadce0 transparent;
 }
 
-.home-page .recent-board .teaching-row {
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px solid #e8eaed;
-  border-radius: 14px;
-}
-
-.home-page .recent-board .teaching-row > div { min-width: 0; overflow-wrap: anywhere; }
+.home-page .recent-board .teaching-row > div { flex:0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .home-page .recent-board .teaching-row p { margin: 4px 0 0; }
 .home-page .recent-board .teaching-row .home-all-link { flex: none; }
-.home-page .recent-board .teaching-row:last-child {
-  border-bottom: 1px solid #e8eaed;
-}
 
-.home-page .recent-board .teaching-row strong {
-  color: #0b57d0;
-  font-size: 16px;
-  white-space: nowrap;
-}
 
 
 .home-page .msg-jump {
@@ -1200,9 +1203,9 @@ onMounted(load)
 }
 
 .home-page .teaching-two {
-  flex: 1;
+  flex: none;
   min-height: 0;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: stretch;
 }
@@ -1237,36 +1240,6 @@ onMounted(load)
   font-weight: 600;
 }
 
-.home-page .recent-board .mf-lock-pills {
-  background: var(--home-tonal);
-}
-
-.home-page .recent-board .mf-lock-pill {
-  padding: 6px 13px;
-  color: var(--home-text-secondary);
-  font-size: 13px;
-}
-
-.home-page .recent-board .mf-lock-pill:hover {
-  color: var(--home-text);
-}
-
-.home-page .recent-board .mf-lock-pill.active {
-  background: #ffffff;
-  color: var(--home-accent);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
-}
-
-.home-page .recent-board .mf-lock-count {
-  background: #e2e8f0;
-  color: #475569;
-}
-
-.home-page .recent-board .mf-lock-pill.active .mf-lock-count {
-  background: #d3e3fd;
-  color: var(--home-accent);
-}
-
 .home-page .home-all-link {
   height: 30px;
   padding: 0 12px;
@@ -1280,10 +1253,10 @@ onMounted(load)
   color: var(--home-accent);
 }
 
-.home-page .recent-board > .panel-scroll {
-  flex: 1;
-  min-height: 0;
-  gap: 10px;
+.home-page .todo-board > .panel-scroll {
+  max-height: 248px;
+  min-height: 160px;
+  gap: 0;
   padding-right: 2px;
 }
 
@@ -1539,15 +1512,7 @@ onMounted(load)
   padding-bottom: 28px;
 }
 
-.message-fade {
-  position: absolute;
-  left: 0;
-  right: 2px;
-  bottom: 0;
-  height: 28px;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.94) 82%, #ffffff 100%);
-  pointer-events: none;
-}
+
 
 .home-page .message-board > .home-empty {
   flex: 1;
@@ -1699,7 +1664,7 @@ onMounted(load)
 
 @media (max-width: 900px) {
   .home-page .teaching-two {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0,1fr);
   }
 
   .home-page .teaching-two > .teaching-card {
@@ -1754,4 +1719,54 @@ onMounted(load)
     max-width: none;
   }
 }
+.home-page .teaching-two > .teaching-card {border-radius:7px}
+.home-page .recent-board .comment-row {justify-content:flex-start;gap:12px;margin:0}
+.home-page .err-bar-grid {grid-template-columns:1fr}
+.home-page .teaching-two > .teaching-card { min-width:0 }
+.home-page .teaching-two > .teaching-card > .teaching-heading { flex-wrap:wrap; gap:8px; padding-block:8px; justify-content:space-between }
+.home-page .recent-board .student-task-row,
+.home-page .recent-board .student-recent-row,
+.home-page .recent-board .comment-row { flex:none; padding:10px 4px; min-height:76px; border:0; border-radius:0; border-bottom:1px solid #edf0f4; box-sizing:border-box }
+.home-page .recent-board .panel-scroll > :last-child { border-bottom:0 }
+.home-page .research-board > .panel-scroll { min-height:0 }
+.home-page .message-board { grid-column:1 / -1; scroll-margin-top:16px }
+.home-page .message-scroll-wrap { max-height: min(60vh,620px); flex:auto }
+.home-page .message-scroll-wrap > .panel-scroll { flex:auto; gap:0; padding:0 }
+.notice-sources { display:flex; gap:6px; border-bottom:1px solid #dee5ef; margin:0; flex-wrap:wrap }
+.notice-sources button { color:#536580; background:transparent; border:0; cursor:pointer; font:inherit; font-size:13px; display:flex; align-items:center; gap:6px; padding:8px 10px; border-bottom:2px solid transparent }
+.notice-sources button[aria-pressed=true] { border-color:var(--home-accent); background:transparent; color:var(--home-accent) }
+.notice-sources b { font-size:12px; background:#e7f0ff; color:#1555aa; padding:0 6px; border-radius:10px }
+.msg-filter-btn[aria-pressed=true] { color:#0b57d0; background:#dceaff; font-weight:600 }
+.student-readall:disabled { color:#858d9b; cursor:default; background:white }
+.message-thread { border-bottom:1px solid var(--home-border) }
+.message-thread:last-child { border-bottom:0 }
+.student-notice { border:0; border-radius:0; padding:12px 10px }
+.student-notice:not(.unread) .student-notice-top strong { font-weight:400; color:#536174 }
+.student-notice:hover { background:#f3f7fc }
+.notice-source { font-size:12px; font-weight:600; color:#536174; white-space:nowrap }
+.notice-source.research { color:#1054a3 }
+.notice-source.teaching { color:#006956 }
+.student-notice-foot .student-notice-meta { margin-right:auto }
+.read-one, .thread-toggle { font:inherit; font-size:13px; color:#1859a6; background:none; border:0; cursor:pointer; white-space:nowrap }
+.thread-toggle { padding:6px 12px 10px }
+.read-one:hover,.thread-toggle:hover { text-decoration:underline }
+@media(min-width:901px) {
+  .student-notice { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 16px; align-items:center }
+  .student-notice-top { grid-column:1 / -1 }
+  .student-notice-foot, .student-notice-copy { margin:0 }
+  .student-notice-meta { max-width:260px }
+}
+@media(max-width:600px) {
+  .student-notice-top { flex-wrap:wrap }
+  .student-notice-top strong { order:1; flex-basis:100%; white-space:normal }
+  .student-notice-top time { margin-left:auto }
+  .student-notice-foot { flex-wrap:wrap }
+  .notice-sources button { padding:8px 6px }
+  .board-heading-actions { flex-wrap:wrap }
+}
+@media(min-width:901px){
+
+  .home-page .err-bar-item {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 130px;align-items:center;gap:16px}
+}
+
 </style>

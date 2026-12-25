@@ -3,10 +3,11 @@ package edu.nju.jap.controller;
 import edu.nju.jap.common.ApiResponse;
 import edu.nju.jap.model.entity.GuideConfig;
 import edu.nju.jap.service.ConfigService;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
-import org.springframework.http.MediaType;
+import edu.nju.jap.model.entity.User;
+import edu.nju.jap.service.support.GuideAttachment;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -39,44 +40,40 @@ public class ConfigController {
     }
 
     @PostMapping
-    ApiResponse<Map<String, Object>> create(@RequestBody Map<String, Object> body) {
+    ApiResponse<Map<String, Object>> create(@RequestAttribute("currentUser") User user, @RequestBody Map<String, Object> body) {
+        requireAdmin(user);
         long id = configService.create(body);
         return ApiResponse.ok("配置保存成功", Map.of("configId", id));
     }
 
     @PutMapping("/{id}")
-    ApiResponse<GuideConfig> update(@PathVariable long id, @RequestBody Map<String, Object> body) {
+    ApiResponse<GuideConfig> update(@RequestAttribute("currentUser") User user, @PathVariable long id, @RequestBody Map<String, Object> body) {
+        requireAdmin(user);
         return ApiResponse.ok("配置更新成功", configService.update(id, body));
     }
 
     @DeleteMapping("/{id}")
-    ApiResponse<Void> delete(@PathVariable long id) {
+    ApiResponse<Void> delete(@RequestAttribute("currentUser") User user, @PathVariable long id) {
+        requireAdmin(user);
         configService.delete(id);
         return ApiResponse.ok("删除成功", null);
     }
 
     @PostMapping("/{id}/attachment")
-    ApiResponse<Void> uploadAttachment(@PathVariable int id, @RequestParam("file") MultipartFile file) throws IOException {
+    ApiResponse<Void> uploadAttachment(@RequestAttribute("currentUser") User user, @PathVariable int id, @RequestParam("file") MultipartFile file) throws IOException {
+        requireAdmin(user);
         configService.uploadAttachment(id, file);
         return ApiResponse.ok("附件上传成功", null);
     }
 
     @GetMapping("/{id}/attachment")
-    ResponseEntity<Resource> downloadAttachment(@PathVariable int id) {
-        java.io.File file = configService.getAttachmentFile(id);
-        Resource resource = new FileSystemResource(file);
-        GuideConfig config = configService.requireConfig(id);
-        String filename = config.attachmentName != null ? config.attachmentName : "attachment";
-        String contentType = filename.toLowerCase().endsWith(".pdf") ? "application/pdf"
-                : filename.toLowerCase().endsWith(".txt") ? "text/plain"
-                : filename.toLowerCase().endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                : "application/octet-stream";
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(contentType))
-                .header("Content-Disposition", "inline; filename=\"" + filename + "\"")
-                .header("Cache-Control", "no-store, no-cache, must-revalidate")
-                .header("Pragma", "no-cache")
-                .header("Expires", "0")
-                .body(resource);
+    ResponseEntity<?> downloadAttachment(@PathVariable int id, @RequestAttribute("currentUser") User user) {
+        if (!user.canCreateTask) requireAdmin(user);
+        var config = configService.requireConfig(id);
+        return new GuideAttachment(configService.getAttachmentFile(id).toPath(), config.attachmentName).response();
+    }
+
+    private void requireAdmin(User user) {
+        if (!"admin".equals(user.role)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "需要管理员权限");
     }
 }

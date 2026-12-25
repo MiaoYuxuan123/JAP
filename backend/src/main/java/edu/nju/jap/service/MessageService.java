@@ -25,19 +25,32 @@ public class MessageService {
     public Map<String, Object> list(HttpServletRequest request) {
         var user = currentUserService.requireCurrent(request);
         if ("admin".equals(user.role)) return Map.of("total", 0, "list", List.of());
-        List<Message> list = messageMapper.selectByUserId(user.id);
+        List<Message> list = messageMapper.selectByUserId(user.id, user.canCreateTask);
         return Map.of("total", list.size(), "list", list);
     }
 
     public Map<String, Object> unreadCount(HttpServletRequest request) {
         var user = currentUserService.requireCurrent(request);
         if ("admin".equals(user.role)) return Map.of("count", 0);
-        return Map.of("count", messageMapper.countUnread(user.id));
+        return Map.of("count", messageMapper.countUnread(user.id, user.canCreateTask));
     }
 
     public void markRead(long id, HttpServletRequest request) {
         var user = currentUserService.requireCurrent(request);
         messageMapper.markRead(id, user.id);
+    }
+
+    public void markSelected(List<Long> ids, HttpServletRequest request) {
+        var user = currentUserService.requireCurrent(request);
+        if (!ids.isEmpty()) messageMapper.markSelected(user.id, ids);
+    }
+
+    public void teachingSubmitted(long userId, long taskId) {
+        messageMapper.markTeachingSubmitted(userId, taskId);
+    }
+
+    public void reviewHandled(long userId, long taskId, long documentId) {
+        messageMapper.markReviewHandled(userId, taskId, documentId);
     }
 
     public void markAllRead(HttpServletRequest request) {

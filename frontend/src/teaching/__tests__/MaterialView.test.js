@@ -8,6 +8,11 @@ import client from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
 import MaterialView from '../MaterialView.vue'
 
+vi.mock('element-plus', async importOriginal => ({
+  ...await importOriginal(),
+  ElMessageBox: { confirm: vi.fn().mockResolvedValue('confirm') }
+}))
+
 vi.mock('../../components/GraphCanvas.vue', () => ({
   default: defineComponent({
     name: 'GraphCanvasStub',
@@ -228,7 +233,7 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
     editBtn.click()
     await nextTick()
     expect(root.querySelector('.material-edit-scroll')).not.toBeNull()
-    expect(root.querySelector('.material-workbench')).toBeNull()
+    expect(root.querySelector('.material-workbench .builder')).not.toBeNull()
 
     const cancelBtn = [...root.querySelectorAll('button')].find((b) => b.textContent.includes('取消编辑'))
     cancelBtn.click()
@@ -295,9 +300,9 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
     const title = root.querySelector('input:not([type=file])')
     title.value = 'unsaved'
     title.dispatchEvent(new Event('input'))
-    button('移除').click()
+    root.querySelector('[aria-label="删除P1"]').click()
     await flush()
-    expect(root.querySelectorAll('.teaching-question h3')).toHaveLength(0)
+    expect(root.querySelectorAll('.relation-table-row')).toHaveLength(0)
     client.get.mockRejectedValue(new Error('offline'))
     button('取消编辑').click()
     await flush()
@@ -415,9 +420,9 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
     expect(layout()).toEqual(graphLayout)
     button('编辑标准案例').click()
     await flush()
-    button('移除').click()
+    root.querySelector('[aria-label="删除P1"]').click()
     await flush()
-    expect(layout()).toBeNull()
+    expect(layout().nodePositions).toEqual({})
     button('取消编辑').click()
     await flush()
     expect(layout()).toEqual(graphLayout)

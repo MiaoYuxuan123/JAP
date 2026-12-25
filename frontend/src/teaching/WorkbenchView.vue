@@ -1,12 +1,15 @@
 <script setup>
+import { useNoticesStore } from '../stores/notices'
+const notices = useNoticesStore()
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { ElTable, ElTableColumn } from 'element-plus'
 import { computed, onMounted, ref, watch } from 'vue'
 import { isFullScore, taskContext } from './reportNavigation'
 import { useRoute, useRouter } from 'vue-router'
 import client from '../api/client'
-import GraphCanvas from '../components/GraphCanvas.vue'
+import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 import { formatShortDeadline, resolveTaskDeadlineMeta } from '../utils/taskDeadline'
-import { isTeacher, useRequest, modeLabels, formatTime, tagLabels, relationLabels } from './shared'
+import { isTeacher, useRequest, modeLabels, formatTime } from './shared'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,15 +27,8 @@ const rosterCaseFilter = ref('ALL')
 const rosterStatusFilter = ref('all')
 const rosterQuery = ref('')
 const selectedCaseId = ref(null)
-const activeStdPropId = ref('')
-const activeStdRelId = ref('')
 
-const trainModeMap = {
-  LABEL: 'ELEMENT_QUIZ',
-  RELATION: 'RELATION_PUZZLE',
-  SEGMENTATION: 'SEGMENTATION',
-  FULL_GRAPH: 'FULL_GRAPH'
-}
+import { trainModeMap } from './taskPresentation'
 
 const allCases = computed(() => task.value?.cases || [])
 const pendingCaseCount = computed(() => allCases.value.filter((c) => c.status !== '已完成').length)
@@ -264,61 +260,16 @@ const activeStandardCase = computed(() => {
   }
 })
 
-const stdProps = computed(() => activeStandardCase.value.standard?.propositions || [])
-const stdRels = computed(() => (activeStandardCase.value.standard?.relations || []).filter((r) => Boolean(r.type)))
-
-const stdPaperSegments = computed(() => {
-  const text = activeStandardCase.value.body || ''
-  if (!text) return []
-  const sorted = [...stdProps.value]
-    .filter((p) => typeof p.startPos === 'number' && typeof p.endPos === 'number' && p.endPos > p.startPos)
-    .sort((a, b) => a.startPos - b.startPos)
-  const out = []
-  let cursor = 0
-  for (const p of sorted) {
-    const start = Math.max(cursor, Math.min(text.length, p.startPos))
-    const end = Math.max(start, Math.min(text.length, p.endPos))
-    if (start > cursor) out.push({ type: 'plain', text: text.slice(cursor, start) })
-    if (end > start) out.push({ type: 'prop', text: text.slice(start, end), prop: p })
-    cursor = end
-  }
-  if (cursor < text.length) out.push({ type: 'plain', text: text.slice(cursor) })
-  return out
-})
-
-function formatTagName(code) {
-  if (!code) return '未定性'
-  return tagLabels[code] ? `${code} · ${tagLabels[code]}` : code
-}
-
-function toneClass(tag) {
-  if (!tag) return 'tone-empty'
-  if (tag.startsWith('GM')) return 'tone-gm'
-  if (tag === 'SF') return 'tone-sf'
-  if (tag === 'GF') return 'tone-gf'
-  return 'tone-sm'
-}
-
-function selectStdProp(prop) {
-  activeStdPropId.value = prop.propId
-  const hitRel = stdRels.value.find((r) => (r.members || []).includes(prop.propId))
-  activeStdRelId.value = hitRel ? hitRel.relId : ''
-}
-
 async function load() {
   await run(async () => {
     const data = await client.get(`/teaching/assignments/${route.params.id}`)
     task.value = data
+    notices.viewTask('teaching', data.id || route.params.id)
     if (data.cases?.length) {
       selectedCaseId.value = data.cases[0].id
     }
   })
 }
-
-watch(selectedCaseId, () => {
-  activeStdPropId.value = ''
-  activeStdRelId.value = ''
-})
 
 onMounted(load)
 </script>
@@ -336,6 +287,7 @@ onMounted(load)
           <span class="task-role-tag role-annotate">{{ modeLabels[task.mode] || task.mode }}</span>
           <span class="task-role-tag role-creator">{{ task.className }}</span>
           <h1 class="mf-hub-title banner-title">{{ task.title }}</h1>
+          <TaskGuideDialog kind="teaching" :id="task.id" />
         </div>
       </div>
 
@@ -464,7 +416,7 @@ onMounted(load)
           <div class="hub-card-head">
             <div>
               <h2>任务参考标准与论证图谱</h2>
-              <p class="muted">切换右侧案例胶囊，查看本任务各案例的标准标注与 ELK 论证图谱</p>
+              <p class="muted">点击要素或关系可在原文和图谱中定位。</p>
             </div>
             <div v-if="allCases.length > 1" class="mf-lock-pills">
               <button
@@ -480,53 +432,8 @@ onMounted(load)
             </div>
           </div>
 
-          <div class="std-split-grid">
-            <div class="std-col">
-              <div class="std-col-head">
-                <strong>{{ activeStandardCase.title }}</strong>
-                <span class="mf-lock-count">{{ stdProps.length }} 命题</span>
-              </div>
-              <article class="std-paper">
-                <template v-for="(seg, i) in stdPaperSegments" :key="i">
-                  <span v-if="seg.type === 'plain'">{{ seg.text }}</span>
-                  <mark
-                    v-else
-                    class="std-mark annotation-highlight"
-                    :class="[toneClass(seg.prop.tag), { active: activeStdPropId === seg.prop.propId }]"
-                    @click="selectStdProp(seg.prop)"
-                  >
-                    <span class="annotation-mark">{{ seg.prop.propId }} · {{ formatTagName(seg.prop.tag) }}</span>{{ seg.text }}
-                  </mark>
-                </template>
-              </article>
-            </div>
-
-            <div class="std-col">
-              <div class="std-col-head">
-                <strong>标准法律论证图谱</strong>
-                <span class="mf-lock-count">{{ stdRels.length }} 关系</span>
-              </div>
-              <div class="std-graph-stage">
-                <GraphCanvas
-                  :propositions="stdProps"
-                  :relations="stdRels"
-                  :active-relation-id="activeStdRelId"
-                />
-              </div>
-              <div v-if="stdRels.length" class="std-rel-chips">
-                <button
-                  v-for="r in stdRels"
-                  :key="r.relId"
-                  type="button"
-                  class="std-rel-chip"
-                  :class="{ active: activeStdRelId === r.relId }"
-                  @click="activeStdRelId = activeStdRelId === r.relId ? '' : r.relId"
-                >
-                  <b>{{ r.relId }}</b> {{ r.type }}({{ (r.members || []).join(', ') }}) · {{ relationLabels[r.type] || r.type }}
-                </button>
-              </div>
-            </div>
-          </div>
+          <AnnotationWorkbench :key="activeStandardCase.id" style="height:70vh;flex:none" readonly :guide="task.guideConfig"
+            :body="activeStandardCase.body" :model-value="activeStandardCase.standard" />
         </section>
       </template>
 
@@ -946,22 +853,6 @@ onMounted(load)
   overflow-y: auto;
 }
 
-.std-mark {
-  background: var(--tone-bg);
-  color: #202124;
-  padding: 2px 5px 2px 0;
-  cursor: pointer;
-}
-
-.std-mark.active {
-  box-shadow: 0 0 0 2px #1a73e8;
-}
-
-.std-mark.tone-gm { --tone-bg: #e8f0fe; --tone-fg: #1967d2; }
-.std-mark.tone-sf { --tone-bg: #e6f4ea; --tone-fg: #1e8e3e; }
-.std-mark.tone-gf { --tone-bg: #f3e8fd; --tone-fg: #8430ce; }
-.std-mark.tone-sm { --tone-bg: #fef7e0; --tone-fg: #b06000; }
-.std-mark.tone-empty { --tone-bg: #e2e8f0; --tone-fg: #475569; }
 
 
 .std-graph-stage {

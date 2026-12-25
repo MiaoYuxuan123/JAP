@@ -4,8 +4,7 @@ import { makeInstaller } from 'element-plus/es/make-installer.mjs'
 import {
   ElAlert, ElBadge, ElButton, ElCard, ElCheckbox, ElCheckboxGroup, ElDialog,
   ElDivider, ElDrawer, ElDropdown, ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem,
-  ElIcon, ElInput, ElInputNumber, ElLoading, ElOption, ElPagination, ElPopover, ElRadioButton,
-  ElRadioGroup, ElSelect, ElStep, ElSteps, ElSwitch, ElTabPane, ElTabs, ElTag, ElTooltip
+  ElIcon, ElInput, ElInputNumber, ElLoading, ElOption, ElPagination, ElPopover, ElRadio, ElSelect, ElStep, ElSteps, ElSwitch, ElTabPane, ElTabs, ElTag, ElTooltip
 } from 'element-plus'
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import 'element-plus/dist/index.css'
@@ -22,7 +21,7 @@ import router from './router'
 const ElementPlus = makeInstaller([
   ElAlert, ElBadge, ElButton, ElCard, ElCheckbox, ElCheckboxGroup, ElDialog, ElDivider, ElDrawer,
   ElDropdown, ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElIcon, ElInput,
-  ElInputNumber, ElLoading, ElOption, ElPagination, ElPopover, ElRadioButton, ElRadioGroup,
+  ElInputNumber, ElLoading, ElOption, ElPagination, ElPopover, ElRadio,
   ElSelect, ElStep, ElSteps, ElSwitch, ElTabPane, ElTabs, ElTag, ElTooltip
 ])
 

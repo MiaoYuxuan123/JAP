@@ -152,6 +152,7 @@ public class ReviewService {
                 source.relations, false, source.graphLayout);
         upsertSnapshot(taskId, td.getId(), arbitratorId, String.valueOf(annotatorId), true, annotatorId);
         taskStageSyncService.afterArbitrationConfirmed(taskId, td.getId());
+        messageService.reviewHandled(reviewer.id, taskId, td.getId());
         String docTitle = resolveDocTitle(td);
         int msgDataId = resolveDataId(td);
         messageService.send(annotatorId, "ARBITRATION", "裁定通过",
@@ -180,7 +181,7 @@ public class ReviewService {
         long dataId = MapBodyUtils.longValue(body.get("dataId"), MapBodyUtils.longValue(body.get("documentId"), 0));
         TaskDocument td = taskDocumentResolver.requireTaskDocument(taskId, dataId);
         TaskItem task = requireReviewer(taskId, request);
-        requireAssignedReviewer(task, td, request);
+        User reviewer = requireAssignedReviewer(task, td, request);
         requireAllAnnotatorsSubmitted(taskId, td);
         requireNotExpired(taskId);
         ArbitrationSnapshot arb = arbitrationSnapshotMapper.selectByTaskAndDoc(taskId, td.getId());
@@ -195,6 +196,7 @@ public class ReviewService {
         arb.setArbitratedAt(LocalDateTime.now());
         arbitrationSnapshotMapper.update(arb);
         taskStageSyncService.afterArbitrationConfirmed(taskId, td.getId());
+        messageService.reviewHandled(reviewer.id, taskId, td.getId());
         String docTitle = resolveDocTitle(td);
         int msgDataId = resolveDataId(td);
         if (arb.getBasedOnAnnotatorId() != null) {
@@ -215,7 +217,7 @@ public class ReviewService {
         TaskDocument td = taskDocumentResolver.requireTaskDocument(taskId, dataId);
         requireNotExpired(taskId);
         TaskItem task = requireReviewer(taskId, request);
-        requireAssignedReviewer(task, td, request);
+        User reviewer = requireAssignedReviewer(task, td, request);
         requireNotConfirmed(taskId, td);
         annotationPersistenceService.rejectAnnotation(taskId, td.getId(), annotatorId, reason);
 
@@ -225,6 +227,7 @@ public class ReviewService {
             arbitrationSnapshotMapper.deleteByTaskAndDoc(taskId, td.getId());
         }
         taskStageSyncService.afterAnnotationRejected(taskId, td.getId());
+        messageService.reviewHandled(reviewer.id, taskId, td.getId());
         String docTitle = resolveDocTitle(td);
         int msgDataId = resolveDataId(td);
         messageService.send(annotatorId, "ARBITRATION", "不予采纳",

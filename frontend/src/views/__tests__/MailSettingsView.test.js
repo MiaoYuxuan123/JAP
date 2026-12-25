@@ -33,7 +33,11 @@ beforeEach(() => {
   localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); const pinia = createPinia(); setActivePinia(pinia); auth = useAuthStore()
   auth.refreshSession({ token: jwt, user: { id: 1, role: 'admin', canCreateTask: true } }, false)
   data = { source: 'DATABASE', revision: 4, enabled: false, productName: 'Platform', publicBaseUrl: 'https://platform.example', fromAddress: 'sender@example.com', smtpHost: 'smtp.example.com', smtpPort: 465, smtpUsername: 'sender@example.com', smtpAuth: true, securityMode: 'SSL', hasPassword: true, available: false, problem: '邮件功能已关闭' }
-  requests = []; reply = async c => ({ config: c, data: { code: 200, data } }); client.defaults.adapter = async c => { requests.push(c); return reply(c) }
+  requests = []; reply = async c => ({ config: c, data: { code: 200, data } }); client.defaults.adapter = async c => {
+    if (c.url === '/messages') return { config: c, data: { code: 200, data: [] } }
+    requests.push(c)
+    return reply(c)
+  }
   app = createApp(App).use(pinia); Object.entries(stubs).forEach(([name, component]) => app.component(name, component)); app.directive('loading', {})
 })
 afterEach(() => { if (root) app.unmount(); root?.remove(); root = null })

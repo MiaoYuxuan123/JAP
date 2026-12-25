@@ -29,7 +29,7 @@ public class PracticeRecords {
             """, user.id,user.id);
         cases.addAll(store.list("""
             SELECT 'TRAINING' origin, a.id, g.title, a.training_mode AS mode, a.attempt_no AS version,
-                   a.case_code, g.extracted_text body, a.student_payload_json AS answer_json,
+                   a.case_code, a.student_payload_json AS answer_json,
                    a.diff_report_json AS report_json, a.total_score, 1 published, 0 archived
               FROM training_attempt a %s JOIN global_document g ON g.id=m.global_doc_id
              WHERE a.user_id=? AND a.id IN (
@@ -40,7 +40,9 @@ public class PracticeRecords {
         for (var row : cases) {
             row.put("standard",row.containsKey("standardJson") ? store.map(row.remove("standardJson"))
                 : standards.computeIfAbsent(str(row,"caseCode"),training::reviewStandard));
-            row.put("answer",store.map(row.remove("answerJson")));
+            var answer = store.map(row.remove("answerJson"));
+            if ("TRAINING".equals(row.get("origin"))) row.put("body", answer.remove("sourceText"));
+            row.put("answer", answer);
             var report = store.map(row.remove("reportJson"));
             row.put("issues", num(row.get("totalScore")) == 100 ? List.of()
                 : "TRAINING".equals(row.get("origin"))
@@ -180,7 +182,7 @@ public class PracticeRecords {
             SELECT a.id, a.user_id, a.case_code, a.training_mode, a.attempt_no AS version,
                    a.total_score, a.element_score AS label_score, a.relation_score,
                    a.structure_score AS segment_score, a.teacher_comment, a.submitted_at,
-                   a.student_payload_json AS answer_json, a.diff_report_json AS report_json,
+                   a.student_payload_json AS answer_json, a.reflection_note, a.diff_report_json AS report_json,
                    g.title, g.extracted_text AS body,
                    COALESCE(NULLIF(TRIM(u.real_name), ''), u.username) AS student_name
               FROM training_attempt a
@@ -202,6 +204,7 @@ public class PracticeRecords {
             """, row.get("userId"), caseCode, rawMode);
         var rawReport = store.map(row.remove("reportJson"));
         var answer = store.map(row.remove("answerJson"));
+        row.put("body", answer.remove("sourceText"));
         var standard = training.reviewStandard(caseCode);
         var issues = num(row.get("totalScore")) == 100
                 ? List.<Map<String, Object>>of()
@@ -306,11 +309,22 @@ public class PracticeRecords {
         String topic=required(body,"topic",32);
         if (!Set.of("label","source","relation","segment").contains(topic)) throw error(400,"复习主题无效");
         String query=switch(origin) {
-            case "TRAINING" -> "SELECT id FROM training_attempt WHERE user_id=? AND id=? FOR UPDATE";
-            case "MATERIAL" -> "SELECT id FROM practice_attempt WHERE user_id=? AND id=? FOR UPDATE";
+            case "TRAINING" -> """
+                SELECT latest.id FROM training_attempt original
+                JOIN training_attempt latest ON latest.user_id=original.user_id
+                    AND latest.case_code=original.case_code AND latest.training_mode=original.training_mode
+                WHERE original.user_id=? AND original.id=? ORDER BY latest.id DESC LIMIT 1 FOR UPDATE
+                """;
+            case "MATERIAL" -> """
+                SELECT latest.id FROM practice_attempt original
+                JOIN practice_attempt latest ON latest.user_id=original.user_id
+                    AND latest.material_id=original.material_id AND latest.mode=original.mode
+                WHERE original.user_id=? AND original.id=? ORDER BY latest.id DESC LIMIT 1 FOR UPDATE
+                """;
             default -> throw error(400,"无效的练习来源");
         };
-        store.one(query,user.id,id);
+        if (num(store.one(query,user.id,id).get("id")) != id)
+            throw error(409,"答卷版本已变化，请刷新后复习最新答卷");
         int pass=yes(body.get("passed")) ? 1 : 0;
         int updated=store.db.update("""
             UPDATE practice_review SET attempt_count=attempt_count+1,pass_count=pass_count+?,

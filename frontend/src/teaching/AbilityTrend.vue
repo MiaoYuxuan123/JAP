@@ -38,7 +38,7 @@ const change = computed(() => points.value.at(-1)[metric.value] - points.value.a
         <option v-for="g in groups" :key="g.key" :value="g.key">{{ g.label }}</option>
       </select>
     </div>
-    <p v-if="!focus">提交第一份作答后，可在这里查看成绩变化。</p>
+    <p v-if="!focus">首次提交作答后可查看成绩变化。</p>
     <template v-else>
       <div v-if="focus.mode === 'FULL_GRAPH'" class="metrics">
         <button v-for="(label, key) in {totalScore:'综合', labelScore:'要素辨析', relationScore:'关系判断'}"

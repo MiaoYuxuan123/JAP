@@ -27,7 +27,7 @@ class TeachingMistakeReviewTest {
             var db = new JdbcTemplate(source);
             var store = new TeachingStore(db, json);
             var classes = new TeachingClassService(store);
-            var assignments = new TeachingAssignmentService(store, classes, null, null);
+            var assignments = new TeachingAssignmentService(store, classes, null, mock(edu.nju.jap.service.MessageService.class), null);
 
             String body = "本案中，崔某熙与七某传媒公司签订了《合作协议》。据此，本院认定双方之间存在劳动关系。";
             String snap = json.writeValueAsString(Map.of(

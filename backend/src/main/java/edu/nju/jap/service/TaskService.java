@@ -11,6 +11,7 @@ import edu.nju.jap.model.dto.response.TaskSummary;
 import edu.nju.jap.model.entity.AnnotationResult;
 import edu.nju.jap.model.entity.ArbitrationResult;
 import edu.nju.jap.model.entity.TaskItem;
+import edu.nju.jap.model.entity.GuideConfig;
 import edu.nju.jap.model.entity.User;
 import edu.nju.jap.model.po.Task;
 import edu.nju.jap.model.po.TaskDocument;
@@ -73,6 +74,15 @@ public class TaskService {
         this.messageService = messageService;
         this.segmentationSnapshotMapper = segmentationSnapshotMapper;
         this.taskStageSyncService = taskStageSyncService;
+    }
+
+    public record HomeTask(int taskId, String taskName, String status, LocalDateTime deadline) {}
+
+    public List<HomeTask> homeSummary(HttpServletRequest request) {
+        User user = currentUserService.requireCurrent(request);
+        return taskMapper.homeSummary(user.id, user.canCreateTask || "admin".equals(user.role)).stream()
+                .map(task -> new HomeTask(task.getId(), task.getTitle(), task.getStatus(), task.getDeadline()))
+                .toList();
     }
 
     public Map<String, Object> list(String status, String keyword, int page, int pageSize, String sort,
@@ -207,6 +217,17 @@ public class TaskService {
         return documentIds.stream()
                 .map(id -> Map.<String, Object>of("sourceType", "GLOBAL", "globalDocId", id))
                 .toList();
+    }
+
+    public GuideConfig guide(int id, HttpServletRequest request) {
+        User user = currentUserService.requireCurrent(request);
+        TaskItem task = requireTask(id);
+        if (!"admin".equals(user.role) && task.creatorId != user.id
+                && !task.annotatorIds.contains(user.id) && !task.isReviewer(user.id)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权查看该任务的指南");
+        }
+        if (task.configSnapshot == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "任务未指定指南");
+        return task.configSnapshot;
     }
 
     public TaskDetail detail(long id) {

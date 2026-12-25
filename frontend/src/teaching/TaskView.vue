@@ -1,4 +1,5 @@
 <script setup>
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElDatePicker } from 'element-plus'
@@ -7,11 +8,7 @@ import client from '../api/client'
 import { usePendingChanges } from './usePendingChanges'
 import { taskContext } from './reportNavigation'
 import { saveBlobAs } from '../utils/saveFile'
-import {
-  compareByDeadlineUrgency,
-  formatShortDeadline,
-  resolveTaskDeadlineMeta
-} from '../utils/taskDeadline'
+import { compareByDeadlineUrgency } from '../utils/taskDeadline'
 import { isTeacher, useRequest, modeLabels } from './shared'
 const route = useRoute()
 const router = useRouter()
@@ -22,9 +19,10 @@ const tasks = ref([])
 const classes = ref([])
 const materials = ref([])
 const legacyTasks = ref([])
+const guideVersions = ref([])
 
 const quickLock = ref(resolveInitialLock())
-const sortBy = ref(['idAsc', 'idDesc'].includes(route.query.sort) ? route.query.sort : 'deadlineUrgent')
+const sortBy = ref(['idAsc', 'idDesc', 'deadlineUrgent'].includes(route.query.sort) ? route.query.sort : (teacher ? 'idDesc' : 'deadlineUrgent'))
 const query = ref(String(route.query.q || ''))
 const visible = ref(false)
 const preview = ref(null)
@@ -39,7 +37,7 @@ const publicCount = computed(() => selectedMaterials.value.filter(m => m.publish
 function materialProblem(m) {
   if (!m.propCount) return '缺少标准命题，请先在案例素材库标注'
   if (['RELATION', 'FULL_GRAPH'].includes(form.mode) && !m.relCount) {
-    return '缺少标准关系，可改为文本切割或标签选择'
+    return '缺少标准关系，可改为文本切割或要素定性'
   }
   return ''
 }
@@ -50,6 +48,7 @@ function materialLabel(m) {
 const publishHint = computed(() => {
   if (!form.title.trim()) return '请填写任务名称'
   if (form.id) return ''
+  if (!form.guideVersionId) return guideVersions.value.length ? '请选择标注指南' : '暂无指南，请联系管理员添加'
   if (!selectedClass.value) return '请选择班级'
   if (!form.materialIds.length) return '请至少选择一篇案例'
   if (selectedMaterials.value.length !== form.materialIds.length) return '请移除已归档或不可用的案例'
@@ -65,6 +64,7 @@ const form = reactive({
   classId: null,
   materialId: null,
   materialIds: [],
+  guideVersionId: null,
   mode: 'FULL_GRAPH',
   deadline: '',
   allowRetry: true,
@@ -72,7 +72,7 @@ const form = reactive({
 })
 
 const initialForm = ref('')
-const formState = () => JSON.stringify([form.title, form.description, form.classId, form.materialIds, form.mode, form.deadline, form.allowRetry])
+const formState = () => JSON.stringify([form.title, form.description, form.classId, form.materialIds, form.guideVersionId, form.mode, form.deadline, form.allowRetry])
 const confirmDiscard = usePendingChanges(
   computed(() => visible.value && initialForm.value !== formState()),
   computed(() => visible.value && busy.value),
@@ -82,12 +82,7 @@ async function closeEditor() {
   if (await confirmDiscard()) visible.value = false
 }
 
-const trainMode = {
-  LABEL: 'ELEMENT_QUIZ',
-  RELATION: 'RELATION_PUZZLE',
-  SEGMENTATION: 'SEGMENTATION',
-  FULL_GRAPH: 'FULL_GRAPH'
-}
+import { trainModeMap as trainMode, taskState } from './taskPresentation'
 
 function resolveInitialLock() {
   const s = String(route.query.status || '')
@@ -105,54 +100,16 @@ function resolveInitialLock() {
 watch(() => route.query, params => {
   quickLock.value = resolveInitialLock()
   if (query.value.trim() !== (params.q || '')) query.value = String(params.q || '')
-  sortBy.value = ['idAsc', 'idDesc'].includes(params.sort) ? params.sort : 'deadlineUrgent'
+  sortBy.value = ['idAsc', 'idDesc', 'deadlineUrgent'].includes(params.sort) ? params.sort : (teacher ? 'idDesc' : 'deadlineUrgent')
 })
 
 function setQuickLock(nextLock) {
   quickLock.value = nextLock
 }
 
-function resolveTeachingDeadlineMeta(t) {
-  if (!teacher && t.status === '已完成') {
-    return {
-      urgency: 'completed',
-      badgeText: '已完成',
-      dateLabel: t.deadline ? `原截止 ${formatShortDeadline(t.deadline)}` : '全部文书已完成',
-      hasDeadline: Boolean(t.deadline),
-      isExpired: false,
-      isUrgentOrSoon: false,
-      remainingMs: Number.POSITIVE_INFINITY,
-      timestamp: t.deadline ? new Date(t.deadline).getTime() : Number.POSITIVE_INFINITY
-    }
-  }
-  if (t.archived) {
-    return {
-      urgency: 'expired',
-      badgeText: '班级已归档',
-      dateLabel: t.deadline ? `原截止 ${formatShortDeadline(t.deadline)}` : '历史记录已保留',
-      hasDeadline: Boolean(t.deadline),
-      isExpired: true,
-      isUrgentOrSoon: false,
-      remainingMs: Number.NEGATIVE_INFINITY,
-      timestamp: t.deadline ? new Date(t.deadline).getTime() : 0
-    }
-  }
-  const meta = resolveTaskDeadlineMeta({ deadline: t.deadline, status: '进行中' })
-  if (t.overdue && !meta.isExpired) {
-    return {
-      ...meta,
-      urgency: 'expired',
-      badgeText: '已截止',
-      isExpired: true,
-      isUrgentOrSoon: false
-    }
-  }
-  return meta
-}
-
 const enrichedTasks = computed(() =>
   tasks.value.map((t) => {
-    const deadlineMeta = resolveTeachingDeadlineMeta(t)
+    const deadlineMeta = taskState(t, teacher ? 'teacher' : 'student')
     const cases = t.cases || []
     const caseCount = t.caseCount || cases.length || 1
     const doneCaseCount = cases.filter((c) => c.status === '已完成').length
@@ -216,12 +173,19 @@ const filtered = computed(() => {
     rows = rows.filter((t) => t.matchedCase || `${t.title || ''} ${t.className || ''}`.toLowerCase().includes(kw))
   }
 
-  return [...rows].sort((a, b) => {
+  const sorted = [...rows].sort((a, b) => {
     if (sortBy.value === 'deadlineUrgent') {
       return compareByDeadlineUrgency(a.deadlineMeta, b.deadlineMeta, a.createdAt || a.id, b.createdAt || b.id)
     }
     return sortBy.value === 'idAsc' ? Number(a.id) - Number(b.id) : Number(b.id) - Number(a.id)
   })
+  if (teacher) return sorted
+  const byClass = new Map()
+  for (const task of sorted) {
+    if (!byClass.has(task.classId)) byClass.set(task.classId, [])
+    byClass.get(task.classId).push(task)
+  }
+  return [...byClass.values()].flat()
 })
 
 const paged = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize))
@@ -272,7 +236,7 @@ const statusKeys = { all: undefined, todo: 'pending', done: 'completed', ended: 
 
 function listQuery() {
   return { ...route.query, status: statusKeys[quickLock.value], q: query.value.trim() || undefined,
-    sort: sortBy.value === 'deadlineUrgent' ? undefined : sortBy.value,
+    sort: sortBy.value === (teacher ? 'idDesc' : 'deadlineUrgent') ? undefined : sortBy.value,
     page: page.value > 1 ? String(page.value) : undefined }
 }
 
@@ -303,10 +267,11 @@ async function load() {
     tasks.value = await client.get('/teaching/assignments')
     if (!tasks.value.length) page.value = 1
     if (teacher) {
-      [classes.value, materials.value, legacyTasks.value] = await Promise.all([
+      [classes.value, materials.value, legacyTasks.value, guideVersions.value] = await Promise.all([
         client.get('/teaching/classes'),
         client.get('/teaching/materials'),
-        client.get('/teaching/legacy-assignments')
+        client.get('/teaching/legacy-assignments'),
+        client.get('/configs/versions')
       ])
     }
   })
@@ -321,6 +286,7 @@ function create() {
     classId: activeClasses.value.find(c => String(c.id) === classId.value)?.id ?? activeClasses.value.find(c => c.studentCount > 0)?.id ?? activeClasses.value[0]?.id,
     materialId: null,
     materialIds: [],
+    guideVersionId: null,
     mode: 'FULL_GRAPH',
     deadline: '',
     allowRetry: true,
@@ -425,7 +391,7 @@ onMounted(load)
 <template>
   <div class="mf-task-hub" v-loading="busy">
     <header class="mf-hub-header">
-      <h1 class="mf-page-title">{{ teacher ? '我的教学' : '我的课程' }}</h1>
+      <h1 class="mf-page-title">教学任务</h1>
 
       <div v-if="teacher" class="hub-header-right">
         <button type="button" class="mf-cta-btn" @click="create">
@@ -499,9 +465,9 @@ onMounted(load)
     </section>
 
     <section v-if="paged.length" class="task-rows">
+      <template v-for="(t,i) in paged" :key="t.id">
+      <h2 v-if="!teacher && (!i || paged[i-1].classId !== t.classId)" class="class-title">{{ t.className }}</h2>
       <article
-        v-for="t in paged"
-        :key="t.id"
         class="task-row"
         :class="{ 'is-done': isRowDone(t) }"
       >
@@ -514,8 +480,8 @@ onMounted(load)
             <RouterLink :to="detailLink(t)">{{ t.title }}</RouterLink>
           </h2>
           <p class="task-row-meta">
-            <span>{{ t.className }}</span>
-            <span class="task-meta-sep" aria-hidden="true">·</span>
+            <template v-if="teacher"><span>{{ t.className }}</span>
+            <span class="task-meta-sep" aria-hidden="true">·</span></template>
             <span>{{ modeLabels[t.mode] || t.mode }}</span>
             <span class="task-meta-sep" aria-hidden="true">·</span>
             <template v-if="teacher">
@@ -574,6 +540,7 @@ onMounted(load)
           </el-dropdown>
         </div>
       </article>
+      </template>
     </section>
 
     <div v-else-if="!busy && !loadFailed" class="mf-empty-state" role="status">
@@ -672,6 +639,12 @@ onMounted(load)
               />
             </el-select>
           </el-form-item>
+          <el-form-item label="标注指南（发布后固定，所有案例共用）" required>
+            <el-select v-model="form.guideVersionId" filterable placeholder="选择指南版本" style="flex: 1; margin-right: 10px">
+              <el-option v-for="guide in guideVersions" :key="guide.id" :label="guide.versionName" :value="guide.id" />
+            </el-select>
+            <TaskGuideDialog kind="preview" :id="form.guideVersionId" />
+          </el-form-item>
           <el-form-item label="训练类型">
             <el-select v-model="form.mode" style="width: 100%">
               <el-option v-for="(label, value) in modeLabels" :key="value" :label="label" :value="value" />
@@ -735,6 +708,7 @@ onMounted(load)
 </template>
 
 <style scoped>
+.class-title {margin:0;padding:12px 18px;font-size:15px;color:#274a72;background:#f1f5fa}
 .class-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; color: #334155; }
 .class-filter a { color: #174ea6; }
 .hub-header-right {

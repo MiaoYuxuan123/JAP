@@ -5,6 +5,42 @@
         AND COALESCE(t.description, '') NOT LIKE '[INTERNAL_GOLD]%'
         AND COALESCE(t.description, '') != '教师独自完成标注后写回案例库'
     </sql>
+    <!-- Rank actionable document stages before limiting the result to three distinct tasks. -->
+    <select id="homeSummary" resultType="edu.nju.jap.model.po.Task">
+        SELECT id, title, status, deadline FROM (
+            SELECT visible.*, ROW_NUMBER() OVER (
+                PARTITION BY id ORDER BY priority, CASE WHEN deadline IS NULL THEN 1 ELSE 0 END, deadline, status
+            ) AS stage_rank
+            FROM (
+                SELECT t.id, t.title, d.status,
+                    CASE WHEN d.status IN ('要素切分中','切分待裁定')
+                         THEN COALESCE(t.segmentation_deadline,t.deadline) ELSE t.deadline END AS deadline,
+                    CASE WHEN #{teacher} AND d.status IN ('待裁定','切分待裁定') THEN 0 ELSE 1 END AS priority
+                FROM task t JOIN task_document d ON d.task_id=t.id
+                WHERE d.status != '可导出' AND t.status != '可导出'
+                <include refid="excludeInternalGold"/>
+                <choose>
+                    <when test="teacher">AND t.creator_id=#{userId}</when>
+                    <otherwise>
+                        AND EXISTS (
+                            SELECT 1 FROM task_member m WHERE m.task_id=t.id AND m.user_id=#{userId}
+                            AND (
+                              (m.role_in_task='标注员' AND d.status IN ('要素切分中','标注中')
+                                AND NOT EXISTS (SELECT 1 FROM annotation a
+                                  WHERE a.task_id=t.id AND a.document_id=d.id AND a.user_id=m.user_id
+                                  AND a.record_type=CASE WHEN d.status='要素切分中' THEN 'SEGMENTATION' ELSE 'ANNOTATION' END
+                                  AND a.status='SUBMITTED'))
+                              OR (m.role_in_task='裁定者' AND d.status IN ('切分待裁定','待裁定')
+                                  AND (d.arbitrator_id IS NULL OR d.arbitrator_id=m.user_id))
+                            )
+                        )
+                    </otherwise>
+                </choose>
+            ) visible
+            <if test="!teacher">WHERE deadline IS NULL OR deadline &gt; CURRENT_TIMESTAMP</if>
+        ) ranked WHERE stage_rank=1
+        ORDER BY priority, CASE WHEN deadline IS NULL THEN 1 ELSE 0 END, deadline, id DESC LIMIT 3
+    </select>
     <select id="selectById" resultType="edu.nju.jap.model.po.Task">SELECT * FROM task WHERE id=#{id}</select>
     <select id="selectAll" resultType="edu.nju.jap.model.po.Task">
         SELECT t.* FROM task t
