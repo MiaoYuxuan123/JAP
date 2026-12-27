@@ -137,7 +137,7 @@
       :total="displayRows.length"
       layout="prev, pager, next, jumper"
       background
-      class="teaching-pager"
+      class="teaching-pager page-pagination"
     />
 
     <el-drawer

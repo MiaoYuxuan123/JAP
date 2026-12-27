@@ -119,7 +119,6 @@ watch(() => route.fullPath, (_, __, cleanup) => {
           @open="router.push(detail($event.id))" @practice="practice" @remove="removeMaterial" />
       </section>
       <p v-else-if="!loading && !error" class="teaching-card teaching-empty">未找到匹配案例，请调整关键词或标签。</p>
-      <el-pagination v-if="results.length" :current-page="page" @update:current-page="changePage" :page-size="pageSize" :total="results.length" :pager-count="5" layout="prev, pager, next, jumper" background class="teaching-pager" />
       <section v-if="teacher && materials.some(m => m.archived)" class="teaching-card">
         <h2>已归档素材</h2>
         <div v-for="m in materials.filter(m => m.archived)" :key="m.id" class="teaching-row">
@@ -127,12 +126,12 @@ watch(() => route.fullPath, (_, __, cleanup) => {
           <RouterLink v-if="m.canEdit" :to="detail(m.id)">查看 / 恢复</RouterLink>
         </div>
       </section>
+      <el-pagination v-if="results.length" :current-page="page" @update:current-page="changePage" :page-size="pageSize" :total="results.length" :pager-count="5" layout="prev, pager, next, jumper" background class="teaching-pager page-pagination" />
     </template>
   </div>
 </template>
 
 <style scoped>
 .teaching-page h1 { margin:0 }
-.case-list { container-type:inline-size; border:1px solid #dde3ea; border-radius:12px; background:white; overflow:hidden }
 .teaching-pager { flex-wrap:wrap; row-gap:8px }
 </style>

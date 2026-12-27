@@ -565,15 +565,6 @@ onMounted(load)
       </button>
     </div>
 
-    <el-pagination
-      v-if="filtered.length"
-      v-model:current-page="page"
-      :page-size="pageSize"
-      :total="filtered.length"
-      layout="prev, pager, next, jumper"
-      background
-      class="teaching-pager"
-    />
     <!-- 教师端：旧版实训任务折叠区 -->
     <section v-if="teacher && legacyTasks.length" class="legacy-box">
       <details>
@@ -590,6 +581,16 @@ onMounted(load)
         </div>
       </details>
     </section>
+
+    <el-pagination
+      v-if="filtered.length"
+      v-model:current-page="page"
+      :page-size="pageSize"
+      :total="filtered.length"
+      layout="prev, pager, next, jumper"
+      background
+      class="teaching-pager page-pagination"
+    />
 
     <!-- 发布 / 编辑任务弹窗 -->
     <el-dialog :model-value="!!scoreTask" title="各篇成绩" width="min(560px, 94vw)" @close="scoreTask = null">

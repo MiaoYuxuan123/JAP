@@ -50,51 +50,46 @@ function open(row) {
 </script>
 
 <template>
-  <section ref="list" class="teaching-card practice-history" v-loading="busy" aria-label="练习记录">
+  <section ref="list" class="practice-history" v-loading="busy" aria-label="练习记录">
     <p v-if="error" role="alert" class="teaching-error">练习记录加载失败 <el-button link @click="load">重试</el-button></p>
-    <template v-else-if="result?.total">
-      <header>
-        <strong aria-live="polite">共 {{ result.total }} 次练习</strong>
-        <span>按提交时间从新到旧排列</span>
-      </header>
-      <ul>
-        <li v-for="row in result.rows" :key="key(row)">
-          <div>
-            <strong>{{ row.title }}</strong>
-            <span>{{ row.taskId ? '旧版实训' : '自主练习' }} · {{ practiceModes[row.mode] || modeLabels[row.mode] || row.mode }} · V{{ row.version }}</span>
-          </div>
-          <time>{{ formatTime(row.submittedAt) }}</time>
-          <b>{{ row.totalScore }} 分</b>
-          <button type="button" class="mf-ghost-btn" :data-attempt="key(row)"
-            :aria-label="'查看' + row.title + '第' + row.version + '版报告'" @click="open(row)">查看报告</button>
-        </li>
-      </ul>
-      <el-pagination v-if="result.total > result.pageSize" background class="teaching-pager"
-        :current-page="result.page" :page-size="result.pageSize" :total="result.total" :pager-count="5"
-        layout="prev, pager, next" @current-change="changePage" />
-    </template>
+    <ol v-else-if="result?.total" class="case-list history-list" :start="(result.page - 1) * result.pageSize + 1">
+      <li v-for="(row, index) in result.rows" :key="key(row)" class="case-list-row history-row">
+        <span class="history-index" aria-hidden="true">{{ String((result.page - 1) * result.pageSize + index + 1).padStart(2, '0') }}</span>
+        <time>{{ formatTime(row.submittedAt) }}</time>
+        <div class="history-copy">
+          <strong :title="row.title">{{ row.title }}</strong>
+          <span>{{ row.taskId ? '旧版实训' : '自主练习' }} · {{ practiceModes[row.mode] || modeLabels[row.mode] || row.mode }} · V{{ row.version }}</span>
+        </div>
+        <b class="history-score">{{ row.totalScore }} 分</b>
+        <button type="button" class="case-list-action" :data-attempt="key(row)"
+          :aria-label="'查看' + row.title + '第' + row.version + '版报告'" @click="open(row)">查看报告</button>
+      </li>
+    </ol>
     <div v-else-if="!busy" class="teaching-empty">
       暂无练习记录。
       <el-button type="primary" link @click="$emit('browse')">浏览案例</el-button>
     </div>
   </section>
+  <el-pagination v-if="!error && result?.total" background class="teaching-pager page-pagination"
+    :current-page="result.page" :page-size="result.pageSize" :total="result.total" :pager-count="5"
+    layout="prev, pager, next, jumper" @update:current-page="changePage" />
 </template>
 
 <style scoped>
-.practice-history { container-type: inline-size; min-height: 130px; scroll-margin-top: 90px; }
-.legacy-link { display: inline-block; margin-top: 12px; color: #1558bd; font-size: 14px; }
-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; }
-span, time { color: #526378; font-size: 14px; }
-ul { padding: 0; margin: 16px 0; list-style: none; }
-li { display: grid; grid-template-columns: minmax(0, 1fr) auto 80px auto; align-items: center; gap: 20px; padding: 18px 0; border-top: 1px solid #e1e6eb; }
-li strong { display: block; margin-bottom: 6px; overflow-wrap: anywhere; }
-b { color: #164b97; text-align: center; }
-button:focus-visible { outline: 2px solid #1558bd; outline-offset: 3px; }
-@container (max-width: 680px) {
-  li { grid-template-columns: 1fr auto; gap: 10px; }
-  li div { grid-column: 1 / -1; }
-  b { grid-column: 2; grid-row: 2; }
-  button { grid-column: 1 / -1; }
-  .teaching-pager { overflow-x: auto; justify-content: flex-start; }
+.practice-history { min-height: 130px; scroll-margin-top: 90px; }
+.history-list { margin: 0; padding: 0; list-style: none; }
+.history-row { grid-template-columns: 3ch minmax(0, 16%) minmax(0, 1fr) 72px auto; }
+.history-index { text-align: right; font-variant-numeric: tabular-nums; }
+.history-copy { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.history-copy > *, time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-copy strong { flex-shrink: 0; max-width: 100%; font-size: 15px; font-weight: 600; color: #202124; }
+.history-score { text-align: center; white-space: nowrap; color: #164b97; }
+@container (max-width: 760px) {
+  .history-row { grid-template-columns: 3ch minmax(0, 1fr) auto auto; gap: 4px 8px; padding: 6px 8px; }
+  .history-index, .case-list-action { grid-row: 1 / 3; }
+  .history-copy { grid-column: 2 / 4; grid-row: 1; }
+  time { grid-column: 2; grid-row: 2; }
+  .history-score { grid-column: 3; grid-row: 2; }
+  .case-list-action { grid-column: 4; }
 }
 </style>

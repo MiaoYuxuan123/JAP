@@ -46,15 +46,7 @@
           </template>
         </el-table-column>
       </el-table>
-      <div v-if="filteredUsers.length > pageSize" class="pager">
-        <el-pagination
-          v-model:current-page="currentPage"
-          :page-size="pageSize"
-          :total="filteredUsers.length"
-          layout="prev, pager, next, total"
-          background
-        />
-      </div>
+
     </div>
 
     <div class="selected-panel">
@@ -65,6 +57,16 @@
         <el-button type="primary" @click="confirm">确认选取</el-button>
       </div>
     </div>
+    <div v-if="filteredUsers.length > pageSize" class="pager page-pagination">
+      <el-pagination
+        v-model:current-page="currentPage"
+        :page-size="pageSize"
+        :total="filteredUsers.length"
+        layout="prev, pager, next, total"
+        background
+      />
+    </div>
+
   </section>
 </template>
 

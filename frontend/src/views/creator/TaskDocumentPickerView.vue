@@ -32,15 +32,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <div v-if="globalDocuments.length > globalPageSize" class="pager">
-          <el-pagination
-            v-model:current-page="globalCurrentPage"
-            :page-size="globalPageSize"
-            :total="globalDocuments.length"
-            layout="prev, pager, next, total"
-            background
-          />
-        </div>
+
       </el-tab-pane>
 
       <el-tab-pane label="自主上传" name="upload">
@@ -73,6 +65,16 @@
         <el-button @click="goBack">取消</el-button>
         <el-button type="primary" :disabled="!selected.length" @click="confirm">确认选取</el-button>
       </div>
+    </div>
+
+    <div v-if="activeTab === 'global' && globalDocuments.length > globalPageSize" class="pager page-pagination">
+      <el-pagination
+        v-model:current-page="globalCurrentPage"
+        :page-size="globalPageSize"
+        :total="globalDocuments.length"
+        layout="prev, pager, next, total"
+        background
+      />
     </div>
 
     <el-dialog v-model="previewVisible" title="文书预览" width="720px">

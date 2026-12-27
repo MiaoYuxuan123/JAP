@@ -332,8 +332,8 @@ onMounted(load)
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination v-if="filteredMembers.length > memberPageSize" v-model:current-page="memberPage" :page-size="memberPageSize" :total="filteredMembers.length" layout="prev, pager, next" :pager-count="5" background class="teaching-pager" style="margin-top:14px" />
     </section>
+    <el-pagination v-if="selected && filteredMembers.length > memberPageSize" v-model:current-page="memberPage" :page-size="memberPageSize" :total="filteredMembers.length" layout="prev, pager, next" :pager-count="5" background class="teaching-pager page-pagination" />
   </div>
 </template>
 

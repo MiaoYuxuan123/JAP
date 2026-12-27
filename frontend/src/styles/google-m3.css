@@ -298,6 +298,32 @@ body {
   gap: 12px;
 }
 
+.g-main:has(> * > .page-pagination) {
+  display: flex;
+  flex-direction: column;
+}
+
+.g-main > :has(> .page-pagination) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+}
+
+.g-main .page-pagination {
+  display: flex;
+  margin-block-start: auto;
+  padding-block-start: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.page-pagination .el-pagination {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
 .g-main.teaching-full {
   max-width: none;
   padding: 0;
