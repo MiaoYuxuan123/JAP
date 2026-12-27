@@ -21,8 +21,8 @@ const focusLabel = computed(() => workspace?.focused.value ? '退出专注' : '�
 </template>
 
 <style scoped>
-.panel-actions { display:inline-flex; margin-left:auto; gap:2px; flex:none; }
-.panel-actions button { display:grid; place-items:center; width:28px; height:28px; border:none; border-radius:4px; color:#506582; background:transparent; cursor:pointer; padding:0; }
-.panel-actions button:hover:enabled { background:#e8f0fe; color:#1555aa; }
+.panel-actions { display:inline-flex; margin-left:auto; gap:4px; flex:none; }
+.panel-actions button { display:grid; place-items:center; width:32px; height:32px; border:1px solid #dbe3ec; border-radius:8px; color:#506582; background:#fff; cursor:pointer; padding:0; transition:background .15s ease,border-color .15s ease,color .15s ease; }
+.panel-actions button:hover:enabled { background:#e8f0fe; border-color:#c5d8f4; color:#1555aa; }
 .panel-actions button:disabled { opacity:.35; cursor:default; }
 </style>

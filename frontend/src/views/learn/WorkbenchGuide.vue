@@ -69,5 +69,7 @@ watch(open, value => {
 </template>
 
 <style scoped>
+.guide-trigger { box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;height:36px;padding:0 14px;border:1px solid #bad5e0;border-radius:999px;background:#f1f9fc;color:#155c79;font:500 13.5px/1.2 var(--g-font,inherit);white-space:nowrap;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease; }
+.guide-trigger:hover { background:#dfeff7;border-color:#a9ccd9;color:#104d65; }
 .guide-step { margin-right: 8px; color: #475569; font-size: 13px; }
 </style>

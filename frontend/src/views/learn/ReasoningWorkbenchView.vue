@@ -97,27 +97,23 @@
       </template>
       <template #document="{ visible, canUndo, canRedo }">
         <div v-show="visible.source" class="paper-header">
-          <strong>原文</strong><span>{{ caseData.caseNo }}</span><PanelActions panel="source" /><span class="paper-header-spacer" />
+          <strong>原文</strong><span>{{ caseData.caseNo }}</span><span class="paper-header-spacer" />
           <div v-if="!isReadonly" class="paper-history-actions">
             <button type="button" :disabled="!canUndo" @click="undo">撤销</button>
             <button type="button" :disabled="!canRedo" @click="redo">重做</button>
           </div>
+          <PanelActions panel="source" />
         </div>
-        <p v-if="visible.source && caseData.disputeFocus" class="paper-focus">争议焦点　{{ caseData.disputeFocus }}</p>
         <SourceText v-show="visible.source" readonly :body="caseData.cleanText || ''" :propositions="propositions"
           :selected-id="quizSelection" :member-ids="quizMembers" :legend="quizLabels" @select="selectQuizItem" />
         <!-- Lv.1 要素定性快筛 -->
         <div v-if="currentMode === 'ELEMENT_QUIZ'" v-show="visible.builder" class="wb-panel quiz-panel" :class="{expanded:!visible.source}">
           <div class="quiz-head">
-            <PanelActions panel="builder" />
             <div class="quiz-head-title">
               <strong>要素定性练习</strong>
               <span class="tonal-tag tone-neutral">{{ labeledCount }} / {{ propositions.length }}</span>
             </div>
-            <div class="quiz-nav-btns">
-              <button type="button" class="wb-ghost-btn" @click="stepActiveProp(-1)">← 上一句</button>
-              <button type="button" class="wb-ghost-btn" @click="stepActiveProp(1)">下一句 →</button>
-            </div>
+            <PanelActions panel="builder" />
           </div>
           <div class="quiz-progress-track">
             <i :style="{ width: `${propositions.length ? (labeledCount / propositions.length) * 100 : 0}%` }" />
@@ -152,6 +148,12 @@
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+          <div class="quiz-footer">
+            <div class="quiz-nav-btns">
+              <button type="button" class="wb-ghost-btn" @click="stepActiveProp(-1)">← 上一句</button>
+              <button type="button" class="wb-ghost-btn" @click="stepActiveProp(1)">下一句 →</button>
             </div>
           </div>
         </div>
@@ -1065,7 +1067,6 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 .paper-history-actions button { min-width:68px; height:32px; padding:0 12px; border:1px solid #d6dee8; border-radius:999px; background:#fff; color:#315274; font:500 13px/1 var(--g-font,inherit); cursor:pointer; transition:background .15s ease,border-color .15s ease; }
 .paper-history-actions button:hover:not(:disabled) { background:#f1f6fb; border-color:#b7c8da; }
 .paper-history-actions button:disabled { opacity:.45; cursor:default; }
-.paper-focus { margin:6px 12px; font-size:14px; }
 .wb-panel { border-top:1px solid #dadce0; background:white; }
 .wb-panel.expanded { flex:1; max-height:none; }
 .tool-card {
@@ -1163,6 +1164,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   align-items: center;
   gap: 8px;
 }
+.quiz-head :deep(.panel-actions) { margin-left:auto; }
 .quiz-head-title strong {
   font-size: 14.5px;
   color: #202124;
@@ -1171,6 +1173,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   display: flex;
   gap: 6px;
 }
+.quiz-footer { flex:none;display:flex;justify-content:flex-end;padding:10px 18px;border-top:1px solid #eceef0;background:#fff; }
 .quiz-progress-track {
   flex: none;
   height: 5px;

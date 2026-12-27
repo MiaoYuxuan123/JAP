@@ -141,7 +141,7 @@ watch(()=>props.readonly,()=>{ menu.value=null })
         @move="(id,to)=>change({kind:'move',id,to})" />
     </template>
     <template #document="{ visible, canUndo, canRedo }">
-      <div v-show="visible.source" class="source-heading"><strong>原文</strong><PanelActions panel="source" /><span class="source-heading-spacer" /><div v-if="!readonly" class="source-history-actions"><button type="button" :disabled="!canUndo" @click="change('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="change('redo')">重做</button></div></div>
+      <div v-show="visible.source" class="source-heading"><strong>原文</strong><span class="source-heading-spacer" /><div v-if="!readonly" class="source-history-actions"><button type="button" :disabled="!canUndo" @click="change('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="change('redo')">重做</button></div><PanelActions panel="source" /></div>
       <SourceText v-show="visible.source" :body="body" :propositions="state.propositions" :selected-id="selected" :member-ids="members" :legend="labels"
         :readonly="(readonly || locked) && !allowCapture" @select="select"
         @capture="(span,event) => allowCapture ? emit('capture',span) : capture(span,event)" />
