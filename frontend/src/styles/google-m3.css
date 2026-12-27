@@ -330,6 +330,20 @@ body {
   margin: 0;
 }
 
+.g-shell:has(.student-home) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.g-shell:has(.student-home) .g-topbar { flex-shrink: 0; }
+.g-body:has(.student-home) { min-height: 0; }
+.g-main:has(> .student-home) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 /* Common Google Cards & Buttons */
 .g-card {
   background: var(--g-surface);

@@ -49,11 +49,6 @@ function taskOf(m) {
 const unreadCount = computed(() => notices.unreadCounts.all)
 const todoBoards = ref(null)
 const sources = { research:'科研任务', teaching:'教学任务', home:'系统消息' }
-const expanded = ref(new Set())
-function toggleThread(key) {
-  if (expanded.value.has(key)) expanded.value.delete(key)
-  else expanded.value.add(key)
-}
 const selectedError = ref(null)
 const sourceQuery = ref('')
 const errorSources = computed(() => {
@@ -244,21 +239,17 @@ function hasMessageFoot(m) {
 }
 
 const noticeFilter = ref('all')
-const openNoticeBoards = ref({})
 const boardSource = source => source === 'research' ? 'research' : 'teaching'
 const unreadFor = board => notices.unreadCounts[board] + (board === 'teaching' ? notices.unreadCounts.home : 0)
 function toggleUnreadFilter() {
   noticeFilter.value = noticeFilter.value === 'unread' ? 'all' : 'unread'
-  if (noticeFilter.value === 'unread') openNoticeBoards.value = { research: true, teaching: true }
   nextTick(() => todoBoards.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }))
 }
 const messagesByBoard = computed(() => {
   const grouped = { research: [], teaching: [] }
   for (const thread of notices.threads) {
     if (noticeFilter.value === 'unread' && !thread.unread) continue
-    grouped[boardSource(thread.source)].push(noticeFilter.value === 'unread'
-      ? { ...thread, messages: thread.messages.filter(isUnread) }
-      : thread)
+    grouped[boardSource(thread.source)].push(...(noticeFilter.value === 'unread' ? thread.messages.filter(isUnread) : thread.messages))
   }
   return grouped
 })
@@ -380,7 +371,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 </script>
 
 <template>
-  <div class="teaching-page home-page">
+  <div class="teaching-page home-page" :class="{ 'student-home': !teacher }">
     <header class="student-welcome">
       <div class="student-welcome-copy">
         <h1>{{ auth.user?.realName }}，欢迎回来</h1>
@@ -440,19 +431,18 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
             <button v-if="board.key === 'teaching'" type="button" class="msg-filter-btn" @click="leftTab = leftTab === 'recent' ? (teacher ? 'comments' : 'todo') : 'recent'">
               {{ leftTab === 'recent' ? '返回待办' : recentTitle }}
             </button>
-            <button type="button" class="msg-filter-btn" :aria-expanded="Boolean(openNoticeBoards[board.key])"
-              @click="openNoticeBoards[board.key] = !openNoticeBoards[board.key]">
-              提醒<span v-if="unreadFor(board.key)">（{{ unreadFor(board.key) }}）</span>
-            </button>
+            <button v-if="unreadFor(board.key)" type="button" class="student-readall" :disabled="reading"
+              @click="markAllRead(board.key)">本类全部已读</button>
             <RouterLink :to="board.link" class="home-all-link">{{ board.action }} →</RouterLink>
           </div>
         </div>
         <div class="panel-scroll" :key="board.key === 'research' ? board.key : leftTab">
+          <template v-if="noticeFilter !== 'unread'">
           <ResearchSummary v-if="board.key === 'research'" />
           <div v-else-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载教学任务</el-button></div>
           <span v-else-if="busy" class="muted" role="status">正在加载教学任务…</span>
           <template v-else-if="!teacher && leftTab === 'todo'">
-            <div v-if="!pendingTasks.length" class="home-empty">
+            <div v-if="!pendingTasks.length && !messagesByBoard[board.key].length" class="home-empty">
               <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
                 <rect x="32" y="16" width="56" height="64" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
                 <rect x="48" y="9" width="24" height="14" rx="7" fill="#e8f0fe" stroke="#c6dafc" stroke-width="2" />
@@ -484,7 +474,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
           </template>
 
           <template v-else-if="teacher && leftTab === 'comments'">
-            <p v-if="!pendingComments.length" class="home-empty muted">暂无待点评答卷。</p>
+            <p v-if="!pendingComments.length && !messagesByBoard[board.key].length" class="home-empty muted">暂无待点评答卷。</p>
             <div v-for="a in pendingComments" :key="a.id" class="teaching-row comment-row">
               <div><RouterLink :to="`/learning/submissions/${a.id}?from=comments`">{{ a.title }} · {{ a.realName }}</RouterLink>
                 <p class="muted">{{ a.context }} · V{{ a.version }} · {{ a.totalScore }} 分</p>
@@ -509,58 +499,33 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
               <strong class="student-recent-score">{{ a.totalScore }} 分</strong>
             </article>
           </template>
-        </div>
-        <section v-show="openNoticeBoards[board.key]" v-loading="reading" class="board-notices" :aria-label="board.title + '提醒'">
-          <div class="board-notice-actions">
-            <button type="button" class="msg-filter-btn" :aria-pressed="noticeFilter === 'unread'"
-              @click="noticeFilter = noticeFilter === 'unread' ? 'all' : 'unread'">只看未读</button>
-            <button type="button" class="student-readall" :disabled="!unreadFor(board.key)" @click="markAllRead(board.key)">本类全部已读</button>
-          </div>
+          </template>
           <p v-if="readError" class="teaching-error" role="alert">{{ readError }}</p>
-          <button v-if="notices.error" type="button" @click="notices.load()">消息加载失败，点击重试</button>
-          <div v-else-if="!messagesByBoard[board.key].length" class="home-empty">
-            <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
-              <rect x="24" y="22" width="72" height="50" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
-              <path d="m27 25 33 23 33-23" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="94" cy="24" r="10" fill="#e8f0fe" stroke="#c6dafc" stroke-width="2" />
-              <path d="M94 19v10M89 24h10" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" />
-            </svg>
-            <p class="home-empty-text">{{ noticeFilter === 'unread' ? '暂无未读消息' : '暂无消息' }}</p>
-          </div>
-          <div v-else class="message-scroll-wrap">
-            <div class="panel-scroll">
-              <div v-for="thread in messagesByBoard[board.key]" :key="thread.key" class="message-thread">
-              <article v-for="m in expanded.has(thread.key) ? thread.messages : thread.messages.slice(0,1)" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
-                <div class="student-notice-top">
-                  <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
-                  <span class="notice-source" :class="messageGroup(m)">{{ sources[messageGroup(m)] }}</span>
-                  <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
-                  <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
-                  <time>{{ formatCompactTime(m.createdAt) }}</time>
-                </div>
-                <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
-                <div v-if="hasMessageFoot(m)" class="student-notice-foot">
-                  <span class="student-notice-meta">
-                    <template v-if="taskOf(m)">
-                      <span class="student-notice-context">{{ messageContext(m) }}</span>
-                      <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
-                    </template>
-                    <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
-                    <span v-else-if="m.taskId" class="student-notice-context">科研任务 #{{ m.taskId }}</span>
-                  </span>
-                  <button v-if="isUnread(m)" class="read-one" type="button" @click="markRead(() => notices.readOne(m.id))">标为已读</button>
-                  <button v-if="messageAction(m) && messageAction(m) !== '标为已读'" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
-                </div>
-              </article>
-              <button v-if="thread.messages.length > 1" class="thread-toggle" type="button"
-                :aria-expanded="expanded.has(thread.key)" @click="toggleThread(thread.key)">
-                {{ expanded.has(thread.key) ? '收起' : '展开 ' + thread.messages.length + ' 条同类提醒' }}
-                <span v-if="thread.unread"> · {{ thread.unread }} 条未读</span>
-              </button>
-              </div>
+          <button v-if="notices.error" type="button" class="msg-filter-btn" @click="notices.load()">提醒加载失败，重试</button>
+          <p v-else-if="noticeFilter === 'unread' && !messagesByBoard[board.key].length" class="home-empty muted">暂无未读提醒</p>
+          <article v-for="m in messagesByBoard[board.key]" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
+            <div class="student-notice-top">
+              <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
+              <span class="notice-source" :class="messageGroup(m)">{{ sources[messageGroup(m)] }}</span>
+              <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
+              <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
+              <time>{{ formatCompactTime(m.createdAt) }}</time>
             </div>
-          </div>
-        </section>
+            <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
+            <div v-if="hasMessageFoot(m)" class="student-notice-foot">
+              <span class="student-notice-meta">
+                <template v-if="taskOf(m)">
+                  <span class="student-notice-context">{{ messageContext(m) }}</span>
+                  <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
+                </template>
+                <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
+                <span v-else-if="m.taskId" class="student-notice-context">科研任务 #{{ m.taskId }}</span>
+              </span>
+              <button v-if="isUnread(m)" class="read-one" type="button" @click="markRead(() => notices.readOne(m.id))">标为已读</button>
+              <button v-if="messageAction(m) && messageAction(m) !== '标为已读'" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
+            </div>
+          </article>
+        </div>
       </section>
 
     </div>
@@ -1650,9 +1615,6 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 .home-page .recent-board .comment-row {justify-content:space-between;gap:12px;margin:0}
 .comment-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .comment-row > .home-all-link { flex: none; margin-left: auto; }
-.board-notices { border-top: 1px solid #dce3eb; min-height: 0; }
-.board-notice-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
-.board-notices .message-scroll-wrap { max-height: 270px; overflow: auto; }
 .home-page .teaching-two > .teaching-card { min-width:0 }
 .home-page .teaching-two > .teaching-card > .teaching-heading { flex-wrap:wrap; gap:8px; padding-block:8px; justify-content:space-between }
 .home-page .recent-board .student-task-row,
@@ -1696,4 +1658,21 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   .board-heading-actions { flex-wrap:wrap }
 }
 
+.todo-board .student-notice { flex: none; border-bottom: 1px solid #edf0f4; }
+.student-home { flex: 1; min-height: 0; overflow: hidden; }
+.student-home .teaching-two {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.student-home .todo-board > .panel-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .student-home .teaching-two { min-height: 0; }
+  .student-home .teaching-two > .todo-board { padding-bottom: 8px; }
+}
 </style>
