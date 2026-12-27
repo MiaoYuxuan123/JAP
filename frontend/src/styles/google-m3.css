@@ -330,14 +330,14 @@ body {
   margin: 0;
 }
 
-.g-shell:has(.student-home) {
+.g-shell:has(:is(.student-home, .teacher-home)) {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
 
-.g-shell:has(.student-home) .g-topbar { flex-shrink: 0; }
-.g-body:has(.student-home) { min-height: 0; }
+.g-shell:has(:is(.student-home, .teacher-home)) .g-topbar { flex-shrink: 0; }
+.g-body:has(:is(.student-home, .teacher-home)) { min-height: 0; }
 .g-main:has(> :is(.student-home, .teacher-home)) {
   display: flex;
   flex-direction: column;

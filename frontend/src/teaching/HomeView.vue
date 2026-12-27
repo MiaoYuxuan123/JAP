@@ -1700,16 +1700,34 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 .teacher-home {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 .teacher-home .teaching-two {
-  flex: 1 0 auto;
+  flex: 1 1 0;
+  min-height: 0;
   grid-auto-rows: minmax(0, 1fr);
 }
 .home-page.teacher-home .todo-board > .panel-scroll {
-  flex: 1;
-  height: 0;
+  flex: 1 1 0;
+  min-height: 0;
   max-height: none;
-  min-height: 160px;
+}
+.teacher-home .err-bar-item {
+  grid-template-rows: auto clamp(24px, 17dvh - 28px, 140px) auto;
+}
+@media (max-width: 900px) {
+  .home-page.teacher-home .teaching-two > .teaching-card { padding: 8px; }
+  .home-page.teacher-home .teaching-two > .teaching-card > .teaching-heading {
+    min-height: 0;
+    margin: -8px -8px 4px;
+    padding: 4px 8px;
+  }
+  .teacher-home .err-bar-item { grid-template-rows: auto 42px auto; }
+}
+@media (max-height: 600px) {
+  .teacher-home { gap: 8px; }
+  .teacher-home .top-errors-card { padding-block: 8px; }
+  .teacher-home .teaching-two > .teaching-card { padding-bottom: 8px; }
 }
 
 .student-home { flex: 1; min-height: 0; overflow: hidden; }
