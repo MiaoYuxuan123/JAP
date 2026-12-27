@@ -154,10 +154,10 @@
 .case-list-action {
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid #c9d7e8;
-  border-radius: 999px;
-  color: #185abc;
-  background: white;
+  border: 1px solid transparent;
+  border-radius: 0;
+  color: var(--g-blue-text);
+  background: var(--g-blue-tonal);
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -165,4 +165,8 @@
   transition: background .15s ease, border-color .15s ease;
 }
 
-.case-list-action:hover { background: #eef5ff; border-color: #9bb9e2; }
+.case-list-action:hover { background: #d2e3fc; }
+.case-list-action.is-primary { color: #fff; background: var(--g-blue); }
+.case-list-action.is-primary:hover { background: var(--g-blue-hover); }
+.case-list-action.is-result { color: #fff; background: var(--g-green); }
+.case-list-action.is-result:hover { background: #188038; }

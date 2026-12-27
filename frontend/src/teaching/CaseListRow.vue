@@ -46,7 +46,7 @@ const snippet = computed(() => {
     </div>
     <div class="case-actions">
       <span v-if="!material.hasStandard">待标答案</span>
-      <button v-if="!teacher && material.hasStandard" type="button" class="case-list-action" @click.stop="$emit('practice', material)">自选练习</button>
+      <button v-if="!teacher && material.hasStandard" type="button" class="case-list-action is-primary" @click.stop="$emit('practice', material)">自选练习</button>
       <button v-if="!teacher" type="button" class="case-list-action" @click.stop="$emit('open', material)">查看案例</button>
       <template v-if="teacher && material.canEdit">
         <button type="button" class="case-list-action" @click.stop="$emit('open', material)">维护</button>

@@ -61,7 +61,7 @@ function open(row) {
           <span>{{ row.taskId ? '旧版实训' : '自主练习' }} · {{ practiceModes[row.mode] || modeLabels[row.mode] || row.mode }} · V{{ row.version }}</span>
         </div>
         <b class="history-score">{{ row.totalScore }} 分</b>
-        <button type="button" class="case-list-action" :data-attempt="key(row)"
+        <button type="button" class="case-list-action is-result" :data-attempt="key(row)"
           :aria-label="'查看' + row.title + '第' + row.version + '版报告'" @click="open(row)">查看报告</button>
       </li>
     </ol>
