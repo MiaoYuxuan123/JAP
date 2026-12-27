@@ -3,12 +3,11 @@ import PracticeHistory from './PracticeHistory.vue'
 import CaseListRow from './CaseListRow.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
-import { isTeacher, useRequest } from './shared'
+import { isTeacher } from './shared'
 
 const route = useRoute(), router = useRouter(), teacher = isTeacher()
-const { busy, error, run } = useRequest()
+const error = ref('')
 const base = teacher ? '/teaching/materials' : '/learning/cases'
 const historyTab = computed(() => !teacher && route.query.tab === 'history')
 const query = ref(''), tag = ref(''), results = ref([]), materials = ref([])
@@ -74,16 +73,6 @@ async function load() {
   }
 }
 
-async function removeMaterial(m) {
-  if (!teacher || !m.canEdit) return
-  try { await ElMessageBox.confirm('删除「' + m.title + '」后不可恢复。已被班级任务使用的案例不能删除。', '删除案例', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }) } catch { return }
-  await run(async () => {
-    await client.delete('/teaching/materials/' + m.id)
-    ElMessage.success('案例已删除')
-    await load()
-  })
-}
-
 watch(() => route.fullPath, (_, __, cleanup) => {
   cleanup(() => { sequence++ })
   load()
@@ -91,7 +80,7 @@ watch(() => route.fullPath, (_, __, cleanup) => {
 </script>
 
 <template>
-  <div class="teaching-page" v-loading="busy || loading">
+  <div class="teaching-page" v-loading="loading">
     <header class="teaching-heading">
       <h1>案例库</h1>
       <div class="teaching-actions">
@@ -116,7 +105,7 @@ watch(() => route.fullPath, (_, __, cleanup) => {
       <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
       <section v-if="paged.length" class="case-list" aria-label="案例列表">
         <CaseListRow v-for="(m, i) in paged" :key="m.id" :material="m" :index="start + i + 1" :teacher="teacher"
-          @open="router.push(detail($event.id))" @practice="practice" @remove="removeMaterial" />
+          @open="router.push(detail($event.id))" @practice="practice" />
       </section>
       <p v-else-if="!loading && !error" class="teaching-card teaching-empty">未找到匹配案例，请调整关键词或标签。</p>
       <section v-if="teacher && materials.some(m => m.archived)" class="teaching-card">

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { GitCompareArrows, Sparkles } from 'lucide-vue-next'
 import SimilarCaseDialog from './SimilarCaseDialog.vue'
 import client from '../api/client'
@@ -132,6 +132,20 @@ async function copy() {
   })
 }
 
+async function removeMaterial() {
+  if (!canEdit.value || !ready.value || busy.value) return
+  try {
+    await ElMessageBox.confirm('删除「' + model.title + '」后不可恢复。已被班级任务使用的案例不能删除。', '删除案例', {
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消'
+    })
+  } catch { return }
+  await run(async () => {
+    await client.delete('/teaching/materials/' + model.id)
+    ElMessage.success('案例已删除')
+    await router.replace(libraryPath.value)
+  })
+}
+
 async function openGold() {
   if (!ready.value || busy.value || !canEdit.value) return
   if (editing.value) {
@@ -193,6 +207,7 @@ async function openGold() {
             <el-button v-if="canEdit" class="topbar-btn ghost" @click="editing = true">
               编辑标准案例
             </el-button>
+            <el-button v-if="canEdit && ready" type="danger" plain :disabled="busy" @click="removeMaterial">删除案例</el-button>
             <el-button v-if="ready" class="topbar-btn ghost" @click="copy">
               复制为我的案例
             </el-button>

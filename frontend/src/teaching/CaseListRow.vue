@@ -1,6 +1,5 @@
 <script setup>
 import { computed } from 'vue'
-import { Ellipsis } from 'lucide-vue-next'
 import { tagTone } from './shared'
 
 const props = defineProps({
@@ -8,7 +7,7 @@ const props = defineProps({
   index: { type: Number, required: true },
   teacher: Boolean
 })
-defineEmits(['open', 'practice', 'remove'])
+defineEmits(['open', 'practice'])
 
 const shortNames = new Map(Object.entries({
   民事案件: '民事', 民事纠纷: '民事', 买卖合同纠纷: '买卖', 劳务合同纠纷: '劳务', 劳动争议: '劳动',
@@ -48,16 +47,7 @@ const snippet = computed(() => {
       <span v-if="!material.hasStandard">待标答案</span>
       <button v-if="!teacher && material.hasStandard" type="button" class="case-list-action is-primary" @click.stop="$emit('practice', material)">自选练习</button>
       <button v-if="!teacher" type="button" class="case-list-action" @click.stop="$emit('open', material)">查看案例</button>
-      <template v-if="teacher && material.canEdit">
-        <button type="button" class="case-list-action" @click.stop="$emit('open', material)">维护</button>
-        <el-dropdown trigger="click" @command="$emit('remove', material)">
-          <button type="button" class="case-list-action" aria-label="更多操作" @click.stop><Ellipsis :size="17" /></button>
-          <template #dropdown>
-            <el-dropdown-menu><el-dropdown-item command="remove" style="color:#b3261e">删除</el-dropdown-item></el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </template>
-      <button v-else-if="teacher" type="button" class="case-list-action" @click.stop="$emit('open', material)">查看</button>
+      <button v-if="teacher" type="button" class="case-list-action is-primary teacher-view" @click.stop="$emit('open', material)">查看</button>
     </div>
   </article>
 </template>
@@ -72,6 +62,7 @@ button:not(.case-list-action) { padding:0; font:inherit; color:inherit; backgrou
 .case-tags button { max-width:100%; gap:4px }
 .case-tag { display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;width:3em;min-width:3em;height:26px;line-height:1;padding:0 4px;text-align:center }
 .case-actions { justify-content:flex-end; min-width:150px; white-space:nowrap;gap:8px }
+.teacher-view { min-width: 112px; }
 @container (max-width:760px) {
   .case-row { grid-template-columns:3ch minmax(0,1fr) auto; grid-template-rows:1fr 1fr; gap:0 8px; padding:4px 8px; height:78px }
   .case-index { grid-row:1 / 3 }
