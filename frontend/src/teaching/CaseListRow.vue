@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { tagTone } from './shared'
+import CaseTagList from './CaseTagList.vue'
 
 const props = defineProps({
   material: { type: Object, required: true },
@@ -9,14 +9,6 @@ const props = defineProps({
 })
 defineEmits(['open', 'practice'])
 
-const shortNames = new Map(Object.entries({
-  民事案件: '民事', 民事纠纷: '民事', 买卖合同纠纷: '买卖', 劳务合同纠纷: '劳务', 劳动争议: '劳动',
-  房屋租赁合同纠纷: '租赁', 租赁合同纠纷: '租赁', 民间借贷纠纷: '借贷',
-  新就业形态典型案例: '就业', 担保与金融: '担保', 担保与金融纠纷: '担保',
-  最高人民法院再审典型案例: '再审', 技术合作合同纠纷: '技术', 医疗与预付式服务合同纠纷: '医疗',
-  矿业权压覆补偿典型案例: '矿业', 预付式消费典型判决: '消费', 最高法指导案例: '指导'
-}))
-const shortTag = tag => shortNames.get(tag) || Array.from(String(tag)).slice(0, 2).join('')
 const tags = computed(() => [...new Set(props.material.tags || [])])
 const snippet = computed(() => {
   const text = props.material.snippet?.replace(/\s+/g, ' ').trim() || ''
@@ -34,14 +26,7 @@ const snippet = computed(() => {
       <span>{{ snippet }}</span>
     </div>
     <div class="case-tags">
-      <el-popover v-if="tags.length" :trigger="['hover', 'focus', 'click']" placement="top" :width="240" :content="tags.join('、')">
-        <template #reference>
-          <button type="button" :aria-label="tags.join('、')" @click.stop>
-            <span v-for="t in tags.slice(0, 2)" :key="t" class="case-tag tonal-tag" :class="tagTone(t)" :title="t">{{ shortTag(t) }}</span>
-            <span v-if="tags.length > 2">+{{ tags.length - 2 }}</span>
-          </button>
-        </template>
-      </el-popover>
+      <CaseTagList :tags="tags" />
     </div>
     <div class="case-actions">
       <span v-if="!material.hasStandard">待标答案</span>
@@ -56,11 +41,9 @@ const snippet = computed(() => {
 .case-row { grid-template-columns: 3ch minmax(90px, 16%) minmax(0,1fr) minmax(120px,19%) auto; cursor: pointer; }
 .case-index { font-variant-numeric:tabular-nums; text-align:right }
 button:not(.case-list-action) { padding:0; font:inherit; color:inherit; background:transparent; border:0; cursor:pointer; min-height:32px }
-.case-copy, .case-tags button, .case-actions { display:flex; align-items:center; min-width:0; gap:6px }
-.case-number,.case-copy > *, .case-tag { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.case-copy, .case-actions { display:flex; align-items:center; min-width:0; gap:6px }
+.case-number,.case-copy > * { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .case-copy button { text-align:left; font-size:15px; font-weight:600; color:#202124; flex-shrink:0; max-width:100% }
-.case-tags button { max-width:100%; gap:4px }
-.case-tag { display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;width:3em;min-width:3em;height:26px;line-height:1;padding:0 4px;text-align:center }
 .case-actions { justify-content:flex-end; min-width:150px; white-space:nowrap;gap:8px }
 .teacher-view { min-width: 112px; }
 @container (max-width:760px) {
@@ -75,6 +58,5 @@ button:not(.case-list-action) { padding:0; font:inherit; color:inherit; backgrou
   .case-row { gap:0 4px; font-size:12px; grid-template-columns:2.5ch minmax(0,1fr) auto }
   .case-tags { margin-left:36% }
   .case-number { max-width:34% }
-  .case-tag { width:3em;min-width:3em;padding:0 3px }
 }
 </style>

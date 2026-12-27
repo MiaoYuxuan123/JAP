@@ -12,16 +12,18 @@
   vertical-align: baseline;
   padding: var(--annotation-padding, 1px) .35em;
   margin: 0;
-  white-space: inherit;
+  white-space: nowrap;
 }
 /* 只在排版时连接编号和正文，避免行末孤立编号，不改变原文选区偏移。 */
 .annotation-mark::after {
   content: "\2060";
 }
 .annotation-mark > span {
+  display: inline-block;
   white-space: nowrap;
+  vertical-align: middle;
   position: relative;
-  top: -.10em;
+  top: -0.06em;
   font: 700 .72em/1 var(--font-body, sans-serif);
   font-variant-numeric: tabular-nums;
 }
@@ -58,12 +60,12 @@
   border-radius: 0 8px 8px 0;
 }
 .source-text.shared-source .annotation-text.tone-neutral {
-  background: #edf2f8;
+  background: #dce3ec;
   box-shadow: none;
 }
 .source-text.shared-source .annotation-text:is(.active, .selected) {
-  background: color-mix(in srgb, var(--tone-fg) 32%, white);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone-fg) 48%, transparent) !important;
+  background: color-mix(in srgb, var(--tone-fg) 34%, white);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone-fg) 56%, transparent) !important;
 }
 .annotation-text,
 .annotation-highlight {

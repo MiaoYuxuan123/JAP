@@ -57,6 +57,7 @@ const types = computed(()=>choices(props.guide?.relationTypes,relationLabels))
 const members = computed(() => selectedPropositionIds(selected.value, state.value.relations))
 function select(id) {
   state.value = { ...state.value, selectedId:id }
+  if (!id) window.getSelection()?.removeAllRanges()
   if (state.value.relations.some(r=>r.relId===id)) focusRequest.value++
   emit('select',id)
 }
@@ -144,7 +145,7 @@ watch(()=>props.readonly,()=>{ menu.value=null })
     <template #actions>
       <span v-if="locked">{{ relationsOnly ? '命题与标签已锁定' : '切分已锁定' }}</span>
       <span v-if="selected" class="material-focus-pill" :style="annotationStyle(selectedProp?.tag, labels)">{{ selected }}</span>
-      <button v-if="selected" @click="select('')">清除高亮</button>
+      <button v-if="selected" type="button" @click="select('')">取消选中</button>
       <template v-if="canSave && !readonly">
         <span role="status">{{ saveStatus }}</span>
         <button :disabled="saving || merging" @click="$emit('save')">{{ saveStatus?.includes('失败') ? '重试保存' : '立即保存' }}</button>

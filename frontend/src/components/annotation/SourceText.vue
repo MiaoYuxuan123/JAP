@@ -18,6 +18,12 @@ function capture(event) {
   const span = selectionSpanFromSourceElement(root.value, props.body)
   if (span) emit('capture', { startPos:span.start, endPos:span.end, text:span.text },event)
 }
+function clearOnPlainClick(event) {
+  if (!props.selectedId) return
+  if (window.getSelection?.()?.toString()?.trim()) return
+  if (event.target?.closest?.('.annotation-mark, .annotation-text')) return
+  emit('select', '')
+}
 function reveal(id) {
   const mark = [...root.value.querySelectorAll('mark')].find(el=>el.dataset.propId===id)
   mark?.scrollIntoView?.({block:'nearest',behavior:'smooth'})
@@ -55,7 +61,7 @@ const paragraphs = computed(() => {
 })
 </script>
 <template>
-  <div ref="root" class="source-text shared-source" tabindex="0" aria-label="裁判文书原文" @mouseup="capture" @touchend="capture" @keyup.shift="capture">
+  <div ref="root" class="source-text shared-source" tabindex="0" aria-label="裁判文书原文" @click="clearOnPlainClick" @mouseup="capture" @touchend="capture" @keyup.shift="capture">
     <div v-for="(line,i) in paragraphs" :key="i" :class="{indented:line.indent}">
       <template v-for="(chunk,j) in line.chunks" :key="j">
         <mark v-for="p in chunk.starts" :key="p.propId" :data-prop-id="p.propId" class="annotation-mark" :title="tagTitle(p)"
