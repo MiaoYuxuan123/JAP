@@ -15,6 +15,7 @@ const auth = props.userId == null && getActivePinia() ? useAuthStore() : null
 const { settings: workspaceSizes, reset } = useWorkbenchLayout(() => props.userId || auth?.user?.id)
 const workbenchEl = ref(null)
 const listCard = ref(null)
+const centerCard = ref(null)
 const activeResize = ref(null)
 const labels = { list:'要素列表', relations:'关系列表', source:'原文', get builder(){ return props.exerciseTitle || '关系编辑' }, showGraph:'论证图谱' }
 const panels = computed(() => Object.keys(labels).filter(key =>
@@ -65,8 +66,8 @@ provide('workbenchPanels', {
 })
 onUnmounted(() => stopWorkspaceResize())
 // ResizeObserver reports content boxes, excluding the page gutters and card padding.
-const available = reactive({ width: 1200, stack: 500 })
-watch([workbenchEl, listCard], ([grid, list], _, onCleanup) => {
+const available = reactive({ width: 1200, stack: 500, centerHeight: 600 })
+watch([workbenchEl, listCard, centerCard], ([grid, list, center], _, onCleanup) => {
   if (!grid || typeof ResizeObserver === 'undefined') return
   const observer = new ResizeObserver(entries => {
     for (const { target, contentRect } of entries) {
@@ -78,10 +79,12 @@ watch([workbenchEl, listCard], ([grid, list], _, onCleanup) => {
         const fixed = [...list.querySelectorAll('.section-title, .resize-handle')]
         available.stack = contentRect.height - fixed.reduce((total, el) => total + el.offsetHeight, 0)
       }
+      if (target === center) available.centerHeight = contentRect.height
     }
   })
   observer.observe(grid)
   if (list) observer.observe(list)
+  if (center) observer.observe(center)
   onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
 
@@ -100,7 +103,8 @@ const limits = computed(() => {
   return {
     left: { value: left, min: 240, max: Math.max(240, Math.min(560, budget - right)) },
     graph: { value: right, min: 300, max: Math.max(300, Math.min(780, budget - left)) },
-    proposition: { value: clamp(workspaceSizes.proposition, minBox, maxBox), min: minBox, max: maxBox }
+    proposition: { value: clamp(workspaceSizes.proposition, minBox, maxBox), min: minBox, max: maxBox },
+    centerSplit: { value: clamp(workspaceSizes.centerSplit, 30, 78), min: 30, max: 78 }
   }
 })
 
@@ -117,21 +121,23 @@ function resize(target, value) {
 }
 
 function resizeByKey(target, event) {
-  const arrows = target === 'proposition' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
+  const arrows = ['proposition', 'centerSplit'].includes(target) ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
   if (!arrows.includes(event.key)) return
   event.preventDefault()
   const delta = event.key === arrows[0] ? -16 : 16
-  resize(target, limits.value[target].value + (target === 'graph' ? -delta : delta))
+  const scaled = target === 'centerSplit' ? delta / available.centerHeight * 100 : delta
+  resize(target, limits.value[target].value + (target === 'graph' ? -scaled : scaled))
 }
 
 function startResize(target, event) {
   if (event.button !== 0 || event.isPrimary === false) return
   event.preventDefault()
   stopWorkspaceResize()
-  const axis = target === 'proposition' ? 'clientY' : 'clientX'
+  const axis = ['proposition', 'centerSplit'].includes(target) ? 'clientY' : 'clientX'
   activeResize.value = {
     target, axis, pointerId: event.pointerId,
-    start: event[axis], size: limits.value[target].value
+    start: event[axis], size: limits.value[target].value,
+    scale: target === 'centerSplit' ? 100 / available.centerHeight : 1
   }
   window.addEventListener('pointermove', moveWorkspaceResize)
   window.addEventListener('pointerup', stopWorkspaceResize)
@@ -144,7 +150,8 @@ function moveWorkspaceResize(event) {
   const drag = activeResize.value
   if (!drag || event.pointerId !== drag.pointerId) return
   const delta = event[drag.axis] - drag.start
-  resize(drag.target, drag.size + (drag.target === 'graph' ? -delta : delta))
+  const scaledDelta = delta * drag.scale
+  resize(drag.target, drag.size + (drag.target === 'graph' ? -scaledDelta : scaledDelta))
 }
 
 function stopWorkspaceResize(event) {
@@ -198,7 +205,7 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
       </aside>
       <div v-if="showListColumn && (showCenter || showGraphPanel)" class="resize-handle resize-handle--column" role="separator" tabindex="0" aria-label="列表宽度"
         aria-orientation="vertical" :aria-valuenow="limits.left.value" @keydown="resizeByKey('left',$event)" @pointerdown="startResize('left',$event)"></div>
-      <section v-show="showCenter" class="editor-pane material-text-card"><slot name="document" :visible="visible" :select="id => $emit('select',id)" :selected-id="selectedId" :can-undo="canUndo" :can-redo="canRedo" /></section>
+      <section v-show="showCenter" ref="centerCard" class="editor-pane material-text-card"><slot name="document" :visible="visible" :select="id => $emit('select',id)" :selected-id="selectedId" :can-undo="canUndo" :can-redo="canRedo" :center-split="limits.centerSplit.value" :start-resize="startResize" :resize-by-key="resizeByKey" /></section>
       <div v-if="showGraphPanel && showCenter" class="resize-handle resize-handle--column" role="separator" tabindex="0" aria-label="图谱宽度"
         aria-orientation="vertical" :aria-valuenow="limits.graph.value" @keydown="resizeByKey('graph',$event)" @pointerdown="startResize('graph',$event)"></div>
       <section v-if="showGraphPanel" class="editor-pane material-graph-card"><slot name="graph" :select="id => $emit('select',id)" :selected-id="selectedId" /></section>
@@ -220,6 +227,8 @@ details{position:relative}
 .layout-options label{display:flex;align-items:center;gap:6px}
 .editor-grid{display:grid;flex:1;min-height:0;padding:10px;grid-template-rows:minmax(0,1fr);background:#f3f6fa}
 .editor-pane{display:flex;flex-direction:column;min-width:0;min-height:0;background:white;border:1px solid #dae1eb;border-radius:8px;overflow:hidden}
+.editor-pane .resize-handle--row{height:10px;flex:none;cursor:row-resize;touch-action:none;background:linear-gradient(#cfdae6,#cfdae6) center/52px 3px no-repeat}
+.editor-pane .resize-handle--row:hover{background:linear-gradient(#7d9fc9,#7d9fc9) center/52px 3px no-repeat}
 .editor-grid .resize-handle{cursor:col-resize;touch-action:none;display:grid;place-items:center}
 .editor-grid .resize-handle:before{content:'';width:3px;height:48px;border-radius:3px;background:#bac8d9}
 .editor-grid .resize-handle:hover:before{background:#195fc2}

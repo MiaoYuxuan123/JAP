@@ -1,6 +1,6 @@
 import { reactive, watch, toValue } from 'vue'
 
-const defaults = { left: 290, graph: 360, proposition: 320, font: '黑体', size: 17, list: true, relations: true, source: true, builder: true, showGraph: true }
+const defaults = { left: 290, graph: 360, proposition: 320, centerSplit: 56, font: '黑体', size: 17, list: true, relations: true, source: true, builder: true, showGraph: true }
 
 export function useWorkbenchLayout(userId) {
   const settings = reactive({ ...defaults })

@@ -12,7 +12,7 @@ const { busy, error, run } = useRequest()
 const base = teacher ? '/teaching/materials' : '/learning/cases'
 const historyTab = computed(() => !teacher && route.query.tab === 'history')
 const query = ref(''), tag = ref(''), results = ref([]), materials = ref([])
-const standard = ref(false), loading = ref(false)
+const loading = ref(false)
 const pageSize = 12
 const page = computed(() => Math.max(1, parseInt(route.query.page, 10) || 1))
 const start = computed(() => (page.value - 1) * pageSize)
@@ -20,8 +20,8 @@ const paged = computed(() => results.value.slice(start.value, start.value + page
 const tags = computed(() => [...new Set(materials.value.flatMap(m => m.tags || []))])
 
 function listQuery() {
-  const { q, tag, page, density, y } = route.query
-  return { q, tag, page, density, y }
+  const { q, tag, page, y } = route.query
+  return { q, tag, page, y }
 }
 function detail(id) {
   return { path: base + '/' + id, query: { ...listQuery(), y: window.scrollY || undefined } }
@@ -33,7 +33,7 @@ function switchTab(history) {
   router.push({ path: base, query: { ...listQuery(), tab: history ? 'history' : undefined } })
 }
 function search() {
-  const params = { q: query.value || undefined, tag: tag.value || undefined, density: route.query.density }
+  const params = { q: query.value || undefined, tag: tag.value || undefined }
   if (router.resolve({ path: base, query: params }).fullPath === route.fullPath) load()
   else router.push({ path: base, query: params })
 }
@@ -47,7 +47,6 @@ async function load() {
   if (historyTab.value || route.path !== base) return
   query.value = String(route.query.q || '')
   tag.value = String(route.query.tag || '')
-  standard.value = route.query.density === 'standard'
   loading.value = true
   error.value = ''
   try {
@@ -113,12 +112,11 @@ watch(() => route.fullPath, (_, __, cleanup) => {
           <el-option v-for="t in tags" :key="t" :label="t" :value="t" />
         </el-select>
         <el-button type="primary" native-type="submit">搜索</el-button>
-        <el-button :aria-pressed="standard" @click="router.replace({ query: { ...listQuery(), density: standard ? undefined : 'standard', y: window.scrollY || undefined } })">{{ standard ? '紧凑行距' : '标准行距' }}</el-button>
       </form>
       <p v-if="error" class="teaching-error" role="alert">{{ error }}</p>
       <section v-if="paged.length" class="case-list" aria-label="案例列表">
         <CaseListRow v-for="(m, i) in paged" :key="m.id" :material="m" :index="start + i + 1" :teacher="teacher"
-          :density="standard ? 'standard' : 'compact'" @open="router.push(detail($event.id))" @practice="practice" @remove="removeMaterial" />
+          @open="router.push(detail($event.id))" @practice="practice" @remove="removeMaterial" />
       </section>
       <p v-else-if="!loading && !error" class="teaching-card teaching-empty">未找到匹配案例，请调整关键词或标签。</p>
       <el-pagination v-if="results.length" :current-page="page" @update:current-page="changePage" :page-size="pageSize" :total="results.length" :pager-count="5" layout="prev, pager, next, jumper" background class="teaching-pager" />

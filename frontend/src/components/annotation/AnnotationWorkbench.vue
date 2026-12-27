@@ -140,13 +140,18 @@ watch(()=>props.readonly,()=>{ menu.value=null })
         :segmentation="segmentation" @select="select" @edit="edit" @remove="remove"
         @move="(id,to)=>change({kind:'move',id,to})" />
     </template>
-    <template #document="{ visible, canUndo, canRedo }">
-      <div v-show="visible.source" class="source-heading"><strong>原文</strong><span class="source-heading-spacer" /><div v-if="!readonly" class="source-history-actions"><button type="button" :disabled="!canUndo" @click="change('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="change('redo')">重做</button></div><PanelActions panel="source" /></div>
-      <SourceText v-show="visible.source" :body="body" :propositions="state.propositions" :selected-id="selected" :member-ids="members" :legend="labels"
+    <template #document="{ visible, canUndo, canRedo, centerSplit, startResize, resizeByKey }">
+      <div v-show="visible.source" class="source-split-pane" :style="{ '--source-split': visible.builder && !readonly && !segmentation ? centerSplit + '%' : '100%' }">
+      <div class="source-heading"><strong>原文</strong><span class="source-heading-spacer" /><div v-if="!readonly" class="source-history-actions"><button type="button" :disabled="!canUndo" @click="change('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="change('redo')">重做</button></div><PanelActions panel="source" /></div>
+      <SourceText :body="body" :propositions="state.propositions" :selected-id="selected" :member-ids="members" :legend="labels"
         :readonly="(readonly || locked) && !allowCapture" @select="select"
         @capture="(span,event) => allowCapture ? emit('capture',span) : capture(span,event)" />
-      <RelationBuilder v-if="!readonly && !segmentation" v-show="visible.builder" :expanded="!visible.source" ref="builder" :types="types" :propositions="state.propositions"
+      </div>
+      <div v-if="visible.source && visible.builder && !readonly && !segmentation" class="resize-handle resize-handle--row center-split-handle" role="separator" tabindex="0" aria-label="原文和添加关系区域高度" aria-orientation="horizontal" aria-valuemin="30" aria-valuemax="78" :aria-valuenow="centerSplit" @keydown="resizeByKey('centerSplit',$event)" @pointerdown="startResize('centerSplit',$event)"></div>
+      <div v-if="!readonly && !segmentation" v-show="visible.builder" class="builder-split-pane">
+      <RelationBuilder :expanded="!visible.source" ref="builder" :types="types" :propositions="state.propositions"
         :relations="state.relations" @save="change"/>
+      </div>
     </template>
     <template v-if="!segmentation" #graph>
       <GraphPanel :propositions="state.propositions" :relations="state.relations" :layout="state.graphLayout" :legend="labels"
@@ -166,7 +171,7 @@ watch(()=>props.readonly,()=>{ menu.value=null })
   </div>
 </template>
 <style scoped>
-.source-heading{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px;border-bottom:1px solid #dce3ec;font-size:14px;color:#24364e}.source-heading-spacer{flex:1}.source-history-actions{display:flex;align-items:center;gap:6px}.source-history-actions button{min-width:68px;height:32px;padding:0 12px;border:1px solid #d6dee8;border-radius:999px;background:#fff;color:#315274;font:500 13px/1 var(--g-font,inherit);cursor:pointer;transition:background .15s ease,border-color .15s ease}.source-history-actions button:hover:not(:disabled){background:#f1f6fb;border-color:#b7c8da}.source-history-actions button:disabled{opacity:.45;cursor:default}
+.source-split-pane,.builder-split-pane{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}.source-split-pane{flex:0 0 calc(var(--source-split) - 5px)}.builder-split-pane{flex:1 1 0}.builder-split-pane :deep(.builder){flex:1 1 0;height:100%;max-height:none}.source-heading{display:flex;align-items:center;gap:8px;min-height:44px;flex:none;padding:4px 12px;border-bottom:1px solid #dce3ec;font-size:14px;color:#24364e}.source-heading-spacer{flex:1}.source-history-actions{display:flex;align-items:center;gap:6px}.source-history-actions button{min-width:68px;height:32px;padding:0 12px;border:1px solid #d6dee8;border-radius:999px;background:#fff;color:#315274;font:500 13px/1 var(--g-font,inherit);cursor:pointer;transition:background .15s ease,border-color .15s ease}.source-history-actions button:hover:not(:disabled){background:#f1f6fb;border-color:#b7c8da}.source-history-actions button:disabled{opacity:.45;cursor:default}
 .menu-shade{position:fixed;inset:0;z-index:2001}
 .annotation-menu{position:absolute;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(330px,calc(100vw - 16px));gap:6px;max-height:min(310px,90vh);overflow:auto;border:1px solid #ccd6e5;background:white;box-shadow:0 5px 20px #18345630;border-radius:8px;padding:12px}
 .annotation-menu strong{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}

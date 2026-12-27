@@ -72,7 +72,7 @@ watch(()=>props.selectedId,()=>root.value?.querySelector('.active')?.scrollIntoV
 .number[draggable=true]:before{content:'⠿';color:#8998ad}
 button{border:0;padding:3px;background:none;cursor:pointer;font:inherit;color:#1458ae}
 .item-name{flex:1;min-width:0;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#23334b}
-.item-tag{font-size:12px;padding:4px 5px;background:var(--tone-bg);color:var(--tone-fg);border-radius:4px}
+.item-tag{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:5.5em;min-width:5.5em;min-height:30px;padding:0 7px;background:var(--tone-bg);color:var(--tone-fg);border-radius:8px;white-space:nowrap;text-align:center}
 .remove{font-size:18px;color:#af4352}
 p{text-align:center;color:#66778c}
 .resize-handle--row{height:10px;cursor:row-resize;touch-action:none;background:linear-gradient(#cfdae6,#cfdae6) center/52px 3px no-repeat}

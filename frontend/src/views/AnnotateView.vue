@@ -11,9 +11,9 @@
           <div class="annotate-title-group">
             <strong>{{ data.document.title }}</strong>
           </div>
-          <TaskGuideDialog kind="research" :id="route.params.taskId" />
         </div>
         <div class="annotate-workbar-actions">
+          <TaskGuideDialog kind="research" :id="route.params.taskId" />
           <el-button type="primary" class="submit-btn" :loading="saving" @click="submit(false)">
             {{ isArbitration ? '保存修订' : '提交标注' }}
           </el-button>
@@ -24,7 +24,7 @@
       type="warning" title="标注已退回" :description="data.annotation.rejectReason" show-icon />
     <AnnotationWorkbench v-model="answer" :body="data.document.content" :locked="propositionLocked" :guide="data.config"
       can-save :save-status="saveStatus" :saving="saving" @save="submit(true)" @select="activeId=$event">
-      <template #graph-actions><button @click="openGraphEditor">编辑图示</button></template>
+      <template #graph-actions><button type="button" @click="openGraphEditor">编辑</button></template>
     </AnnotationWorkbench>
     <el-drawer
       v-model="graphEditorDrawer"
