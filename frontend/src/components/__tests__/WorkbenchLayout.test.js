@@ -43,6 +43,38 @@ describe('WorkbenchLayout segmentation mode', () => {
     expect(cols).toMatch(/^\d+px 14px minmax\(0, 1fr\)$/)
     expect(root.querySelector('.list-card .stub-elements')?.textContent).toBe('要素列表内容')
   })
+
+  it('updates only --reading-font on the workbench when switching reading font', async () => {
+    app = createApp({
+      render() {
+        return h(
+          WorkbenchLayout,
+          { userId: 42 },
+          {
+            elements: () => h('div', '要素'),
+            document: () => h('div', '原文'),
+            graph: () => h('div', '图谱')
+          }
+        )
+      }
+    })
+    app.mount(root)
+    await nextTick()
+
+    const layout = root.querySelector('.editor-layout')
+    expect(layout?.style.getPropertyValue('--reading-font')).toContain('Microsoft YaHei')
+    expect(document.documentElement.style.getPropertyValue('--g-font')).toBe('')
+
+    root.querySelector('.settings-trigger')?.click()
+    await nextTick()
+    const songtiBtn = [...root.querySelectorAll('.lo-seg-btn')].find(btn => btn.textContent.trim() === '宋体')
+    expect(songtiBtn).toBeTruthy()
+    songtiBtn.click()
+    await nextTick()
+
+    expect(layout?.style.getPropertyValue('--reading-font')).toContain('SimSun')
+    expect(document.documentElement.style.getPropertyValue('--g-font')).toBe('')
+  })
 })
 
 describe('CaseTagList and shortCaseTag', () => {

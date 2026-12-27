@@ -167,7 +167,7 @@ watch(()=>props.readonly,()=>{ menu.value=null })
       <div v-if="visible.source && visible.builder && !readonly && !segmentation" class="resize-handle resize-handle--row center-split-handle" role="separator" tabindex="0" aria-label="原文和添加关系区域高度" aria-orientation="horizontal" aria-valuemin="30" aria-valuemax="78" :aria-valuenow="centerSplit" @keydown="resizeByKey('centerSplit',$event)" @pointerdown="startResize('centerSplit',$event)"></div>
       <div v-if="!readonly && !segmentation" v-show="visible.builder" class="builder-split-pane">
       <RelationBuilder :expanded="!visible.source" ref="builder" :types="types" :propositions="state.propositions"
-        :relations="state.relations" @save="change"/>
+        :relations="state.relations" :legend="labels" @save="change"/>
       </div>
     </template>
     <template v-if="!segmentation" #graph>
