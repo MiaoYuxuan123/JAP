@@ -92,11 +92,6 @@ const {
           </h3>
         </div>
 
-        <div class="mf-task-sub">
-          <span class="mf-task-sub-item">标注员：{{ row.annotatorText }}</span>
-          <span v-if="!admin && row.reviewerText" class="mf-task-sub-item">· 裁定者：{{ row.reviewerText }}</span>
-          <span class="mf-task-sub-item">· 共 {{ row.docCount }} 篇文书</span>
-        </div>
       </div>
 
       <div class="mf-deadline-box" :class="`urgency-${row.deadlineMeta.urgency}`">

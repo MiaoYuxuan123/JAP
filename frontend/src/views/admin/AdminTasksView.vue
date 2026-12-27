@@ -3,7 +3,6 @@
     <header class="mf-hub-header">
       <div>
         <h1 class="mf-page-title">科研标注</h1>
-        <p class="muted" style="margin: 6px 0 0">查看和管理全校的科研任务。</p>
       </div>
     </header>
 

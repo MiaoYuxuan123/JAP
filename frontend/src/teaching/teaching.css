@@ -170,3 +170,48 @@
 .case-list-action.is-primary:hover { background: var(--g-blue-hover); }
 .case-list-action.is-result { color: #fff; background: var(--g-green); }
 .case-list-action.is-result:hover { background: #188038; }
+
+/* 师生端业务列表共用连续行的外框和间距。 */
+.teaching-shell :is(.task-rows, .case-list, .mf-task-list, .mr-case-list) {
+  background: #fff;
+  border: 1px solid #dde3ea;
+  border-radius: 12px;
+  gap: 0;
+  overflow: hidden;
+}
+
+.teaching-shell .g-main :is(.task-row, .case-list-row, .mf-task-card, .mf-doc-card, .mr-case-card, .teaching-row) {
+  min-height: 68px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.teaching-shell .g-main :is(.task-row, .case-list-row, .mf-task-card, .mf-doc-card, .mr-case-card, .teaching-row)
+  + :is(.task-row, .case-list-row, .mf-task-card, .mf-doc-card, .mr-case-card, .teaching-row) {
+  border-top: 1px solid #e6e9ee;
+}
+
+.teaching-shell .g-main :is(.task-row, .case-list-row, .mf-task-card, .mf-doc-card, .mr-case-card, .teaching-row):is(:hover, :focus-within) {
+  background: #f3f7ff;
+}
+
+.teaching-shell .mf-task-list .mf-task-card::before {
+  content: none;
+}
+
+.teaching-shell .mf-task-list .mf-deadline-box {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.teaching-shell .g-main .el-table {
+  --el-table-border-color: #e6e9ee;
+  --el-table-row-hover-bg-color: #f3f7ff;
+}
+
+.teaching-shell .g-main .el-table .el-table__row {
+  height: 68px;
+}

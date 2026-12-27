@@ -51,13 +51,13 @@ const snippet = computed(() => {
       <template v-if="teacher && material.canEdit">
         <button type="button" class="case-list-action" @click.stop="$emit('open', material)">维护</button>
         <el-dropdown trigger="click" @command="$emit('remove', material)">
-          <button type="button" aria-label="更多操作" @click.stop><Ellipsis :size="17" /></button>
+          <button type="button" class="case-list-action" aria-label="更多操作" @click.stop><Ellipsis :size="17" /></button>
           <template #dropdown>
             <el-dropdown-menu><el-dropdown-item command="remove" style="color:#b3261e">删除</el-dropdown-item></el-dropdown-menu>
           </template>
         </el-dropdown>
       </template>
-      <span v-else-if="teacher && material.hasStandard">查看</span>
+      <button v-else-if="teacher" type="button" class="case-list-action" @click.stop="$emit('open', material)">查看</button>
     </div>
   </article>
 </template>
