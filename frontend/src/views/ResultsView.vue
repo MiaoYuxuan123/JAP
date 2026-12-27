@@ -8,7 +8,6 @@
       </div>
       <div class="review-header-right">
         <TaskGuideDialog kind="research" :id="taskId" />
-        <WorkbenchModeSwitch v-model="resultLayoutPreset" label="结果视图切换" />
         <el-button type="primary" plain @click="openComparison">版本差异比对</el-button>
         <el-select v-model="currentDocId" class="review-doc-select" placeholder="切换文书">
           <el-option
@@ -43,7 +42,7 @@
 
     <div class="review-body annotation-review">
       <AnnotationWorkbench readonly :model-value="activeData" :guide="taskDetail?.configSnapshot"
-        :body="currentDoc?.document?.content || ''" :layout-preset="resultLayoutPreset" />
+        :body="currentDoc?.document?.content || ''" />
 
       <aside class="review-sidebar">
         <h3>标注员列表</h3>
@@ -75,7 +74,6 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElLoading, ElMessage } from 'element-plus'
 import client from '../api/client'
-import WorkbenchModeSwitch from '../components/annotation/WorkbenchModeSwitch.vue'
 import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { useAuthStore } from '../stores/auth'
@@ -89,7 +87,6 @@ const review = ref(null)
 const taskDetail = ref(null)
 const currentDocId = ref(null)
 const selectedKey = ref('')
-const resultLayoutPreset = ref('standard')
 const exportMessage = ref('')
 const exporting = ref(false)
 const currentDoc = computed(() => review.value?.documents.find((d) => d.document.id === currentDocId.value))

@@ -63,6 +63,13 @@ const stubs = {
       return () => slots.default?.()
     }
   }),
+  ElPopover: defineComponent({
+    inheritAttrs: false,
+    props: ['content'],
+    setup(props, { slots }) {
+      return () => h('div', { class: 'el-popover-stub', 'data-content': props.content }, slots.reference?.())
+    }
+  }),
   ElForm: defineComponent({
     setup(_, { slots }) {
       return () => h('form', {}, slots.default?.())
@@ -175,6 +182,7 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear()
     vi.restoreAllMocks()
   })
 
@@ -209,14 +217,25 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
     expect(root.querySelector('.annotation-mark[data-prop-id="P2"]').classList.contains('active')).toBe(true)
     expect(root.querySelector('.annotation-mark[data-prop-id="P3"]').classList.contains('active')).toBe(true)
 
-    // Switch layout presets
-    const modeButtons = [...root.querySelectorAll('.mf-mode-btn')]
-    modeButtons.find((b) => b.textContent.includes('专注原文')).click()
+    // Topbar omits redundant layout preset switch and displays compact case tags
+    expect(root.querySelector('.mf-mode-btn')).toBeNull()
+    expect([...root.querySelectorAll('.material-topbar-tags .case-tag')].map(el => el.textContent)).toEqual(['合同', '维修'])
+
+    // Toggle panels via 显示设置 popover
+    root.querySelector('.settings-trigger').click()
+    await nextTick()
+    const togglePanel = (name) => {
+      const tile = [...root.querySelectorAll('.lo-panel-tile')].find(el => el.textContent.includes(name))
+      tile.querySelector('input').click()
+    }
+    togglePanel('论证图谱')
     await nextTick()
     expect(root.querySelector('.list-card')).not.toBeNull()
     expect(root.querySelector('.material-graph-card')).toBeNull()
 
-    modeButtons.find((b) => b.textContent.includes('原文与图谱')).click()
+    togglePanel('论证图谱')
+    togglePanel('要素列表')
+    togglePanel('关系列表')
     await nextTick()
     expect(root.querySelector('.list-card')).toBeNull()
     expect(root.querySelector('.material-graph-card')).not.toBeNull()
@@ -341,7 +360,10 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
       root.querySelector('.resize-handle--column').dispatchEvent(new MouseEvent('pointerdown', { clientX: 10 }))
       expect(document.body.classList.contains('resizing-workspace')).toBe(true)
       if (event === 'unmount') {
-        button('原文与图谱').click()
+        root.querySelector('.settings-trigger').click()
+        await nextTick()
+        const graphTile = [...root.querySelectorAll('.lo-panel-tile')].find(el => el.textContent.includes('论证图谱'))
+        graphTile.querySelector('input').click()
         await flush()
       } else window.dispatchEvent(new Event(event))
       expect(document.body.classList.contains('resizing-workspace')).toBe(false)
@@ -413,9 +435,12 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
       ...sampleMaterial, standard: { ...sampleMaterial.standard, graphLayout }
     })
     const layout = () => JSON.parse(root.querySelector('.graph-canvas-stub').dataset.layout)
-    button('专注原文').click()
+    root.querySelector('.settings-trigger').click()
+    await nextTick()
+    const graphTile = [...root.querySelectorAll('.lo-panel-tile')].find(el => el.textContent.includes('论证图谱'))
+    graphTile.querySelector('input').click()
     await flush()
-    button('标准三栏').click()
+    graphTile.querySelector('input').click()
     await flush()
     expect(layout()).toEqual(graphLayout)
     button('编辑标准案例').click()

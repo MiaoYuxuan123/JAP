@@ -145,15 +145,65 @@ describe('SimilarCaseGraph (Streamlined Star Focus + Preview Card)', () => {
     expect(root.textContent).not.toContain('同含匹配(M)·组合(J)结构')
   })
 
-  it('hops center focus when clicking 设为新基准', async () => {
+  it('omits view-mode switch and set-as-base button, and still allows switching focus via picker', async () => {
     await mount(1)
 
-    const hopBtn = [...root.querySelectorAll('.compare-actions button')].find((b) => b.textContent.includes('设为新基准'))
-    expect(hopBtn).toBeTruthy()
-    hopBtn.click()
+    expect(root.querySelector('.analogy-view-switch')).toBeNull()
+    expect([...root.querySelectorAll('.compare-actions button')].find((b) => b.textContent.includes('设为新基准'))).toBeUndefined()
+
+    const select = root.querySelector('select')
+    select.value = '2'
+    select.dispatchEvent(new Event('change'))
     await nextTick()
 
     expect(root.querySelector('.star-center-title').textContent).toContain('张某诉李某建设工程劳务报酬纠纷案')
     expect(root.querySelector('.compare-title').textContent).toContain('余某诉徐某劳务合同纠纷案')
+  })
+
+  it('cleans fragmented keyword reasons in star cards and detail panel', async () => {
+    const noisyGraph = {
+      nodes: sampleGraph.nodes,
+      edges: [
+        {
+          source: 1,
+          target: 2,
+          score: 0.42,
+          sharedTags: [],
+          sharedStatutes: [],
+          keywords: ['务合同纠纷案', '务报', '支付'],
+          reasons: ['共涉「务合同纠纷案、务报、支付」']
+        }
+      ]
+    }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/learning/cases/:id', component: { template: '<div />' } },
+        { path: '/learn/material/:id', component: { template: '<div />' } }
+      ]
+    })
+    await router.push('/')
+    await router.isReady()
+
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp(SimilarCaseGraph, {
+      graph: noisyGraph,
+      initialFocusId: 1,
+      teacher: false,
+      casePath: (id) => `/learning/cases/${id}`,
+      practiceRoute: (m) => ({ path: `/learn/material/${m.id}` })
+    })
+    Object.entries(stubs).forEach(([k, v]) => app.component(k, v))
+    app.use(router)
+    app.mount(root)
+    await nextTick()
+
+    const reasonText = root.querySelector('.reason-chips')?.textContent || ''
+    expect(reasonText).toContain('共涉「合同纠纷、支付」')
+    expect(reasonText).not.toContain('务合同纠纷案')
+    expect(reasonText).not.toContain('务报')
+    expect(root.querySelector('.sat-reason')?.textContent).toBe('共涉「合同纠纷、支付」')
   })
 })

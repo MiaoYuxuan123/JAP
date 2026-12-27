@@ -10,7 +10,6 @@
         <TaskGuideDialog kind="research" :id="route.params.taskId" />
       </div>
       <div class="review-header-right">
-        <WorkbenchModeSwitch v-if="!isComparePage" v-model="reviewLayoutPreset" label="裁定视图切换" />
         <el-button v-if="!isComparePage" type="primary" plain @click="openComparison">多人差异比对</el-button>
         <el-select v-model="currentDocId" class="review-doc-select" placeholder="切换文书">
           <el-option
@@ -197,7 +196,7 @@
 
     <div v-else class="review-body annotation-review">
       <AnnotationWorkbench readonly :model-value="activeData" :guide="taskDetail?.configSnapshot"
-        :body="currentDoc?.document?.content || ''" :layout-preset="reviewLayoutPreset" />
+        :body="currentDoc?.document?.content || ''" />
 
       <aside class="review-sidebar">
         <h3>标注员列表</h3>
@@ -262,7 +261,6 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
-import WorkbenchModeSwitch from '../components/annotation/WorkbenchModeSwitch.vue'
 import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 import { annotationLabels } from '../utils/annotationColors'
 import { buildAnnotatedParts, buildPropositionComparison, buildRelationComparison, relationSemanticKey } from '../utils/reviewHelpers'
@@ -282,7 +280,6 @@ const compareLeftKey = ref('')
 const compareRightKey = ref('')
 const compareCategoryFilter = ref('')
 const onlyDifferent = ref(false)
-const reviewLayoutPreset = ref('standard')
 const comparisonWorkspace = ref(null)
 const comparisonSourceWidth = ref(null)
 const activeComparisonResize = ref(null)

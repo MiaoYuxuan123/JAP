@@ -4,7 +4,8 @@ import { shortCaseTag, tagTone } from './shared'
 
 const props = defineProps({
   tags: { type: Array, default: () => [] },
-  max: { type: Number, default: 2 }
+  max: { type: Number, default: 2 },
+  placement: { type: String, default: 'top' }
 })
 
 const normalized = computed(() => [...new Set((props.tags || []).filter(Boolean))])
@@ -16,7 +17,7 @@ const overflow = computed(() => Math.max(0, normalized.value.length - props.max)
   <el-popover
     v-if="normalized.length"
     :trigger="['hover', 'focus', 'click']"
-    placement="top"
+    :placement="placement"
     :width="240"
     :content="normalized.join('、')"
   >

@@ -4,10 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { GitCompareArrows, Sparkles } from 'lucide-vue-next'
 import SimilarCaseDialog from './SimilarCaseDialog.vue'
+import CaseTagList from './CaseTagList.vue'
 import client from '../api/client'
-import WorkbenchModeSwitch from '../components/annotation/WorkbenchModeSwitch.vue'
 import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
-import { isTeacher, tagTone, useRequest } from './shared'
+import { isTeacher, useRequest } from './shared'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,7 +29,6 @@ const model = reactive({
 })
 
 const editing = ref(!route.params.id)
-const layoutPreset = ref('standard')
 const tagText = ref('')
 const fileInput = ref(null)
 const parsed = ref([])
@@ -175,15 +174,13 @@ async function openGold() {
           <div class="annotate-title-group material-title-group">
             <strong :title="model.title">{{ model.title || '案例详情' }}</strong>
             <span v-if="model.caseNo" class="material-meta-chip" :title="model.caseNo">{{ model.caseNo }}</span>
-            <div v-if="model.tags?.length" class="material-topbar-tags" :title="model.tags.join('、')">
-              <el-tag v-for="t in model.tags" :key="t" size="small" :class="['case-tag', tagTone(t)]" disable-transitions>{{ t }}</el-tag>
+            <div v-if="model.tags?.length" class="material-topbar-tags">
+              <CaseTagList :tags="model.tags" placement="bottom" />
             </div>
           </div>
         </div>
 
         <div class="annotate-workbar-actions">
-          <WorkbenchModeSwitch v-if="ready" v-model="layoutPreset" label="工作台布局模式" editing />
-
           <el-button
             v-if="ready"
             class="topbar-btn ghost"
@@ -232,7 +229,6 @@ async function openGold() {
       v-model="model.standard"
       :body="model.body"
       readonly
-      :layout-preset="layoutPreset"
     />
     <div v-else-if="!busy && !error" class="material-empty-wrap">
       <div class="annotate-card material-empty-card">暂无案例正文内容</div>
