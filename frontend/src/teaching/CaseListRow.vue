@@ -84,7 +84,7 @@ button { padding:0; font:inherit; color:inherit; background:transparent; border:
 .case-tags button { max-width:100%; gap:4px }
 .case-tag { display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;width:3em;min-width:3em;height:26px;line-height:1;padding:0 4px;text-align:center }
 .case-actions { justify-content:flex-end; min-width:150px; white-space:nowrap;gap:8px }
-.case-actions button { min-height:34px;padding:0 12px;border:1px solid #c9d7e8;border-radius:999px;color:#185abc;background:#fff;font-size:12.5px;font-weight:600;transition:background .15s ease,border-color .15s ease }
+.case-actions button { min-height:34px;padding:0 12px;border:1px solid #c9d7e8;border-radius:var(--g-radius-control);color:#185abc;background:#fff;font-size:12.5px;font-weight:600;transition:background .15s ease,border-color .15s ease }
 .case-actions button:hover { background:#eef5ff;border-color:#9bb9e2 }
 @container (max-width:760px) {
   .case-row { grid-template-columns:3ch minmax(0,1fr) auto; grid-template-rows:1fr 1fr; gap:0 8px; padding:4px 8px; height:78px }

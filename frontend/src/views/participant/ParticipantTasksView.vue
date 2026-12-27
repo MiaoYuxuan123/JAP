@@ -507,7 +507,7 @@ function handleSortChange() {
   height: 36px;
   padding: 0 20px;
   border: 1px solid transparent;
-  border-radius: 9999px;
+  border-radius: var(--g-radius-control);
   background: #1a73e8;
   color: #fff;
   font-family: inherit;
@@ -545,7 +545,7 @@ function handleSortChange() {
   height: 36px;
   padding: 0;
   border: 1px solid #dadce0;
-  border-radius: 9999px;
+  border-radius: var(--g-radius-control);
   background: #fff;
   color: #3c4043;
   font-family: inherit;

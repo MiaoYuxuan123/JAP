@@ -1,71 +1,35 @@
 <template>
   <div v-if="data" class="annotate-page">
-    <section class="annotate-topbar modern">
-      <div class="annotate-workbar">
-        <div class="annotate-workbar-left">
-          <el-button class="annotate-back-btn" @click="goBack">
-            ← {{ route.query.goldMaterial ? '返回案例' : (isArbitration ? '返回裁定台' : '返回文书列表') }}
-          </el-button>
-          <el-button v-if="route.query.goldMaterial" type="primary" :loading="adopting" @click="adoptGold">写入案例标准答案</el-button>
-          <span class="mf-wb-badge">{{ route.query.goldMaterial ? '标准答案编写' : (isArbitration ? '裁定修订' : '科研标注') }}</span>
-          <div class="annotate-title-group">
-            <strong>{{ data.document.title }}</strong>
-          </div>
-        </div>
-        <div class="annotate-workbar-actions">
-          <TaskGuideDialog kind="research" :id="route.params.taskId" />
-          <el-button type="primary" class="submit-btn" :loading="saving" @click="submit(false)">
-            {{ isArbitration ? '保存修订' : '提交标注' }}
-          </el-button>
-        </div>
-      </div>
-    </section>
+    <WorkbenchHeader :back-label="route.query.goldMaterial ? '返回案例' : (isArbitration ? '返回裁定台' : '返回文书列表')"
+      :badge="route.query.goldMaterial ? '标准答案编写' : (isArbitration ? '裁定修订' : '科研标注')"
+      :title="data.document.title" :submit-label="isArbitration ? '保存修订' : '提交标注'"
+      :disabled="saving" @back="goBack" @submit="submit(false)">
+      <el-button v-if="route.query.goldMaterial" type="primary" :loading="adopting" @click="adoptGold">写入案例标准答案</el-button>
+      <WorkbenchGuide v-if="!isArbitration && !propositionLocked" research mode="FULL_GRAPH" />
+      <TaskGuideDialog kind="research" :id="route.params.taskId" />
+    </WorkbenchHeader>
     <el-alert v-if="!isArbitration && data.annotation?.draft && data.annotation.rejectReason"
       type="warning" title="标注已退回" :description="data.annotation.rejectReason" show-icon />
     <AnnotationWorkbench v-model="answer" :body="data.document.content" :locked="propositionLocked" :guide="data.config"
-      can-save :save-status="saveStatus" :saving="saving" @save="submit(true)" @select="activeId=$event">
-      <template #graph-actions><button type="button" @click="openGraphEditor">编辑</button></template>
-    </AnnotationWorkbench>
-    <el-drawer
-      v-model="graphEditorDrawer"
-      direction="rtl"
-      size="calc(100vw - 340px)"
-      :with-header="false"
-      :modal="false"
-      modal-class="graph-editor-drawer-overlay"
-      :destroy-on-close="true"
-      class="graph-editor-drawer"
-    >
-      <GraphEditorView
-        embedded
-        :initial-document-title="data.document?.title || ''"
-        :initial-propositions="editorPropositions"
-        :initial-relations="relations"
-        :guide="data.config" :initial-graph-document="graphLayout"
-        :active-relation-id="activeRelationId"
-        :active-relation-key="activeRelationKey"
-        :focus-relation-request="focusRelationRequest"
-        @close="graphEditorDrawer = false"
-        @saved="handleGraphEditorSaved"
-      />
-    </el-drawer>
+      can-save :save-status="saveStatus" :saving="saving" @save="submit(true)"
+      graph-editor="research" :document-title="data.document.title" :before-edit-graph="canEditGraph"
+      @graph-saved="handleGraphEditorSaved" />
   </div>
 </template>
 
 <script setup>
 import { useNoticesStore } from '../stores/notices'
 const notices = useNoticesStore()
+import WorkbenchGuide from './learn/WorkbenchGuide.vue'
 import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
+import WorkbenchHeader from '../components/annotation/WorkbenchHeader.vue'
 import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { libraryContext } from '../teaching/reportNavigation'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
-import GraphEditorView from './GraphEditorView.vue'
-import { relationSemanticKey } from '../utils/reviewHelpers'
 import { cloneLayout, EMPTY_LAYOUT, graphLayoutForSave, unlockGraphLayout } from '../utils/graphLayoutOverride'
-import { propositionsForGraphEditor } from '../utils/graphDocument'
 import { fetchAnnotationItem, isArbitrationMode } from '../utils/annotationRoute'
 
 const route = useRoute()
@@ -76,12 +40,6 @@ const propositionLocked = computed(() => Boolean(data.value?.propositionLocked) 
 const propositions = ref([])
 const relations = ref([])
 const graphLayout = ref(EMPTY_LAYOUT())
-const graphEditorDrawer = ref(false)
-const activeId = ref('')
-const activeRelationId = computed(()=>relations.value.find(r=>r.relId===activeId.value)?.relId || '')
-const activeRelationKey = computed(()=>relationSemanticKey(relations.value.find(r=>r.relId===activeId.value),relations.value,propositions.value))
-const focusRelationRequest = computed(()=>activeRelationId.value ? 1 : 0)
-const editorPropositions = computed(()=>propositionsForGraphEditor(propositions.value,relations.value,propositions.value))
 const saving = ref(false)
 const failed = ref(false)
 const answer = computed({
@@ -168,14 +126,11 @@ onBeforeRouteLeave(async (_to, _from, next) => {
 })
 
 
-function openGraphEditor() {
-  if (hasUnsavedChanges()) {
-    ElMessage.warning('当前标注内容尚未暂存，请先点击“暂存”后再编辑图示')
-    return
-  }
-  graphEditorDrawer.value = true
+function canEditGraph() {
+  if (!hasUnsavedChanges()) return true
+  ElMessage.warning('请先点击“立即保存”，再编辑图谱')
+  return false
 }
-
 
 function handleGraphEditorSaved(nextLayout) {
   graphLayout.value = nextLayout ? cloneLayout(nextLayout) : EMPTY_LAYOUT()
@@ -269,96 +224,5 @@ onMounted(()=>{ load(); window.addEventListener('beforeunload',beforeUnload) })
 onUnmounted(()=>window.removeEventListener('beforeunload',beforeUnload))
 </script>
 <style scoped>
-/* 工作台视觉对齐系统 M3 规范 */
-
-/* 顶栏 */
-.annotate-page .annotate-topbar {
-  background: #fff;
-  border-bottom: 1px solid #dadce0;
-  box-shadow: none;
-}
-
-.annotate-page .annotate-workbar {
-  padding: 0 20px;
-}
-
-.annotate-page .annotate-title-group strong {
-  font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 600;
-  color: #202124;
-  letter-spacing: 0;
-}
-
-.annotate-page :deep(.el-button) {
-  border-radius: 999px;
-}
-
-.annotate-page :deep(.annotate-back-btn) {
-  min-width: 0 !important;
-  height: 36px !important;
-  padding: 0 16px !important;
-  color: #1a73e8 !important;
-  background: #fff !important;
-  border-color: #dadce0 !important;
-  font-weight: 500 !important;
-  box-shadow: none !important;
-}
-
-.annotate-page :deep(.annotate-back-btn:hover),
-.annotate-page :deep(.annotate-back-btn:focus) {
-  color: #174ea6 !important;
-  background: #f8f9fa !important;
-  border-color: #dadce0 !important;
-}
-
-.annotate-page :deep(.guide-btn) {
-  height: 32px;
-  padding: 0 14px;
-  color: #0b57d0;
-  background: #e8f0fe;
-  border-color: transparent;
-  font-weight: 500;
-}
-
-.annotate-page :deep(.guide-btn:hover) {
-  color: #0b57d0;
-  background: #d3e3fd;
-  border-color: transparent;
-}
-
-.annotate-page :deep(.topbar-btn) {
-  height: 36px;
-  min-width: 0;
-  padding: 0 18px;
-  color: #1a73e8;
-  border-color: #dadce0;
-  background: #fff;
-}
-
-.annotate-page :deep(.topbar-btn.ghost:hover) {
-  color: #174ea6;
-  background: #f8f9fa;
-  border-color: #dadce0;
-}
-
-.annotate-page :deep(.submit-btn) {
-  height: 36px;
-  min-width: 0;
-  padding: 0 22px;
-  color: #fff;
-  background: #1a73e8;
-  border-color: #1a73e8;
-  font-weight: 500;
-}
-
-.annotate-page :deep(.submit-btn:hover) {
-  background: #1765cc;
-  border-color: #1765cc;
-}
-
-
-.annotate-page{display:flex;flex-direction:column;height:100dvh;min-height:0;overflow:hidden}
-.annotate-workbar,.annotate-workbar-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.annotate-workbar{justify-content:space-between;padding-block:8px!important}
+.annotate-page{display:flex;flex-direction:column;height:100dvh;min-height:0;overflow:hidden;background:#f0f4f9;color:#202124}
 </style>

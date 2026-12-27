@@ -1086,7 +1086,7 @@ watch(
 .mr-disclosure { width: 100%; padding: 18px 24px; border-radius: 16px; color: #203750; }
 .mr-disclosure svg:last-child { margin-left: auto; }
 .mr-disclosure[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
-.mr-report-link { grid-column: 3; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #1558bd; font-size: 14px; }
+.mr-report-link { grid-column: 3; min-height: 44px; padding: 0 10px; border-radius: var(--g-radius-control); color: #1558bd; font-size: 14px; }
 .mr-disclosure:hover, .mr-report-link:hover { background: #f0f5fe; }
 .mr-disclosure:active, .mr-report-link:active { background: #e3edfe; }
 .mr-root .mr-disclosure:focus-visible { outline-offset: -3px; }
@@ -1128,7 +1128,7 @@ watch(
   flex: 1 1 260px;
   max-width: 420px;
   padding: 0 13px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #fafbfc;
   transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
@@ -1184,7 +1184,7 @@ watch(
   gap: 5px;
   height: 32px;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #aecbfa;
   background: #eef4fe;
   color: #174ea6;
@@ -1217,7 +1217,7 @@ watch(
   height: 36px;
   max-width: 240px;
   padding: 0 13px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #ffffff;
   color: #3c4043;
@@ -1314,7 +1314,7 @@ watch(
   justify-content: center;
   gap: 5px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #e8f0fe;
   color: #1967d2;
   font-weight: 600;
@@ -1701,7 +1701,7 @@ watch(
   align-items: flex-start;
   gap: 12px;
   padding: 13px 15px;
-  border-radius: 14px;
+  border-radius: var(--g-radius-control);
   border: 1.5px solid #dadce0;
   background: #ffffff;
   text-align: left;
@@ -1826,7 +1826,7 @@ watch(
   flex-direction: column;
   gap: 3px;
   padding: 11px 13px;
-  border-radius: 12px;
+  border-radius: var(--g-radius-control);
   border: 1.5px solid #dadce0;
   background: #fff;
   text-align: left;
@@ -1864,7 +1864,7 @@ watch(
 
 .mr-dir-btn {
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #fff;
   color: #3c4043;

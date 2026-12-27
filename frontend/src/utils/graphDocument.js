@@ -1231,11 +1231,11 @@ export function decorateForEditor(nodes, edges, options = {}) {
 }
 
 /** 从标注数据生成初始文档 */
-export async function importFromAnnotation(propositions, relations) {
+export async function importFromAnnotation(propositions, relations, includeUnlinked = false) {
   if (!propositions?.length) return EMPTY_DOCUMENT()
   const graphRelations = drawableRelations(relations || [])
   const relationIdentityById = relationIdentityMap(graphRelations, propositions || [])
-  const layout = await layoutArgumentGraphWithElk(propositions, graphRelations)
+  const layout = await layoutArgumentGraphWithElk(propositions, graphRelations, includeUnlinked)
   const nodes = layout.nodes.map((n) => ({
     ...n,
     data: withRelationIdentityData(n.data, relationIdentityById)
@@ -1474,7 +1474,7 @@ export async function migrateLayoutToDocument(graphLayout, propositions, relatio
     }
   }
   if (graphLayout?.version === 2) return cloneDocument(graphLayout)
-  const base = await importFromAnnotation(propositions, relations)
+  const base = await importFromAnnotation(propositions, relations, true)
   if (!graphLayout || graphLayout.version !== 1) return base
 
   const nodeById = new Map(base.nodes.map((n) => [n.id, n]))

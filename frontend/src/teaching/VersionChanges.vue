@@ -104,7 +104,7 @@ const selected = computed(() => groups.value.find(g => g.label === filter.value)
 .changes.is-compact .summary strong { flex-basis: 100%; margin-right: 0; font-size: 13.5px; color: #202124; }
 .summary, .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .summary strong { margin-right: auto; }
-button, a { color: #1558bd; cursor: pointer; border: none; border-radius: 16px; background: #edf4ff; font: inherit; padding: 5px 11px; text-decoration: none; }
+button, a { color: #1558bd; cursor: pointer; border: none; border-radius: var(--g-radius-control); background: #edf4ff; font: inherit; padding: 5px 11px; text-decoration: none; }
 button[aria-expanded=true] { background: #1558bd; color: white; }
 button:disabled { color: #526174; background: #f5f6f8; cursor: default; }
 .rows { max-height: 32vh; overflow: auto; margin-top: 10px; }

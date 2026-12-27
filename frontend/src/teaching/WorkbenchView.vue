@@ -656,7 +656,7 @@ onMounted(load)
   color: #7627bb;
   background: #f3e8fd;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   white-space: nowrap;
 }
 

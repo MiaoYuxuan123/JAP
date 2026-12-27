@@ -1,25 +1,13 @@
 <template>
   <div v-if="data" class="segment-page">
-    <header class="segment-topbar">
-      <div class="segment-brand">
-        <el-button class="annotate-back-btn" @click="isArbitration ? cancelArbitration() : goBack()">
-          ← {{ isArbitration ? '返回切割裁定' : '返回文书列表' }}
-        </el-button>
-        <span class="mf-wb-badge">{{ isArbitration ? '统一切割修订' : '文本要素切割' }}</span>
-        <strong>{{ data.document.title }}</strong>
-          <TaskGuideDialog kind="research" :id="route.params.taskId" />
-      </div>
-      <div class="segment-actions">
-        <template v-if="isArbitration">
-          <el-button @click="cancelArbitration">取消</el-button>
-          <el-button type="primary" :loading="saving" @click="submitArbitration">保存统一切割</el-button>
-        </template>
-        <template v-else>
-          <el-button :disabled="submitted || saving" @click="save(true)">暂存草稿</el-button>
-          <el-button type="primary" :disabled="submitted || saving" :loading="saving" @click="save(false)">提交切割</el-button>
-        </template>
-      </div>
-    </header>
+    <WorkbenchHeader :back-label="isArbitration ? '返回切割裁定' : '返回文书列表'"
+      :badge="isArbitration ? '统一切割修订' : '文本要素切割'" :title="data.document.title"
+      :submit-label="isArbitration ? '保存统一切割' : '提交切割'" :disabled="!!readonly || saving"
+      @back="isArbitration ? cancelArbitration() : goBack()" @submit="isArbitration ? submitArbitration() : save(false)">
+      <el-button v-if="isArbitration" @click="cancelArbitration">取消</el-button>
+      <WorkbenchGuide v-if="!isArbitration && !readonly" research mode="SEGMENTATION" />
+      <TaskGuideDialog kind="research" :id="route.params.taskId" />
+    </WorkbenchHeader>
 
     <el-alert
       v-if="rejectReason && rejectAlertVisible"
@@ -32,18 +20,20 @@
     />
 
     <el-alert v-if="readonly" title="文本切割已提交，正在等待其他标注者和裁定者处理" type="success" :closable="false" />
-    <AnnotationWorkbench v-model="answer" segmentation :readonly="!!readonly" :body="data.document.content" />
+    <AnnotationWorkbench v-model="answer" segmentation :readonly="!!readonly" :can-save="!isArbitration" :saving="saving" @save="save(true)" :body="data.document.content" />
   </div>
 </template>
 
 <script setup>
 import { useNoticesStore } from '../stores/notices'
 const notices = useNoticesStore()
+import WorkbenchGuide from './learn/WorkbenchGuide.vue'
 import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
+import WorkbenchHeader from '../components/annotation/WorkbenchHeader.vue'
 import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 
 const route = useRoute()
@@ -149,8 +139,5 @@ onMounted(load)
 </script>
 
 <style scoped>
-.segment-page{height:100dvh;display:flex;flex-direction:column;background:#f5f8fd;color:#101d43}
-.segment-topbar{height:60px;background:rgba(255,255,255,0.96);backdrop-filter:blur(10px);border-bottom:1px solid #dde6f3;display:flex;align-items:center;justify-content:space-between;padding:0 24px;box-shadow:0 1px 3px rgba(16,29,67,0.04)}
-.segment-brand,.segment-actions{display:flex;align-items:center;gap:12px}
-.segment-brand strong{font-size:15.5px;color:#101d43;font-family:var(--font-display)}
+.segment-page{height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#f0f4f9;color:#202124}
 </style>

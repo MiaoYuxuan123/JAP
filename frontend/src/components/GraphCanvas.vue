@@ -366,7 +366,7 @@ onBeforeUnmount(() => {
   place-items: center;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--g-radius-control);
   background: transparent;
   color: #44403c;
   font: inherit;
