@@ -16,7 +16,6 @@ const target = computed(() => props.item.miniGraph?.studentRel?.relId || props.i
         :allow-capture="!answered && item.drill?.type === 'segment'"
         @capture="$emit('capture', $event)" />
     </div>
-    <p v-else role="status">该次答卷缺少原文或标注快照，仅显示已保留的题目内容。</p>
     <slot />
   </div>
 </template>

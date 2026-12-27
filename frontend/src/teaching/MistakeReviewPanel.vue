@@ -496,11 +496,8 @@ watch(
       <ReviewWorkbench v-else-if="currentItem" :key="currentItem.reviewKey + ':' + currentItem.latestSubmissionId"
         :item="currentItem" :answered="submittedCurrent || segmentRevealed" @capture="attemptText = $event.text">
       <article class="mr-question-card">
-        <div class="mr-q-head">
-          <span class="mr-topic-pill">{{ currentItem.categoryLabel }}</span>
-          <span class="mr-q-source">来源：{{ currentItem.assignmentTitle }} · {{ currentItem.caseTitle }}</span>
+        <div v-if="currentItem.latestSubmissionId" class="mr-q-head">
           <button
-            v-if="currentItem.latestSubmissionId"
             type="button"
             class="mr-link-btn"
             @click="openSubmissionReport(currentItem)"
@@ -909,7 +906,6 @@ watch(
                 <h3>{{ t.title }}</h3>
                 <span v-if="t.key === priorityTopicKey" class="mr-priority-badge">建议优先</span>
               </div>
-              <p>{{ t.subtitle }}</p>
             </div>
           </div>
 
@@ -920,7 +916,6 @@ watch(
                 <span v-if="t.passedCount > 0" class="mr-passed-note">· 已通过 {{ t.passedCount }}</span>
               </span>
               <span v-else class="mr-cleared-text">全部 <b>{{ t.totalCount }}</b> 题已通过</span>
-              <span class="mr-case-count-note">涉及 {{ t.caseCount }} 个案例</span>
             </div>
 
             <div class="mr-tc-bar" aria-hidden="true">
@@ -973,7 +968,6 @@ watch(
               <span v-if="cg.reviewPassedCount === cg.pendingCount" class="mr-pass-badge">已复习通过</span>
             </div>
             <h4>{{ cg.caseTitle }}</h4>
-            <span class="mr-case-sub">{{ [...new Set(cg.items.map(i => i.categoryLabel))].join(' · ') }}</span>
             <p class="mr-case-sub">
               待复习 <b>{{ Math.max(0, cg.pendingCount - cg.reviewPassedCount) }}</b> 题 · 已通过 <b>{{ cg.reviewPassedCount }}</b> / {{ cg.pendingCount }}
             </p>
@@ -1303,10 +1297,6 @@ watch(
   color: #3c4043;
 }
 
-.mr-case-count-note {
-  font-size: 12px;
-  color: #80868b;
-}
 
 .mr-tonal-btn {
   display: inline-flex;
@@ -1381,17 +1371,11 @@ watch(
 
 .mr-tc-title h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   color: #202124;
 }
 
-.mr-tc-title p {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: #5f6368;
-  line-height: 1.5;
-}
 
 .mr-pending-text { color: #174ea6; }
 .mr-cleared-text { color: #137333; }
@@ -1577,11 +1561,12 @@ watch(
 }
 
 .mr-source-chip {
-  font-size: 12.5px;
-  color: #5f6368;
-  background: #f1f3f4;
-  padding: 4px 12px;
-  border-radius: 999px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #202124;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .mr-progress-bar {
@@ -1616,19 +1601,7 @@ watch(
   flex-wrap: wrap;
 }
 
-.mr-topic-pill {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #e8f0fe;
-  color: #174ea6;
-  font-size: 12px;
-  font-weight: 700;
-}
 
-.mr-q-source {
-  font-size: 13px;
-  color: #5f6368;
-}
 
 .mr-link-btn {
   margin-left: auto;

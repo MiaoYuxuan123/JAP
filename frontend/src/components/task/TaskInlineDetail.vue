@@ -6,7 +6,6 @@
         <span class="detail-doc-pill">共 {{ detail?.summary?.documentCount || 0 }} 篇文书</span>
       </div>
       <h3 class="detail-title">{{ detail?.summary?.taskName || '未命名任务' }}</h3>
-      <TaskGuideDialog kind="research" :id="detail?.summary?.taskId" />
       <p v-if="detail?.summary?.description" class="detail-desc">
         {{ detail.summary.description }}
       </p>
@@ -46,7 +45,6 @@
 <script setup>
 import { useNoticesStore } from '../../stores/notices'
 const notices = useNoticesStore()
-import TaskGuideDialog from './TaskGuideDialog.vue'
 import { computed, watch } from 'vue'
 import { stageLabel } from '../../utils/taskRows'
 import { formatShortDeadline } from '../../utils/taskDeadline'

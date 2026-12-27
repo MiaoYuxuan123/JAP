@@ -9,7 +9,6 @@
           <h1 class="mf-hub-title" style="padding-left: 0; font-size: 22px">
             {{ detail.summary.taskName }}
           </h1>
-          <TaskGuideDialog kind="research" :id="route.params.id" />
         </div>
         <p v-if="detail.summary.description" class="banner-desc">
           {{ detail.summary.description }}
@@ -192,7 +191,6 @@
 <script setup>
 import { useNoticesStore } from '../stores/notices'
 const notices = useNoticesStore()
-import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElLoading, ElMessage, ElMessageBox } from 'element-plus'
@@ -592,7 +590,7 @@ onMounted(load)
   width: 100%;
   height: 40px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: 0;
   background: #f1f3f4;
   color: #5f6368;
   font-size: 14px;
