@@ -38,9 +38,9 @@ const visible = computed(() => {
 })
 const count = computed(() => Object.values(visible.value).filter(Boolean).length)
 const hidden = computed(() => panels.value.filter(key => !visible.value[key]))
-const showListColumn = computed(() => visible.value.list || visible.value.relations)
-const showCenter = computed(() => visible.value.source || visible.value.builder)
-const showGraphPanel = computed(() => visible.value.showGraph)
+const showListColumn = computed(() => Boolean(visible.value.list || visible.value.relations))
+const showCenter = computed(() => Boolean(visible.value.source || visible.value.builder))
+const showGraphPanel = computed(() => Boolean(visible.value.showGraph))
 
 function togglePanel(key, show) {
   if (!show && count.value <= 1) return
@@ -95,7 +95,7 @@ function clamp(value, min, max) {
 const limits = computed(() => {
   const list = showListColumn.value
   const graph = showGraphPanel.value
-  const budget = available.width - (showCenter.value ? 360 : 0) - (Number(list) + Number(graph && showCenter.value)) * 14
+  const budget = available.width - (showCenter.value ? 360 : 0) - (Number(list) + Number(Boolean(graph && showCenter.value))) * 14
   const left = list ? clamp(workspaceSizes.left, 240, Math.min(560, budget - (graph ? 300 : 0))) : 0
   const right = graph ? clamp(workspaceSizes.graph, 300, Math.min(780, budget - left)) : 0
   const minBox = clamp(Math.floor(available.stack / 2), 0, 140)

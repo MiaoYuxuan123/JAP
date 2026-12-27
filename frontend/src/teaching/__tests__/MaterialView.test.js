@@ -274,7 +274,7 @@ describe('MaterialView (Three-column synchronized workbench)', () => {
     row.click()
     await flush()
     expect(graph.dataset.focusReq).toBe('2')
-    button('清除高亮').click()
+    button('取消选中').click()
     await flush()
     expect(graph.dataset.activeRel).toBe('')
     expect(root.querySelectorAll('.annotation-text.active,.locating')).toHaveLength(0)

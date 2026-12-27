@@ -1414,13 +1414,14 @@ h1, h2, h3, h4, h5, h6 {
 .graph-placeholder {
   flex: 1;
   min-height: 0;
+  width: 100%;
   display: grid;
   place-items: center;
   align-content: center;
   gap: 8px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--parchment-warm);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink-500);
   text-align: center;
   padding: 24px;

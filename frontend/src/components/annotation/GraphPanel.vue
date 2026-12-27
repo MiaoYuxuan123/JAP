@@ -32,6 +32,6 @@ function selectRelation(key) {
 .graph-heading-spacer{flex:1}
 .graph-heading :deep(.panel-actions){margin-left:0}
 .graph-heading :slotted(button){display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border:1px solid #d6dee8;border-radius:var(--g-radius-control);background:#fff;color:#315274;font:500 13px/1.2 var(--g-font,inherit);cursor:pointer}.graph-heading :slotted(button):hover{background:#f1f6fb;border-color:#b7c8da}
-.graph-placeholder{margin:auto;color:#63758a}
+.graph-placeholder{flex:1;min-height:0;width:100%;margin:0;padding:24px;border:0;border-radius:0;background:transparent;display:grid;place-items:center;color:#63758a;font-size:14px}
 .graph-canvas{flex:1;min-height:0}
 </style>

@@ -20,6 +20,19 @@ export function tagTone(tag = '') {
   for (const ch of text) h = (Math.imul(h, 33) + ch.codePointAt(0)) >>> 0
   return `tone-${caseTagTones[h % caseTagTones.length]}`
 }
+const caseTagShortNames = new Map(Object.entries({
+  民事案件: '民事', 民事纠纷: '民事', 买卖合同纠纷: '买卖', 买卖合同与公司人格混同纠纷: '买卖',
+  劳务合同纠纷: '劳务', 劳动争议: '劳动', 新就业形态劳动争议: '就业',
+  房屋租赁合同纠纷: '租赁', 租赁合同纠纷: '租赁', 民间借贷纠纷: '借贷',
+  新就业形态典型案例: '就业', 担保与金融: '担保', 担保与金融纠纷: '担保', 担保与金融借款合同纠纷: '担保',
+  最高人民法院再审典型案例: '再审', 技术合作合同纠纷: '技术', 医疗与预付式服务合同纠纷: '医疗',
+  矿业权压覆补偿典型案例: '矿业', 预付式消费典型判决: '消费', 最高法指导案例: '指导'
+}))
+export function shortCaseTag(tag = '') {
+  const text = String(tag || '').trim()
+  if (!text) return ''
+  return caseTagShortNames.get(text) || Array.from(text).slice(0, 2).join('')
+}
 export function relationTone(type) {
   const text = String(type || '').trim().toUpperCase()
   return `tone-${relationTones[text] || 'neutral'}`

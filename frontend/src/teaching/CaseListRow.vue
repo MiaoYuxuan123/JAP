@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Ellipsis } from 'lucide-vue-next'
-import { tagTone } from './shared'
+import CaseTagList from './CaseTagList.vue'
 
 const props = defineProps({
   material: { type: Object, required: true },
@@ -10,14 +10,6 @@ const props = defineProps({
 })
 defineEmits(['open', 'practice', 'remove'])
 
-const shortNames = new Map(Object.entries({
-  民事案件: '民事', 民事纠纷: '民事', 买卖合同纠纷: '买卖', 劳务合同纠纷: '劳务', 劳动争议: '劳动',
-  房屋租赁合同纠纷: '租赁', 租赁合同纠纷: '租赁', 民间借贷纠纷: '借贷',
-  新就业形态典型案例: '就业', 担保与金融: '担保', 担保与金融纠纷: '担保',
-  最高人民法院再审典型案例: '再审', 技术合作合同纠纷: '技术', 医疗与预付式服务合同纠纷: '医疗',
-  矿业权压覆补偿典型案例: '矿业', 预付式消费典型判决: '消费', 最高法指导案例: '指导'
-}))
-const shortTag = tag => shortNames.get(tag) || Array.from(String(tag)).slice(0, 2).join('')
 const tags = computed(() => [...new Set(props.material.tags || [])])
 const snippet = computed(() => {
   const text = props.material.snippet?.replace(/\s+/g, ' ').trim() || ''
@@ -35,14 +27,7 @@ const snippet = computed(() => {
       <span>{{ snippet }}</span>
     </div>
     <div class="case-tags">
-      <el-popover v-if="tags.length" :trigger="['hover', 'focus', 'click']" placement="top" :width="240" :content="tags.join('、')">
-        <template #reference>
-          <button type="button" :aria-label="tags.join('、')" @click.stop>
-            <span v-for="t in tags.slice(0, 2)" :key="t" class="case-tag tonal-tag" :class="tagTone(t)" :title="t">{{ shortTag(t) }}</span>
-            <span v-if="tags.length > 2">+{{ tags.length - 2 }}</span>
-          </button>
-        </template>
-      </el-popover>
+      <CaseTagList :tags="tags" />
     </div>
     <div class="case-actions">
       <span v-if="!material.hasStandard">待标答案</span>

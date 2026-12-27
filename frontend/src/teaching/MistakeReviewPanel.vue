@@ -24,7 +24,7 @@ import {
 } from 'lucide-vue-next'
 import client from '../api/client'
 import MiniRelationGraph from './MiniRelationGraph.vue'
-import { tagTone } from './shared'
+import CaseTagList from './CaseTagList.vue'
 import {
   ALL_RELATION_OPTIONS,
   buildReviewDeck,
@@ -955,15 +955,7 @@ watch(
           <div class="mr-case-info">
             <div class="mr-case-meta">
               <span class="mr-case-task">{{ cg.assignmentTitle }}</span>
-              <el-tag
-                v-for="tg in (cg.tags || []).slice(0, 2)"
-                :key="tg"
-                size="small"
-                class="case-tag"
-                :class="tagTone(tg)"
-              >
-                {{ tg }}
-              </el-tag>
+              <CaseTagList :tags="cg.tags" />
               <span v-if="cg.latestScore != null" class="mr-score-chip">{{ cg.latestScore }} 分</span>
               <span v-if="cg.reviewPassedCount === cg.pendingCount" class="mr-pass-badge">已复习通过</span>
             </div>
