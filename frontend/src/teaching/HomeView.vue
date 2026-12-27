@@ -439,7 +439,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 </script>
 
 <template>
-  <div class="teaching-page home-page" :class="{ 'student-home': !teacher }">
+  <div class="teaching-page home-page" :class="teacher ? 'teacher-home' : 'student-home'">
     <header class="student-welcome">
       <div class="student-welcome-copy">
         <h1>{{ auth.user?.realName }}，欢迎回来</h1>
@@ -1695,6 +1695,21 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   .student-notice-foot { flex-wrap:wrap }
   .notice-sources button { padding:8px 6px }
   .board-heading-actions { flex-wrap:wrap }
+}
+
+.teacher-home {
+  flex: 1;
+  min-height: 0;
+}
+.teacher-home .teaching-two {
+  flex: 1 0 auto;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.home-page.teacher-home .todo-board > .panel-scroll {
+  flex: 1;
+  height: 0;
+  max-height: none;
+  min-height: 160px;
 }
 
 .student-home { flex: 1; min-height: 0; overflow: hidden; }
