@@ -92,21 +92,11 @@
   line-height: 1.55;
 }
 
-/* ── Google 风格输入框（登录后全站）：两端半圆胶囊，聚焦为外圈蓝色描边 ── */
-.teaching-shell .el-input__wrapper,
-.teaching-shell .el-select__wrapper {
-  border-radius: 999px;
-}
-
-.teaching-shell .el-textarea__inner {
-  border-radius: 16px;
-}
-
 .teaching-shell input.g-info-input {
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
 }
 
-/* 内层原生 input 不再画出方形焦点框，改由外层胶囊显示整圈描边 */
+/* 输入框由外层控件统一显示焦点描边。 */
 .teaching-shell .el-input__inner:focus-visible,
 .teaching-shell .el-select__wrapper input:focus-visible,
 .teaching-shell .el-textarea__inner:focus-visible {

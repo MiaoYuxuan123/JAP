@@ -66,7 +66,7 @@ const change = computed(() => points.value.at(-1)[metric.value] - points.value.a
 <style scoped>
 .trend { margin-top: 22px; color: #334761; }
 h3 { margin: 0; }
-select,.metrics button { padding: 8px 12px; border: 1px solid #cad5e5; background: white; color: #264566; border-radius: 8px; cursor: pointer; }
+select,.metrics button { padding: 8px 12px; border: 1px solid #cad5e5; background: white; color: #264566; border-radius: var(--g-radius-control); cursor: pointer; }
 .metrics { display:flex; flex-wrap:wrap; gap:6px; margin-top: 12px; }
 .metrics [aria-pressed=true] { background: #eaf1ff; color: #1149a5; }
 strong { color: #1558bd; margin-left: 8px; }

@@ -93,7 +93,7 @@ defineExpose({edit})
 .type-row, footer { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .builder-main button, select {
   display:inline-flex; justify-content:center; align-items:center; gap:6px; min-height:38px;
-  padding:6px 12px; border:1px solid #cbd6e5; border-radius:5px; font:inherit;
+  padding:6px 12px; border:1px solid #cbd6e5; border-radius:var(--g-radius-control); font:inherit;
   color:#304765; background:white; cursor:pointer;
 }
 .builder-main button:hover:enabled, select:hover { border-color:#4378c2; background:#f4f8ff; }

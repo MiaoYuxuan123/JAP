@@ -259,7 +259,7 @@ async function openGold() {
         </div>
       </div>
       <div class="teaching-actions mat-head-actions">
-        <el-button type="primary" round :loading="busy" @click="save">保存素材</el-button>
+        <el-button type="primary" :loading="busy" @click="save">保存素材</el-button>
       </div>
     </header>
 
@@ -403,7 +403,7 @@ async function openGold() {
 }
 
 .annotate-page :deep(.el-button) {
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
 }
 
 .annotate-page :deep(.el-tag) {
@@ -522,7 +522,7 @@ async function openGold() {
   gap: 6px;
   height: 34px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #1a73e8;
   color: #fff;
   font-size: 13px;

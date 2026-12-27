@@ -37,7 +37,7 @@
         </el-select>
         <el-checkbox v-model="onlyDifferent">只显示不一致内容</el-checkbox>
       </div>
-      <section v-for="side in compareSides.slice(0, 1)" :key="side.key" class="segment-compare-source review-block" :class="`segment-compare-source--${side.key}`">
+      <section v-for="side in compareSides" :key="side.key" class="segment-compare-source review-block" :class="`segment-compare-source--${side.key}`">
         <header class="compare-panel-header">
           <strong><span class="segment-side-dot"></span>{{ side.label }}</strong>
           <el-tag size="small">{{ side.propositions.length }} 个要素</el-tag>
@@ -45,19 +45,8 @@
         <div :ref="(el) => setCompareSourceRef(side.key, el)" class="review-original source-text segment-review-source" @scroll="syncCompareScroll(side.key)">
           <template v-for="(part, idx) in side.parts" :key="`${side.key}-${idx}`">
             <span v-if="part.props.length && !(onlyDifferent && part.props.every((p) => !p.diff))" class="segment-overlap-part" :class="{ 'is-different': part.props.some((p) => p.diff), 'is-same': part.props.every((p) => !p.diff) }" :data-range="`${part.start}-${part.end}`" :data-prop-ranges="part.props.map((p) => `${p.startPos}-${p.endPos}`).join('|')">
-              <span class="segment-overlap-labels"><mark v-for="prop in part.props.filter((item) => !onlyDifferent || item.diff)" :key="prop.uid" class="annotation-mark" :class="{ 'is-consistent': !prop.diff }" :data-prop-id="prop.uid">{{ prop.label }}</mark></span><span class="annotation-text">{{ part.text }}</span>
+              <span class="segment-overlap-labels"><mark v-for="prop in part.props.filter((item) => !onlyDifferent || item.diff)" :key="prop.uid" class="annotation-mark" :class="{ 'is-consistent': !prop.diff }" :data-prop-id="prop.uid"><span>{{ prop.label }}</span></mark></span><span class="annotation-text">{{ part.text }}</span>
             </span><template v-else>{{ part.text }}</template>
-          </template>
-        </div>
-      </section>
-      <section v-for="side in compareSides.slice(1)" :key="`${side.key}-duplicate`" class="segment-compare-source review-block segment-compare-source--duplicate" :class="`segment-compare-source--${side.key}`">
-        <header class="compare-panel-header">
-          <strong><span class="segment-side-dot"></span>{{ side.label }}</strong>
-          <el-tag size="small">{{ side.propositions.length }} 个要素</el-tag>
-        </header>
-        <div :ref="(el) => setCompareSourceRef(side.key, el)" class="review-original source-text segment-review-source" @scroll="syncCompareScroll(side.key)">
-          <template v-for="(part, idx) in side.parts" :key="`${side.key}-resize-${idx}`">
-            <span v-if="part.props.length && !(onlyDifferent && part.props.every((p) => !p.diff))" class="segment-overlap-part" :data-prop-ranges="part.props.map((p) => `${p.startPos}-${p.endPos}`).join('|')"><span class="segment-overlap-labels"><mark v-for="prop in part.props.filter((item) => !onlyDifferent || item.diff)" :key="prop.uid" class="annotation-mark" :class="{ 'is-consistent': !prop.diff }">{{ prop.label }}</mark></span><span class="annotation-text">{{ part.text }}</span></span><template v-else>{{ part.text }}</template>
           </template>
         </div>
       </section>
@@ -592,8 +581,7 @@ onUnmounted(() => {
 .segment-compare-source--right :deep(.segment-overlap-labels .annotation-mark) { background: #7c3aed; color: #fff; }
 .segment-side-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: currentColor; }
 .segment-overlap-part { display: inline; }
-.segment-overlap-labels { display: inline-flex; vertical-align: middle; gap: 2px; margin-right: 4px; }
-.segment-overlap-labels .annotation-mark { margin: 0; padding: 1px 5px; font-size: 11px; line-height: 1.3; }
+.segment-overlap-labels .annotation-mark + .annotation-mark { margin-left: 2px; }
 .segment-overlap-labels .annotation-mark.is-consistent { background: #059669; color: #fff; }
 .segment-diff-stats { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; color: #5b6b86; font-size: 12px; border-bottom: 1px solid #e7effa; }
 .segment-diff-list { overflow: auto; padding: 10px; }

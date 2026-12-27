@@ -395,6 +395,7 @@ const router = useRouter()
 const isArbitration = computed(() => isArbitrationMode(route.query))
 const props = defineProps({
   embedded: { type: Boolean, default: false },
+  applyToAnswer: Boolean,
   guide: Object,
   initialDocumentTitle: { type: String, default: '' },
   initialPropositions: { type: Array, default: () => [] },
@@ -678,7 +679,7 @@ async function importFromAnnotation() {
     return
   }
   snapshot('从标注导入')
-  graphDocument.value = await buildFromAnnotation(propositions.value, relations.value)
+  graphDocument.value = await buildFromAnnotation(propositions.value, relations.value, true)
   canvasRef.value?.importDocument(graphDocument.value)
   dirty.value = true
   ElMessage.success('已重新生成标准论证图布局')
@@ -724,6 +725,14 @@ async function saveLayout() {
     syncDocumentFromCanvas()
     const taskId = Number(route.params.taskId)
     const dataId = Number(route.params.dataId)
+    if (props.applyToAnswer) {
+      // 教学图谱随作答保存，不能调用科研任务的图谱接口。
+      emit('saved', cloneDocument(graphDocument.value))
+      savedSnapshot.value = JSON.stringify(graphDocument.value)
+      dirty.value = false
+      ElMessage.success('图谱已应用到作答')
+      return
+    }
     if (isArbitration.value) {
       await client.post('/reviews/manual', {
         taskId,
@@ -889,7 +898,7 @@ onBeforeRouteLeave(async (_to, _from, next) => {
 })
 
 async function load() {
-  if (props.embedded && hasEmbeddedInitialData()) {
+  if (props.embedded && (props.applyToAnswer || hasEmbeddedInitialData())) {
     documentTitle.value = props.initialDocumentTitle || ''
     propositions.value = cloneAnnotationItems(props.initialPropositions)
     relations.value = cloneAnnotationItems(props.initialRelations)
@@ -1022,7 +1031,7 @@ onMounted(load)
   align-items: center;
   background: #f3f7fe;
   border: 1px solid #dce6f7;
-  border-radius: 9px;
+  border-radius: var(--g-radius-control);
   padding: 2px;
   gap: 2px;
 }
@@ -1034,7 +1043,7 @@ onMounted(load)
   font-size: 12.5px;
   font-weight: 600;
   padding: 5px 10px;
-  border-radius: 7px;
+  border-radius: var(--g-radius-control);
   cursor: pointer;
   transition: all 0.14s ease;
   white-space: nowrap;
@@ -1118,7 +1127,7 @@ onMounted(load)
   width: 100%;
   padding: 7px 10px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--g-radius-control);
   background: transparent;
   color: #2c3e5d;
   font-size: 13px;
@@ -1156,7 +1165,7 @@ onMounted(load)
   width: 100%;
   padding: 7px 10px;
   border: 1px solid #bfd6fb;
-  border-radius: 9px;
+  border-radius: var(--g-radius-control);
   background: #f0f6ff;
   color: #175cd3;
   font-size: 12.5px;
@@ -1185,7 +1194,7 @@ onMounted(load)
   gap: 1px;
   padding: 6px 4px;
   border: 1px solid #e2eaf6;
-  border-radius: 9px;
+  border-radius: var(--g-radius-control);
   background: #ffffff;
   color: #2c3e5d;
   cursor: pointer;
@@ -1221,7 +1230,7 @@ onMounted(load)
   width: 100%;
   padding: 6px 8px;
   border: 1px dashed #cbd5e1;
-  border-radius: 9px;
+  border-radius: var(--g-radius-control);
   background: #f8fafc;
   color: #64748b;
   font-size: 12px;
@@ -1294,7 +1303,7 @@ onMounted(load)
   font-size: 12.5px;
   font-weight: 600;
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: var(--g-radius-control);
   cursor: pointer;
   transition: all 0.14s ease;
   white-space: nowrap;
@@ -1344,7 +1353,7 @@ onMounted(load)
   gap: 4px;
   background: #f3f7fe;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--g-radius-control);
 }
 
 .ge-mini-pill {
@@ -1354,7 +1363,7 @@ onMounted(load)
   font-size: 12px;
   font-weight: 600;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--g-radius-control);
   cursor: pointer;
 }
 

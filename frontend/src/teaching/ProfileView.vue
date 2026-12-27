@@ -1353,7 +1353,7 @@ onBeforeUnmount(() => {
 .p-btn {
   height: 36px;
   padding: 0 16px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   font-size: 13.5px;
   font-weight: 500;
   display: inline-flex;
@@ -1537,7 +1537,7 @@ onBeforeUnmount(() => {
   gap: 4px;
   cursor: pointer;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--g-radius-control);
 }
 
 .text-link-btn:hover {
@@ -1958,7 +1958,7 @@ onBeforeUnmount(() => {
 .kpi-cell {
   background: #f8f9fa;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--g-radius-control);
   padding: 10px 12px;
   text-align: left;
 }
@@ -2087,12 +2087,12 @@ onBeforeUnmount(() => {
 }
 
 .class-join-form :deep(.el-input__wrapper) {
-  border-radius: 10px;
+  border-radius: var(--g-radius-control);
 }
 
 .class-join-form :deep(.el-button) {
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--g-radius-control);
 }
 
 /* ── 右栏：账号与安全 ── */
@@ -2160,7 +2160,7 @@ onBeforeUnmount(() => {
   flex: none;
   height: 28px;
   padding: 0 11px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #ffffff;
   color: #1967d2;
@@ -2223,7 +2223,7 @@ onBeforeUnmount(() => {
 }
 
 :global(.pwd-dialog .el-input__wrapper) {
-  border-radius: 10px !important;
+  border-radius: var(--g-radius-control) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

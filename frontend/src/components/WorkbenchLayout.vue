@@ -219,7 +219,7 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
 .legend-key{display:inline-flex;align-items:center;gap:5px}
 .legend-key b{color:var(--tone-fg)}
 .legend-key i{display:block;width:12px;height:12px;border-radius:2px;background:var(--tone-fg)}
-.reading-toolbar :deep(button),.reading-toolbar summary,.reading-toolbar select{box-sizing:border-box;min-height:36px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #ced8e5;border-radius:999px;background:white;color:#184b89;padding:0 14px;font:500 13.5px/1.2 var(--g-font,inherit);white-space:nowrap}
+.reading-toolbar :deep(button),.reading-toolbar summary,.reading-toolbar select{box-sizing:border-box;min-height:36px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #ced8e5;border-radius:var(--g-radius-control);background:white;color:#184b89;padding:0 14px;font:500 13.5px/1.2 var(--g-font,inherit);white-space:nowrap}
 .reading-toolbar button:disabled{opacity:.45;cursor:default}
 details{position:relative}
 @container (max-width: 640px) { details { margin-left:auto; } }

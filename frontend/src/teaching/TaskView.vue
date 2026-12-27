@@ -928,7 +928,7 @@ onMounted(load)
   height: 36px;
   padding: 0 20px;
   border: 1px solid transparent;
-  border-radius: 9999px;
+  border-radius: var(--g-radius-control);
   background: #1a73e8;
   color: #fff;
   font-size: 14px;
@@ -969,7 +969,7 @@ onMounted(load)
   height: 36px;
   padding: 0 16px;
   border: 1px solid #dadce0;
-  border-radius: 9999px;
+  border-radius: var(--g-radius-control);
   background: #fff;
   color: #3c4043;
   font-family: inherit;
@@ -1216,7 +1216,6 @@ onMounted(load)
   }
 }
 @container (max-width: 600px) {
-  .mf-lock-pills { border-radius: 16px; }
   .mf-lock-pill { padding: 8px; }
   .mf-quick-controls, .mf-quick-controls > * { width: 100% !important; }
   .task-row { padding: 14px 16px; }

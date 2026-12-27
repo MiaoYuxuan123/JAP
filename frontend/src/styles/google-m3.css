@@ -17,6 +17,7 @@
   --g-red-tonal: #fce8e6;
   --g-amber: #f9ab00;
   --g-amber-tonal: #fef7e0;
+  --g-radius-control: 0;
   --g-radius-sm: 8px;
   --g-radius-md: 12px;
   --g-radius-lg: 16px;
@@ -73,7 +74,7 @@ body {
 .g-icon-btn {
   width: 40px;
   height: 40px;
-  border-radius: var(--g-radius-pill);
+  border-radius: var(--g-radius-control);
   border: none;
   background: transparent;
   color: var(--g-text-secondary);
@@ -118,7 +119,6 @@ body {
 
 .g-search-icon {
   position: absolute;
-  /* teaching.css 给表单加了 16px 左内边距；29px 让 18px 图标的中心落在 44px 胶囊左半圆的圆心上 */
   left: 29px;
   color: var(--g-text-muted);
   pointer-events: none;
@@ -127,7 +127,7 @@ body {
 .g-search-input {
   width: 100%;
   height: 44px;
-  border-radius: var(--g-radius-pill);
+  border-radius: var(--g-radius-control);
   border: 1px solid transparent;
   background: var(--g-surface-variant);
   padding: 0 46px 0 44px;
@@ -179,7 +179,7 @@ body {
 .g-role-pill {
   height: 34px;
   padding: 0 12px;
-  border-radius: var(--g-radius-pill);
+  border-radius: var(--g-radius-control);
   border: 1px solid var(--g-border);
   background: var(--g-surface);
   color: var(--g-text-secondary);
@@ -315,7 +315,7 @@ body {
 .g-btn-primary {
   height: 38px;
   padding: 0 20px;
-  border-radius: var(--g-radius-pill);
+  border-radius: var(--g-radius-control);
   border: none;
   background: var(--g-blue);
   color: #fff;
@@ -337,7 +337,7 @@ body {
 .g-btn-tonal {
   height: 38px;
   padding: 0 18px;
-  border-radius: var(--g-radius-pill);
+  border-radius: var(--g-radius-control);
   border: none;
   background: var(--g-blue-tonal);
   color: var(--g-blue-text);
@@ -357,7 +357,7 @@ body {
 .g-btn-text {
   height: 36px;
   padding: 0 14px;
-  border-radius: var(--g-radius-pill);
+  border-radius: var(--g-radius-control);
   border: none;
   background: transparent;
   color: var(--g-blue-text);
@@ -428,4 +428,13 @@ a, a:hover, a:focus, .el-button, .el-button span {
   flex-shrink: 0 !important;
   margin-left: auto !important;
   margin-right: auto !important;
+}
+
+/* 统一表单和分页控件，保留圆形图标按钮与开关的原有形状。 */
+.el-button:not(.is-circle),
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner,
+.el-pagination :is(.btn-prev, .btn-next, .el-pager li) {
+  border-radius: var(--g-radius-control);
 }

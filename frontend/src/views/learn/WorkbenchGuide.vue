@@ -7,6 +7,7 @@ import { useAuthStore } from '../../stores/auth'
 const props = defineProps({
   mode: { type: String, required: true },
   assignment: Boolean,
+  research: Boolean,
   relationQuiz: Boolean,
   autoStart: Boolean
 })
@@ -34,6 +35,7 @@ const steps = computed(() => {
     [target, ...tool],
     ['.reading-toolbar', '调整工作区', '在面板标题旁选择专注或收起。可在上方工具栏恢复面板、调整字体和字号。'],
     ['.wb-submit-btn', '检查并提交',
+      props.research ? '可点击「立即保存」暂存草稿，核对后提交。' :
       props.assignment ? '修改会自动保存为草稿。检查完成后点击「提交作答」，确认提交后再查看批改。' : '完成练习后提交，查看作答与参考标注的差异。']
   ]
 })
@@ -69,7 +71,7 @@ watch(open, value => {
 </template>
 
 <style scoped>
-.guide-trigger { box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;height:36px;padding:0 14px;border:1px solid #bad5e0;border-radius:999px;background:#f1f9fc;color:#155c79;font:500 13.5px/1.2 var(--g-font,inherit);white-space:nowrap;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease; }
+.guide-trigger { box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;height:36px;padding:0 14px;border:1px solid #bad5e0;border-radius:var(--g-radius-control);background:#f1f9fc;color:#155c79;font:500 13.5px/1.2 var(--g-font,inherit);white-space:nowrap;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease; }
 .guide-trigger:hover { background:#dfeff7;border-color:#a9ccd9;color:#104d65; }
 .guide-step { margin-right: 8px; color: #475569; font-size: 13px; }
 </style>

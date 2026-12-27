@@ -87,7 +87,7 @@ defineExpose({ open, close })
 
 <style scoped>
 .tag-swatch { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:6px }
-.guide-trigger { box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;height:36px;color:#155c79;border:1px solid #bad5e0;background:#f1f9fc;border-radius:999px;padding:0 14px;font-size:13.5px;font-weight:500;line-height:1.2;white-space:nowrap;cursor:pointer }
+.guide-trigger { box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;height:36px;color:#155c79;border:1px solid #bad5e0;background:#f1f9fc;border-radius:var(--g-radius-control);padding:0 14px;font-size:13.5px;font-weight:500;line-height:1.2;white-space:nowrap;cursor:pointer }
 .guide-trigger:hover { background: #dfeff7 }
 .task-guide { width: min(960px,94vw); max-height: 88dvh; margin: auto; padding: 0; border: none; border-radius: 14px; color: #233750; overscroll-behavior: contain; overflow-wrap: anywhere }
 .task-guide::backdrop { background: #14243c73 }

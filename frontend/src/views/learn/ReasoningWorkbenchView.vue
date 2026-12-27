@@ -1,23 +1,12 @@
 <template>
   <div class="wb-root" v-loading="loading">
-    <!-- 顶部：与协同标注 AnnotateView / SegmentView 统一 M3 顶栏规范 -->
-    <header class="wb-header">
-      <div class="wb-header-row">
-        <div class="wb-header-left">
-          <button type="button" class="wb-back-btn" @click="goBack">
-            <ArrowLeft :size="15" /> {{ route.params.assignmentId ? '返回任务' : '返回案例库' }}
-          </button>
-          <span class="mf-wb-badge">
-            {{ caseData.difficulty || (modes.find(m => m.key === currentMode)?.label) || '法学实训' }}
-          </span>
-          <div class="wb-title-block">
-            <h1 :title="caseData.title">{{ caseData.title }}</h1>
-            <span v-if="route.params.assignmentId && caseData.deadline" class="wb-deadline-chip">
-              截止 {{ formatTime(caseData.deadline) }}
-            </span>
-          </div>
-        </div>
-
+    <WorkbenchHeader :back-label="route.params.assignmentId ? '返回任务' : '返回案例库'"
+      :badge="caseData.difficulty || modes.find(m => m.key === currentMode)?.label || modeName(currentMode)"
+      :title="caseData.title" :deadline="route.params.assignmentId && caseData.deadline ? formatTime(caseData.deadline) : ''"
+      :submit-label="isReadonly ? '查看批改结果' : '提交作答'"
+      :disabled="submitting || (isReadonly && !caseData.latestSubmissionId)"
+      @back="goBack" @submit="isReadonly ? openReport(caseData.latestSubmissionId) : openSubmitModal()">
+      <template #mode>
         <!-- 练习题型单选下拉（明确每次专注一个 Level 独立计分） -->
         <div v-if="!route.params.assignmentId" class="wb-mode-picker">
           <span class="wb-mode-label">练习题型</span>
@@ -42,49 +31,30 @@
           </el-select>
         </div>
 
-        <div class="wb-actions">
-          <button
-            v-if="!sharedEditor && route.params.assignmentId && !isReadonly && saveStatusText"
-            type="button"
-            class="wb-save-pill"
-            :class="draftSaveState"
-            :title="draftSaveState === 'error' ? '点击重试保存草稿' : saveStatusText"
-            @click="draftSaveState === 'error' && flushPendingDraft()"
-          >
-            {{ saveStatusText }}
-          </button>
-          <WorkbenchGuide :mode="currentMode" :assignment="!!route.params.assignmentId" :relation-quiz="isAssignmentRelationQuiz" />
-          <TaskGuideDialog kind="teaching" :id="route.params.assignmentId"
-            :config="route.params.assignmentId ? undefined : caseData.guideConfig"
-            :overview="!route.params.assignmentId && !caseData.guideConfig" />
-          <button
-            v-if="isReadonly && caseData.latestSubmissionId"
-            type="button"
-            class="wb-submit-btn"
-            @click="router.push(`/learning/submissions/${caseData.latestSubmissionId}`)"
-          >
-            查看批改结果 →
-          </button>
-          <button v-else type="button" class="wb-submit-btn" :disabled="submitting || isReadonly" @click="openSubmitModal">
-            提交作答
-          </button>
+      </template>
+      <button
+        v-if="!sharedEditor && route.params.assignmentId && !isReadonly && saveStatusText"
+        type="button"
+        class="wb-save-pill"
+        :class="draftSaveState"
+        :title="draftSaveState === 'error' ? '点击重试保存草稿' : saveStatusText"
+        @click="draftSaveState === 'error' && flushPendingDraft()"
+      >
+        {{ saveStatusText }}
+      </button>
+      <WorkbenchGuide :mode="currentMode" :assignment="!!route.params.assignmentId" :relation-quiz="isAssignmentRelationQuiz" />
+      <TaskGuideDialog kind="teaching" :id="route.params.assignmentId"
+        :config="route.params.assignmentId ? undefined : caseData.guideConfig"
+        :overview="!route.params.assignmentId && !caseData.guideConfig" />
+      <template #notice>
+        <div v-if="isReadonly" class="wb-readonly-bar">
+          当前为只读状态：{{ caseData.readonlyReason || '不可修改当前作答' }}
         </div>
-      </div>
-      <div v-if="isReadonly" class="wb-readonly-bar" role="status">
-        <span>当前为只读状态：{{ caseData.readonlyReason || '不可修改当前作答' }}</span>
-        <button
-          v-if="caseData.latestSubmissionId"
-          type="button"
-          class="wb-readonly-link"
-          @click="router.push(`/learning/submissions/${caseData.latestSubmissionId}`)"
-        >
-          查看最近一次批改报告 →
-        </button>
-      </div>
-    </header>
+      </template>
+    </WorkbenchHeader>
 
     <!-- 主体三栏：左侧要素/关系列表 · 中间原文与当前模式操作区 · 右侧论证逻辑图谱（对齐标注工作台） -->
-    <AnnotationWorkbench v-if="sharedEditor && !loading" v-model="answer" :body="caseData.cleanText || ''"
+    <AnnotationWorkbench v-if="sharedEditor && !loading" v-model="answer" graph-editor="answer" :document-title="caseData.title" :body="caseData.cleanText || ''"
       :locked="freeRelation" :relations-only="freeRelation" :guide="caseData.guideConfig" :readonly="isReadonly" :segmentation="isSegmentationOnly" :can-save="!!route.params.assignmentId"
       :saving="draftSaveState === 'saving'" :save-status="saveStatusText" @save="flushPendingDraft" />
     <WorkbenchLayout v-else-if="!loading" :readonly="isReadonly" :legend="quizLegend"
@@ -299,7 +269,7 @@ import TaskGuideDialog from '../../components/task/TaskGuideDialog.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft } from 'lucide-vue-next'
+import WorkbenchHeader from '../../components/annotation/WorkbenchHeader.vue'
 import client from '../../api/client'
 import AnnotationWorkbench from '../../components/annotation/AnnotationWorkbench.vue'
 import WorkbenchLayout from '../../components/WorkbenchLayout.vue'
@@ -331,6 +301,7 @@ const redoStack = ref([])
 
 import { selectedPropositionIds } from '../../utils/reviewHelpers'
 import { annotationLabels, annotationStyle } from '../../utils/annotationColors'
+import { taskContext } from '../../teaching/reportNavigation'
 import { labelFor, modeName } from '../../teaching/taskPresentation'
 
 const modes = [
@@ -528,7 +499,7 @@ function normalizeRelationRow(r, idx) {
 }
 
 function serializePracticeState() {
-  return JSON.stringify({ propositions: propositions.value, relations: relations.value })
+  return JSON.stringify({ propositions: propositions.value, relations: relations.value, graphLayout: layout.value })
 }
 
 function markPracticeClean() {
@@ -549,8 +520,15 @@ async function switchMode(nextMode) {
   router.replace({ path: `/learn/workbench/${route.params.caseCode}`, query: { ...route.query, mode: nextMode } })
 }
 
+function openReport(id) {
+  return router.push({ path: '/learning/submissions/' + id, query: taskContext(route.query) })
+}
+
 function goBack() {
-  if (route.params.assignmentId) { router.push('/learning/tasks'); return }
+  if (route.params.assignmentId) {
+    router.push({ path: '/learning/tasks/' + route.params.assignmentId, query: taskContext(route.query) })
+    return
+  }
   router.push(isTeacher() ? '/teaching/materials' : '/learning/cases')
 }
 
@@ -783,7 +761,7 @@ async function submitAttemptNow() {
       })
       submitModalVisible.value = false
       ElMessage.success('作答已提交')
-      router.push(`/learning/submissions/${res.id}`)
+      openReport(res.id)
       return
     }
     if (route.params.materialId) {
@@ -874,7 +852,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 <style scoped>
 /* ===== 工作台整体：对齐协同标注 M3 全屏顶栏 + 双栏工作区 ===== */
 .wb-root {
-  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -882,67 +860,6 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   background: #f0f4f9;
   color: #202124;
   overflow: hidden;
-}
-
-/* ===== 顶部通栏白色工作条（对齐 AnnotateView / SegmentView） ===== */
-.wb-header {
-  flex: none;
-  background: #fff;
-  border-bottom: 1px solid #dadce0;
-}
-.wb-header-row {
-  min-height: 60px;
-  padding: 10px 20px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.wb-header-left {
-  flex: 1 1 300px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 240px;
-}
-.wb-back-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 36px;
-  padding: 0 16px;
-  border: 1px solid #dadce0;
-  border-radius: 999px;
-  background: #fff;
-  color: #1a73e8;
-  font-size: 13.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.wb-back-btn:hover {
-  background: #f8f9fa;
-  color: #174ea6;
-}
-.wb-title-block {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.wb-title-block h1 {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 600;
-  color: #202124;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
 }
 
 /* 练习题型下拉选择器 */
@@ -964,7 +881,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 .wb-mode-select :deep(.el-select__wrapper) {
   height: 36px;
   min-height: 36px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #f8f9fa;
   box-shadow: 0 0 0 1px #dadce0 inset;
 }
@@ -997,60 +914,6 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   font-weight: 400;
 }
 
-.wb-actions {
-  margin-left: auto;
-  flex: 0 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.wb-tool-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 15px;
-  border: 1px solid #dadce0;
-  border-radius: 999px;
-  background: #fff;
-  color: #1a73e8;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.wb-tool-btn:hover {
-  background: #f8f9fa;
-  color: #174ea6;
-}
-.wb-submit-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 999px;
-  background: #1a73e8;
-  color: #fff;
-  font-size: 13.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.wb-submit-btn:hover:not(:disabled) {
-  background: #1765cc;
-}
-.wb-submit-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 /* ===== 主体三栏（对齐标注工作台） ===== */
 .paper-header {
   display:flex;
@@ -1064,7 +927,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 }
 .paper-header-spacer { flex:1; }
 .paper-history-actions { display:flex; align-items:center; gap:6px; }
-.paper-history-actions button { min-width:68px; height:32px; padding:0 12px; border:1px solid #d6dee8; border-radius:999px; background:#fff; color:#315274; font:500 13px/1 var(--g-font,inherit); cursor:pointer; transition:background .15s ease,border-color .15s ease; }
+.paper-history-actions button { min-width:68px; height:32px; padding:0 12px; border:1px solid #d6dee8; border-radius:var(--g-radius-control); background:#fff; color:#315274; font:500 13px/1 var(--g-font,inherit); cursor:pointer; transition:background .15s ease,border-color .15s ease; }
 .paper-history-actions button:hover:not(:disabled) { background:#f1f6fb; border-color:#b7c8da; }
 .paper-history-actions button:disabled { opacity:.45; cursor:default; }
 .wb-panel { border-top:1px solid #dadce0; background:white; }
@@ -1105,7 +968,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   height: 32px;
   padding: 0 14px;
   border: 1px solid #dadce0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #fff;
   color: #0b57d0;
   font-size: 12.5px;
@@ -1119,7 +982,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   height: 32px;
   padding: 0 16px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #1a73e8;
   color: #fff;
   font-size: 12.5px;
@@ -1245,7 +1108,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   gap: 2px;
   text-align: left;
   padding: 8px 11px;
-  border-radius: 12px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #fff;
   cursor: pointer;
@@ -1316,7 +1179,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   align-items: flex-start;
   gap: 2px;
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #fff;
   text-align: left;
@@ -1358,86 +1221,10 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   background: transparent;
 }
 
-@media (max-width: 1280px) {
-  .wb-header-row {
-    gap: 10px 14px;
-    padding: 10px 16px;
-  }
-  .wb-header-left {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  .wb-actions {
-    flex: 1 1 auto;
-    width: 100%;
-    margin-left: 0;
-    padding-top: 8px;
-    border-top: 1px solid #f1f3f4;
-    justify-content: flex-end;
-  }
-}
-
-@media (max-width: 1100px) {
-  .wb-header-row {
-    flex-wrap: wrap;
-  }
-  .wb-actions {
-    margin-left: 0;
-  }
-}
-
-@media (max-width: 640px) {
-  .wb-header-row {
-    padding: 10px 12px;
-    gap: 8px;
-  }
-  .wb-header-left {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .wb-title-block {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .wb-title-block h1 {
-    white-space: normal;
-    line-height: 1.35;
-  }
-  .wb-mode-switcher {
-    max-width: 100%;
-    overflow-x: auto;
-  }
-  .wb-actions {
-    justify-content: flex-start;
-    gap: 6px;
-  }
-  .wb-tool-btn,
-  .wb-submit-btn,
-  .wb-back-btn {
-    height: 32px;
-    padding: 0 12px;
-    font-size: 12.5px;
-  }
-  .wb-submit-btn {
-    margin-left: auto;
-  }
-}
-
-.wb-deadline-chip {
-  font-size: 11.5px;
-  font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #e8f0fe;
-  color: #174ea6;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
 .wb-save-pill {
   height: 30px;
   padding: 0 11px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #f8f9fa;
   color: #5f6368;
@@ -1470,13 +1257,6 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   border: 1px solid #fde293;
   color: #8f4e00;
   font-size: 13px;
-}
-.wb-readonly-link {
-  border: 0;
-  background: none;
-  color: #0b57d0;
-  font-weight: 600;
-  cursor: pointer;
 }
 .rel-quiz-list {
   display: flex;
@@ -1540,7 +1320,7 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
 }
 .rel-quiz-choice-btn {
   padding: 5px 11px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #fff;
   color: #3c4043;

@@ -36,7 +36,7 @@ onMounted(load)
 .research-row div { min-width:0 }
 .research-row strong { font-size:15px; display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .research-row small { display:block; margin-top:6px; font-size:13px; color:#566679 }
-.research-row span { flex:none; padding:6px 12px; border:1px solid var(--home-border); border-radius:16px; color:var(--home-accent); font-size:13px }
+.research-row span { flex:none; padding:6px 12px; border:1px solid var(--home-border); border-radius:var(--g-radius-control); color:var(--home-accent); font-size:13px }
 .research-row:hover { background:#f6f9ff }
 .research-row:hover span { text-decoration:underline }
 </style>

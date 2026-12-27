@@ -61,7 +61,7 @@ const paragraphs = computed(() => {
         <mark v-for="p in chunk.starts" :key="p.propId" :data-prop-id="p.propId" class="annotation-mark" :title="tagTitle(p)"
           :class="[tagTone(p.tag),{active:highlighted(p.propId)}]" :style="styleFor(p.tag)"
           role="button" tabindex="0" @click="$emit('select',p.propId)" @keydown.enter.prevent="$emit('select',p.propId)"
-          @keydown.space.prevent="$emit('select',p.propId)">{{ p.propId }}</mark><span v-if="chunk.prop"
+          @keydown.space.prevent="$emit('select',p.propId)"><span>{{ p.propId }}</span></mark><span v-if="chunk.prop"
           :data-prop-id="chunk.prop.propId" class="annotation-text" :title="tagTitle(chunk.prop)" :style="styleFor(chunk.prop.tag)"
           :class="[tagTone(chunk.prop.tag),{active:chunk.members.some(p=>highlighted(p.propId))}]"
           @click="$emit('select',chunk.prop.propId)">{{ chunk.text }}</span><template v-else>{{ chunk.text }}</template>
@@ -72,5 +72,5 @@ const paragraphs = computed(() => {
 <style scoped>
 .source-text.shared-source{flex:1;min-height:0;overflow:auto;padding:14px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95;font-size:var(--reading-size,17px)!important;font-family:var(--reading-font,'Microsoft YaHei',sans-serif)!important;color:#232d3d;user-select:text;text-indent:0}
 .indented{text-indent:2em}
-.shared-source .annotation-mark{background:var(--tone-fg);color:white;border-radius:4px;cursor:pointer;text-indent:0;user-select:none;font:600 11px/1.5 sans-serif;padding:2px 4px;margin:0 3px}
+.shared-source .annotation-mark{background:var(--tone-fg);color:white;cursor:pointer;text-indent:0;user-select:none}
 </style>

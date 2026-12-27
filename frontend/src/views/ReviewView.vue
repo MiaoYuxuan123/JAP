@@ -81,7 +81,7 @@
           <template v-for="(part, idx) in comparisonAnnotatedParts" :key="idx">
             <template v-if="part.type === 'text'">{{ part.text }}</template>
             <template v-else>
-              <mark class="annotation-mark" :class="`comparison-${propositionStatus(part.propId)}`" :data-prop-id="part.propId">{{ part.label }}</mark><span class="annotation-text" :class="`comparison-${propositionStatus(part.propId)}`" :data-prop-id="part.propId">{{ part.text }}</span>
+              <mark class="annotation-mark" :class="`comparison-${propositionStatus(part.propId)}`" :data-prop-id="part.propId"><span>{{ part.label }}</span></mark><span class="annotation-text" :class="`comparison-${propositionStatus(part.propId)}`" :data-prop-id="part.propId">{{ part.text }}</span>
             </template>
           </template>
         </div>

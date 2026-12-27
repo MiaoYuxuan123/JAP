@@ -76,7 +76,7 @@
   gap: 4px;
   background: #f1f3f4;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
 }
 
 .mf-lock-pill {
@@ -85,7 +85,7 @@
   gap: 6px;
   padding: 8px 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: transparent;
   color: #444746;
   font-size: 13.5px;
@@ -104,7 +104,7 @@
   background: #ffffff;
   color: #0b57d0;
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3);
+  box-shadow: inset 0 -2px currentColor;
 }
 
 .mf-lock-pill.is-urgent.active {
@@ -118,7 +118,7 @@
   min-width: 20px;
   height: 18px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #e8f0fe;
   color: #0b57d0;
   font-size: 11px;
@@ -318,7 +318,7 @@
   height: 40px;
   padding: 0 20px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #1a73e8;
   color: #fff;
   font-size: 14px;
@@ -362,7 +362,7 @@
   height: 40px;
   padding: 0 16px;
   border: 1px solid #dadce0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #ffffff;
   color: #1a73e8;
   font-size: 14px;
@@ -580,7 +580,7 @@
   align-items: center;
   background: #f1f5fc;
   border: 1px solid #dce6f7;
-  border-radius: 9999px;
+  border-radius: var(--g-radius-control);
   padding: 3px;
   gap: 2px;
 }
@@ -592,7 +592,7 @@
   font-size: 12.5px;
   font-weight: 600;
   padding: 5px 11px;
-  border-radius: 9999px;
+  border-radius: var(--g-radius-control);
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
@@ -606,7 +606,7 @@
   background: #ffffff;
   color: #175cd3;
   font-weight: 700;
-  box-shadow: 0 1px 4px rgba(16, 29, 67, 0.08);
+  box-shadow: inset 0 -2px currentColor;
 }
 
 .mf-wb-brand {

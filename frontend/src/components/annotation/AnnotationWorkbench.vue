@@ -1,11 +1,11 @@
 <script setup>
-import { computed, ref, watch, toRaw, onMounted } from 'vue'
+import { defineAsyncComponent, computed, ref, watch, toRaw, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAnnotationEditor } from '../../composables/useAnnotationEditor'
 import { annotationStyle } from '../../utils/annotationColors'
 import { dependents } from '../../utils/annotationEdits'
-import { selectedPropositionIds } from '../../utils/reviewHelpers'
-import { mergeDocumentWithAnnotation } from '../../utils/graphDocument'
+import { relationSemanticKey, selectedPropositionIds } from '../../utils/reviewHelpers'
+import { mergeDocumentWithAnnotation, propositionsForGraphEditor } from '../../utils/graphDocument'
 import { tagLabels, relationLabels, tagTone } from '../../teaching/shared'
 import WorkbenchLayout from '../WorkbenchLayout.vue'
 import ElementList from './ElementList.vue'
@@ -17,12 +17,28 @@ import RelationBuilder from './RelationBuilder.vue'
 defineOptions({ inheritAttrs:false })
 const props = defineProps({
   initialSelection:String, allowCapture:Boolean, modelValue:Object, body:String, guide:Object, readonly:Boolean, locked:Boolean, relationsOnly:Boolean, layoutPreset:String,
+  graphEditor:String, documentTitle:String, beforeEditGraph:Function,
   saveStatus:String, saving:Boolean, canSave:Boolean, segmentation:Boolean
 })
-const emit = defineEmits(['update:modelValue','save','select','capture'])
+const emit = defineEmits(['update:modelValue','save','select','capture','graph-saved'])
 const { state, dispatch, undo, redo, canUndo, canRedo, reset } = useAnnotationEditor({
   initial:props.modelValue, permissions:()=>props, guide:()=>props.guide
 })
+const GraphEditorView = defineAsyncComponent(() => import('../../views/GraphEditorView.vue'))
+const editingGraph = ref(false)
+const editorPropositions = computed(() => {
+  const { propositions, relations } = state.value
+  return propositionsForGraphEditor(propositions, relations, propositions)
+})
+const activeRelation = computed(() => state.value.relations.find(r => r.relId === selected.value))
+function editGraph() {
+  if (props.beforeEditGraph && !props.beforeEditGraph()) return
+  editingGraph.value = true
+}
+function saveGraph(layout) {
+  if (props.graphEditor === 'research') emit('graph-saved', layout)
+  else change({ kind:'layout', layout })
+}
 const menu = ref(null)
 const layoutRef = ref(null)
 const builder = ref(null)
@@ -156,9 +172,23 @@ watch(()=>props.readonly,()=>{ menu.value=null })
     <template v-if="!segmentation" #graph>
       <GraphPanel :propositions="state.propositions" :relations="state.relations" :layout="state.graphLayout" :legend="labels"
         :legacy-positions="modelValue.graphPositions" :readonly="readonly" :selected-id="selected"
-        :focus-request="focusRequest" @select="select" @layout="change({kind:'layout',layout:$event})"><slot name="graph-actions"/></GraphPanel>
+        :focus-request="focusRequest" @select="select" @layout="change({kind:'layout',layout:$event})">
+        <button v-if="graphEditor && !readonly" type="button" :disabled="merging || saving || !state.propositions.length"
+          @click="editGraph">编辑</button>
+      </GraphPanel>
     </template>
   </WorkbenchLayout>
+  <el-drawer v-if="graphEditor && !readonly && !segmentation" v-model="editingGraph"
+    size="max(75vw, min(100vw, 860px))" :with-header="false" :close-on-click-modal="false"
+    :close-on-press-escape="false" destroy-on-close class="graph-editor-drawer">
+    <GraphEditorView embedded :apply-to-answer="graphEditor === 'answer'" :guide="guide"
+      :initial-document-title="documentTitle" :initial-propositions="editorPropositions"
+      :initial-relations="state.relations" :initial-graph-document="state.graphLayout"
+      :active-relation-id="activeRelation?.relId || ''"
+      :active-relation-key="activeRelation ? relationSemanticKey(activeRelation, state.relations, state.propositions) : ''"
+      :focus-relation-request="activeRelation ? 1 : 0"
+      @close="editingGraph = false" @saved="saveGraph" />
+  </el-drawer>
   <div v-if="menu && !readonly" class="menu-shade" @pointerdown.self="menu=null" @keydown.esc="menu=null">
     <div class="annotation-menu" role="dialog" aria-label="选择要素标签" :style="menu.style">
       <strong>{{ menu.command.text || menu.command.id }}</strong>
@@ -171,11 +201,11 @@ watch(()=>props.readonly,()=>{ menu.value=null })
   </div>
 </template>
 <style scoped>
-.source-split-pane,.builder-split-pane{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}.source-split-pane{flex:0 0 calc(var(--source-split) - 5px)}.builder-split-pane{flex:1 1 0}.builder-split-pane :deep(.builder){flex:1 1 0;height:100%;max-height:none}.source-heading{display:flex;align-items:center;gap:8px;min-height:44px;flex:none;padding:4px 12px;border-bottom:1px solid #dce3ec;font-size:14px;color:#24364e}.source-heading-spacer{flex:1}.source-history-actions{display:flex;align-items:center;gap:6px}.source-history-actions button{min-width:68px;height:32px;padding:0 12px;border:1px solid #d6dee8;border-radius:999px;background:#fff;color:#315274;font:500 13px/1 var(--g-font,inherit);cursor:pointer;transition:background .15s ease,border-color .15s ease}.source-history-actions button:hover:not(:disabled){background:#f1f6fb;border-color:#b7c8da}.source-history-actions button:disabled{opacity:.45;cursor:default}
+.source-split-pane,.builder-split-pane{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}.source-split-pane{flex:0 0 calc(var(--source-split) - 5px)}.builder-split-pane{flex:1 1 0}.builder-split-pane :deep(.builder){flex:1 1 0;height:100%;max-height:none}.source-heading{display:flex;align-items:center;gap:8px;min-height:44px;flex:none;padding:4px 12px;border-bottom:1px solid #dce3ec;font-size:14px;color:#24364e}.source-heading-spacer{flex:1}.source-history-actions{display:flex;align-items:center;gap:6px}.source-history-actions button{min-width:68px;height:32px;padding:0 12px;border:1px solid #d6dee8;border-radius:var(--g-radius-control);background:#fff;color:#315274;font:500 13px/1 var(--g-font,inherit);cursor:pointer;transition:background .15s ease,border-color .15s ease}.source-history-actions button:hover:not(:disabled){background:#f1f6fb;border-color:#b7c8da}.source-history-actions button:disabled{opacity:.45;cursor:default}
 .menu-shade{position:fixed;inset:0;z-index:2001}
 .annotation-menu{position:absolute;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(330px,calc(100vw - 16px));gap:6px;max-height:min(310px,90vh);overflow:auto;border:1px solid #ccd6e5;background:white;box-shadow:0 5px 20px #18345630;border-radius:8px;padding:12px}
 .annotation-menu strong{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
-.annotation-menu button{padding:8px 4px;border:none;border-radius:4px;cursor:pointer;background:var(--tone-bg,#f0f4fa);color:var(--tone-fg,#234267)}
+.annotation-menu button{padding:8px 4px;border:none;border-radius:var(--g-radius-control);cursor:pointer;background:var(--tone-bg,#f0f4fa);color:var(--tone-fg,#234267)}
 .annotation-menu button:hover{outline:1px solid}
 .material-focus-pill{color:var(--tone-fg);background:var(--tone-bg);padding:3px 7px;border-radius:4px;font-weight:700}
 </style>

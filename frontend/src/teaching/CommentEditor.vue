@@ -104,7 +104,7 @@ async function save(advance) {
 p { margin: 0; }
 .suggestions, .comment-drawer-footer { display: flex; flex-wrap: wrap; gap: 8px; }
 .suggestions { margin-top: 8px; }
-.suggestions button { border-radius: 18px; background: white; color: #174ea6; border: 1px solid #c2d5ef; padding: 7px 12px; cursor: pointer; }
+.suggestions button { border-radius: var(--g-radius-control); background: white; color: #174ea6; border: 1px solid #c2d5ef; padding: 7px 12px; cursor: pointer; }
 .suggestions button:hover { background: #edf4ff; }
 .comment-drawer-footer { justify-content: flex-end; }
 .comment-drawer-footer .el-button { margin: 0; min-height: 38px; }

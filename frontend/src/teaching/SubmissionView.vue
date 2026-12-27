@@ -461,21 +461,12 @@ function goRevise(item = null) {
   }
 }
 
-function goBack() {
-  if (origin.value.to) return router.push(origin.value.to)
-  if (!data.value) {
-    router.back()
-    return
-  }
-  if (isPracticeReport.value) {
-    router.push(teacher ? '/teaching/materials' : { path: '/learning/cases', query: { tab: 'history' } })
-    return
-  }
-  router.push({
-    path: teacher ? `/teaching/tasks/${data.value.assignmentId}` : `/learning/tasks/${data.value.assignmentId}`,
-    query: taskContext(route.query)
-  })
-}
+const returnTarget = computed(() => {
+  if (origin.value.to) return origin.value.to
+  const path = teacher ? '/teaching/tasks' : '/learning/tasks'
+  const id = data.value?.assignmentId
+  return { path: id ? path + '/' + id : path, query: taskContext(route.query) }
+})
 
 const focusRequest = ref(0)
 function jumpToGraphForIssue(item) {
@@ -545,9 +536,9 @@ onMounted(load)
       <!-- 1. 全屏极简单行顶栏：左（返回 + 标题 + 模式） | 右（版本下拉 + 得分 + 主操作） -->
       <header class="sub-topbar">
         <div class="sub-topbar-left">
-          <button type="button" class="mf-ghost-btn sub-back-pill" @click="goBack">
+          <RouterLink class="mf-ghost-btn sub-back-pill" :to="returnTarget">
             <ArrowLeft :size="15" /> {{ origin.label }}
-          </button>
+          </RouterLink>
           <RouterLink v-if="teacher && !origin.to && route.query.issueKey" to="/teaching" class="report-home">返回教学概览</RouterLink>
           <h1 class="sub-case-title" :title="data.title || '批改报告'">{{ data.title || '批改报告' }}</h1>
           <TaskGuideDialog v-if="isClassroomSubmission" kind="teaching" :id="data.assignmentId" />
@@ -709,7 +700,7 @@ onMounted(load)
                       @keydown.enter.prevent="seg.issue && selectPaperSegment(seg)"
                     >
                       <span class="diag-paper-badge annotation-mark">
-                        <span class="diag-paper-badge-label"><span class="diag-paper-badge-id">{{ seg.prop.propId }}</span></span>
+                        <span>{{ seg.prop.propId }}</span>
                       </span>{{ seg.text }}
                     </mark>
                   </template>
@@ -1092,6 +1083,7 @@ onMounted(load)
   flex-wrap: wrap;
 }
 
+.sub-back-pill { text-decoration: none; }
 .sub-back-pill,
 .sub-action-pill {
   height: 34px;
@@ -1149,14 +1141,14 @@ onMounted(load)
   flex-direction: column;
 }
 
-/* 历史版本切换胶囊与下拉列表 */
+/* 历史版本切换与下拉列表 */
 .ver-dropdown-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 34px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border: 1px solid #dadce0;
   background: #ffffff;
   color: #3c4043;
@@ -1381,7 +1373,7 @@ onMounted(load)
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
 }
@@ -1393,7 +1385,7 @@ onMounted(load)
   font-size: 12px;
   font-weight: 500;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
@@ -1423,8 +1415,8 @@ onMounted(load)
 }
 
 .diag-paper-mark {
-  --diag-paper-padding-block: 2px;
-  padding: var(--diag-paper-padding-block) 4px var(--diag-paper-padding-block) 0;
+  --annotation-padding: 2px;
+  padding: var(--annotation-padding) 4px var(--annotation-padding) 0;
   color: #202124;
   transition: box-shadow 0.14s ease, background-color 0.14s ease;
 }
@@ -1451,33 +1443,12 @@ onMounted(load)
 }
 
 .diag-paper-badge {
-  /* Match the surrounding inline highlight's font box and painted padding. */
-  display: inline;
-  margin: 0 4px 0 0;
-  padding: var(--diag-paper-padding-block) 6px;
-  font: inherit;
-  font-weight: 700;
-  vertical-align: baseline;
   background: #5f6368;
-  color: #ffffff;
-  white-space: nowrap;
+  color: white;
 }
-
-.diag-paper-badge-label {
-  font-size: 11px;
-}
-
-.diag-paper-badge-id {
-  display: inline-block;
-  min-width: 3ch;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
 .diag-paper-mark.is-ok .diag-paper-badge {
   background: #1e8e3e;
   color: #ffffff;
-  font-weight: 600;
 }
 
 .diag-paper-mark.issue-danger .diag-paper-badge { background: #d93025; }

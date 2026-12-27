@@ -705,7 +705,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   gap: 6px;
   height: 38px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #e8f0fe;
   color: #0b57d0;
   font-size: 13.5px;
@@ -723,7 +723,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   height: 32px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #e8f0fe;
   color: #0b57d0;
   font-family: inherit;
@@ -770,7 +770,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   height: 32px;
   padding: 0 14px;
   border: 1px solid #dadce0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #ffffff;
   color: #1a73e8;
   font-size: 13px;
@@ -810,7 +810,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   height: 34px;
   padding: 0 16px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #e8f0fe;
   color: #0b57d0;
   font-family: inherit;
@@ -1029,7 +1029,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   height: 40px;
   padding: 0 16px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: var(--home-accent);
   color: #ffffff;
   font-family: inherit;
@@ -1062,7 +1062,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 .join-outline-btn.el-button {
   height: 40px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   border-color: #dadce0;
   background: #ffffff;
   color: #3c4043;
@@ -1370,7 +1370,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #e8f0fe;
   color: var(--home-accent);
   font-size: 13px;
@@ -1463,7 +1463,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   height: 28px;
   padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: var(--home-tonal);
   color: var(--home-text-secondary);
   font-family: inherit;
@@ -1481,7 +1481,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   height: 28px;
   padding: 0 11px;
   border: 1px solid var(--home-border);
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #ffffff;
   color: var(--home-text-secondary);
   font-family: inherit;
@@ -1647,7 +1647,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--g-radius-control);
   background: #e8f0fe;
   color: #0b57d0;
   font-family: inherit;
