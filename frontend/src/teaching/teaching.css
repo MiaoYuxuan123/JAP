@@ -52,11 +52,6 @@
 .class-home-card h3 { font-size: 22px !important; line-height: 1.35; margin: 0 0 14px; font-weight: 650; }
 .class-home-meta { display: flex; flex-wrap: wrap; gap: 18px; font-size: 16px; color: #3c4043; }
 .class-home-next { margin: 16px 0 0; font-size: 15px; line-height: 1.6; color: #3c4043; }
-.class-manage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
-.class-manage-card h2, .class-editor h2 { font-size: 22px; }
-.class-count { margin: 0 0 8px; font-size: 15px; color: #3c4043; }
-.class-code { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 8px 0 16px; font-size: 15px; color: #202124; }
-.class-code code { font-size: 20px; letter-spacing: 0.06em; font-weight: 700; background: #e8f0fe; color: #174ea6; padding: 8px 12px; border-radius: 8px; }
 .class-code-edit { display: flex; gap: 10px; width: 100%; }
 .class-code-edit .el-input { flex: 1; }
 /* 案例文书标签：统一 Google 风格 tonal 胶囊，按标签文本取色 */

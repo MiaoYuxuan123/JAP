@@ -223,16 +223,13 @@ onMounted(load)
 <template>
   <div class="teaching-page" v-loading="busy">
     <header class="teaching-heading">
-      <div>
-        <h1>班级与学生</h1>
-        <p class="muted">管理教学班级与成员名单；结课后可使用「归档」完整保留学生作业与成绩记录。</p>
-      </div>
+      <h1>班级与学生</h1>
       <el-button type="primary" @click="startCreate">创建班级</el-button>
     </header>
     <p v-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载</el-button></p>
 
-    <div class="class-manage-grid">
-      <article v-if="creating" class="teaching-card class-editor">
+    <div class="class-manage-list">
+      <article v-if="creating" class="class-manage-row class-editor">
         <h2>创建班级</h2>
         <el-form label-position="top" @submit.prevent="save">
           <el-form-item label="班级名称">
@@ -252,7 +249,7 @@ onMounted(load)
         </el-form>
       </article>
 
-      <article v-for="c in classes" :key="c.id" class="teaching-card class-manage-card" :class="{ 'is-archived': c.archived, 'is-selected': selected?.id === c.id }">
+      <article v-for="c in classes" :key="c.id" class="class-manage-row" :class="{ 'is-editing': editingId === c.id, 'is-archived': c.archived, 'is-selected': selected?.id === c.id }">
         <template v-if="editingId === c.id">
           <h2>编辑班级</h2>
           <el-form label-position="top" @submit.prevent="save">
@@ -273,7 +270,7 @@ onMounted(load)
           </el-form>
         </template>
         <template v-else>
-          <div class="class-card-head">
+          <div class="class-row-name">
             <h2>{{ c.name }}</h2>
             <span v-if="c.archived" class="tonal-tag tone-neutral">已归档</span>
           </div>
@@ -281,7 +278,7 @@ onMounted(load)
           <div class="class-code">
             <span>加入码</span>
             <code>{{ c.joinCode }}</code>
-            <el-button text @click="copyCode(c.joinCode)">复制</el-button>
+            <el-button size="small" @click="copyCode(c.joinCode)">复制</el-button>
           </div>
           <div class="teaching-actions">
             <el-button type="primary" plain size="small" @click="select(c)">管理学生</el-button>
@@ -293,7 +290,7 @@ onMounted(load)
           </div>
         </template>
       </article>
-      <div v-if="!busy && !error && !classes.length && !creating" class="teaching-card teaching-empty">先创建一个班级，再把加入码发给学生。</div>
+      <div v-if="!busy && !error && !classes.length && !creating" class="teaching-empty">暂无班级</div>
     </div>
 
     <section v-if="selected" ref="roster" class="teaching-card roster" v-loading="membersLoading || memberBusy">
@@ -338,20 +335,34 @@ onMounted(load)
 </template>
 
 <style scoped>
-.class-card-head {
-  display: flex;
+.class-manage-list {
+  container-type: inline-size;
+  background: #fff;
+  border: 1px solid #dce2ea;
+}
+.class-manage-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 90px minmax(220px, 1.2fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  min-height: 68px;
+  padding: 10px 16px;
 }
-.class-card-head h2 {
-  margin: 0 0 8px !important;
+.class-manage-row + .class-manage-row { border-top: 1px solid #e2e8f0; }
+.class-manage-row.is-archived { background: #f8f9fa; }
+.class-manage-row.is-selected { background: #edf4ff; }
+.class-manage-row.is-editing, .class-editor { display: block; padding-block: 16px; }
+.class-row-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
+.class-row-name h2 { margin: 0; font-size: 16px; }
+.class-count { margin: 0; }
+.class-code { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 14px; }
+.class-code code { padding: 3px 6px; background: #edf4ff; color: #174ea6; font-size: 14px; overflow-wrap: anywhere; }
+.class-manage-row .teaching-actions { gap: 6px; }
+.class-manage-row .el-button + .el-button { margin-left: 0; }
+@container (max-width: 820px) {
+  .class-manage-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .class-manage-row > .class-code, .class-manage-row > .teaching-actions { grid-column: 1 / -1; }
 }
-.class-manage-card.is-archived {
-  background: #f8f9fa;
-  border-style: dashed;
-}
-.class-manage-card.is-selected { border-color: #2465c2; box-shadow: inset 0 0 0 1px #2465c2; }
 .roster { scroll-margin-top: 84px; }
 .roster-note { color: #475569; font-size: 14px; }
 .roster-note a { color: #174ea6; }

@@ -572,9 +572,6 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
         <div>
           <h2 style="margin: 0">班级高频错因分布</h2>
         </div>
-        <span v-if="topErrorBars.length" class="err-summary-pill">
-          最新答卷共 {{ topErrorsTotal }} 条错误记录 · 展示前 {{ topErrorBars.length }} 类
-        </span>
       </div>
       <p v-if="!topErrorBars.length && loaded" class="muted" style="margin: 0">{{ data.recent?.length ? '最新答卷中没有错误记录。' : '暂无学生提交记录。' }}</p>
       <div v-else class="err-bar-grid">
@@ -846,14 +843,6 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-.err-summary-pill {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #f1f3f4;
-  color: #5f6368;
 }
 .err-bar-grid {
   display: grid;
