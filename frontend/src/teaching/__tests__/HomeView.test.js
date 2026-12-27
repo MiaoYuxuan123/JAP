@@ -212,6 +212,9 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
 
     const notices = [...root.querySelectorAll('.student-notice')]
     expect(notices).toHaveLength(3)
+    expect(root.querySelectorAll('.research-board .student-notice')).toHaveLength(2)
+    expect(root.querySelectorAll('.recent-board .student-notice')).toHaveLength(1)
+    expect(root.querySelector('.message-board')).toBeNull()
 
     // Unread SUBMISSION notice comes first
     expect(notices[0].querySelector('.student-notice-badge').textContent).toBe('科研提交')
