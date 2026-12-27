@@ -226,7 +226,12 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
 
     // Unread SUBMISSION notice comes first
     expect(notices[0].querySelector('.home-feed-category').textContent).toBe('科研提交')
-    expect(notices[0].querySelector('.home-feed-context').textContent).toBe('科研任务 #88')
+    expect(notices[0].querySelector('.home-feed-title').textContent).toBe('余某诉徐某劳务合同纠纷案')
+    expect(notices[0].querySelector('.home-feed-detail').textContent).toBe('已全员提交，状态变更为待裁定')
+    expect(notices[0].querySelector('time').textContent).toBe('2026-12-22 11:00')
+    expect(notices[0].querySelector('.home-feed-date').nextElementSibling.classList.contains('home-feed-action')).toBe(true)
+    expect(notices[0].querySelector('.home-feed-heading').firstElementChild.classList.contains('home-feed-category')).toBe(true)
+    expect(notices[0].classList.contains('tone-amber')).toBe(true)
     expect(notices[0].querySelector('.home-feed-action').textContent).toContain('查看进度')
 
     // Rejected ARBITRATION notice has its own category
@@ -234,9 +239,10 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
 
     // TEACHING_TASK strips redundant prefix and shows class/mode context + deadline status
     expect(notices[2].querySelector('.home-feed-category').textContent).toBe('新任务')
-    expect(notices[2].querySelector('.home-feed-title').textContent).toBe('第一周劳务合同实训')
+    expect(notices[2].querySelector('.home-feed-title').textContent).toBe('余某诉徐某劳务合同纠纷案')
     expect(notices[2].querySelector('.home-feed-context').textContent).toBe('2024法学一班 · 综合解构')
-    expect(notices[2].querySelector('.home-feed-status').textContent).toContain('截止')
+    expect(notices[2].querySelector('.home-feed-status').textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    expect(notices[2].querySelector('time').textContent).toBe('2026-12-22 09:00')
   })
 
   it.each([

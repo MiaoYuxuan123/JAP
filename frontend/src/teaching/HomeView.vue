@@ -9,7 +9,7 @@ import { isFullScore } from './reportNavigation'
 import { useAuthStore } from '../stores/auth'
 import client from '../api/client'
 import { reviewerCanAccessReview } from '../utils/taskRows'
-import { isTeacher, useRequest, formatTime, messageRoute } from './shared'
+import { isTeacher, useRequest, messageRoute } from './shared'
 
 import { useNoticesStore, isUnread, messageGroup } from '../stores/notices'
 const notices = useNoticesStore()
@@ -126,24 +126,12 @@ const resumeTask = computed(() => {
 })
 const resumeStarted = computed(() => Boolean(resumeTask.value && taskHasStarted(resumeTask.value)))
 
-function formatCompactTime(value) {
-  if (!value) return ''
-  return new Date(value).toLocaleString('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
-  })
-}
-
 function deadlineBadge(t) {
   const meta = deadlineState(t)
   if (meta.isExpired) return { text: meta.badgeText, tone: 'danger' }
   if (!meta.hasDeadline) return { text: '不限时', tone: 'neutral' }
   if (meta.remainingMs <= 24 * 3600 * 1000) return { text: '24小时内截止', tone: 'warn' }
-  return { text: `截止 ${formatCompactTime(t.deadline)}`, tone: 'info' }
+  return { text: '进行中', tone: 'info' }
 }
 
 function taskCompletionScore(t) {
@@ -166,6 +154,11 @@ function messageStatusChip(m) {
   if (taskIsDone(task)) return completedTaskChip(task)
   return deadlineBadge(task)
 }
+function submissionTitle(submission) {
+  const task = (data.value.tasks || []).find(t => String(t.id) === String(submission.assignmentId))
+  const row = task?.cases?.find(c => String(c.id) === String(submission.caseId ?? submission.assignmentCaseId))
+  return submission.caseTitle || row?.title || submission.title
+}
 function messageContext(m) {
   const task = taskOf(m)
   if (!task) return ''
@@ -173,13 +166,13 @@ function messageContext(m) {
 }
 const messageBadges = {
   TEACHING_REMINDER: { text: '截止提醒', tone: 'amber' },
-  TEACHING_COMMENT: { text: '教师评语', tone: 'blue' },
+  TEACHING_COMMENT: { text: '教师评语', tone: 'indigo' },
   TEACHING_TASK: { text: '新任务', tone: 'green' },
   SUBMISSION: { text: '科研提交', tone: 'amber' },
   COMPLETION: { text: '科研完成', tone: 'green' }
 }
 const statusTones = { danger: 'red', warn: 'amber', info: 'blue', neutral: 'neutral', green: 'green' }
-const quotedCases = list => list.filter(c => c.title).map(c => `《${c.title}》`).join('')
+const caseNames = list => list.map(c => c.title).filter(Boolean).join('、')
 function messageBadge(m) {
   const type = String(m.type || '')
   if (messageBadges[type]) return messageBadges[type]
@@ -196,37 +189,40 @@ function messageBadge(m) {
   }
   return null
 }
-function messageTitle(m) {
+function messageSubject(m) {
   const task = taskOf(m)
-  if (task?.title) return task.title
-  return String(m.title || '').replace(/^(新任务|任务即将截止|收到教师评语)：/, '')
-}
-function messageSummary(m) {
-  if (teacher) return { head: String(m.content || '').trim(), tail: '' }
-  const task = taskOf(m)
-  const type = String(m.type || '')
   const cases = task?.cases || []
-  if (type === 'TEACHING_COMMENT') {
+  const content = String(m.content || '').trim()
+  const document = content.match(/文书\s*【([^】]+)】/)
+  if (document) return { title: document[1], detail: content.slice(document[0].length).trim() }
+
+  const casePrefix = content.match(/^案例[：:]\s*(.+?)(?=（V\d+）|\(V\d+\)|。|$)/i)
+  const contentTitle = casePrefix?.[1]?.trim().replace(/《([^》]+)》/g, '$1')
+  const detail = casePrefix ? content.slice(casePrefix[0].length).replace(/^。/, '').trim() : content
+  const fallback = task?.title || String(m.title || '').replace(/^(新任务|任务即将截止|收到教师评语)[：:]/, '')
+  if (m.type === 'TEACHING_COMMENT') {
     const graded = cases.find(c => String(c.submissionId) === String(m.dataId))
-    if (graded) {
-      const version = graded.version ? ` (V${graded.version})` : ''
-      const score = graded.score === null || graded.score === undefined || graded.score === '' ? '' : `· ${graded.score} 分`
-      return { head: `案例《${graded.title}》${version}`, tail: score }
-    }
-  }
-  if ((type === 'TEACHING_REMINDER' || type === 'TEACHING_TASK') && cases.length) {
-    const pending = cases.filter(needsAnswer)
-    if (!pending.length) return { head: `案例${quotedCases(cases)}`, tail: '已全部提交' }
+    const score = graded?.score
     return {
-      head: `案例${quotedCases(pending)}`,
-      tail: `尚有 ${pending.length} 个${type === 'TEACHING_REMINDER' ? '未提交' : '待作答'}`
+      title: contentTitle || graded?.title || fallback,
+      detail: score != null && score !== '' ? `教师已点评，请查看评语 · ${score} 分` : '教师已点评，请查看评语'
     }
   }
-  return { head: String(m.content || '').trim(), tail: '' }
-}
-function messageSummaryText(m) {
-  const { head, tail } = messageSummary(m)
-  return [head, tail].filter(Boolean).join(' ')
+  if (m.type === 'TEACHING_REMINDER' || m.type === 'TEACHING_TASK') {
+    const pending = cases.filter(needsAnswer)
+    const title = caseNames(pending) || contentTitle || caseNames(cases) || fallback
+    if (cases.length && !pending.length) return { title, detail: '已全部提交，可查看答卷' }
+    if (pending.length) {
+      return {
+        title,
+        detail: deadlineState(task).isExpired
+          ? `任务已截止，尚有 ${pending.length} 个案例未提交`
+          : `尚有 ${pending.length} 个案例待作答，请完成并提交`
+      }
+    }
+    return { title, detail: detail || '请查看教学任务' }
+  }
+  return { title: fallback || sources[messageGroup(m)], detail: detail || '请查看消息详情' }
 }
 function messageStatus(m) {
   if (String(m.type || '') === 'TEACHING_COMMENT') return null
@@ -480,8 +476,9 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
               <p class="home-empty-text">{{ hasClasses ? '暂无待完成的教学任务' : '加入班级后可查看教学任务' }}</p>
               <RouterLink to="/learning/cases" class="home-empty-cta">前往案例库自选练习 <span aria-hidden="true">→</span></RouterLink>
             </div>
-            <HomeFeedRow v-for="t in pendingTasks" :key="t.id" :title="t.title" category="教学任务"
-              :detail="[t.className, modeName(t.mode), `进度 ${completedCaseCount(t)} / ${taskCaseTotal(t)}`].filter(Boolean).join(' · ')"
+            <HomeFeedRow v-for="t in pendingTasks" :key="t.id" :title="caseNames(t.cases?.filter(needsAnswer) || []) || t.title" category="教学任务" tone="green"
+              :time="t.deadline" time-label="截止"
+              :detail="[t.className, modeName(t.mode), `请完成并提交 · 进度 ${completedCaseCount(t)} / ${taskCaseTotal(t)}`].filter(Boolean).join(' · ')"
               :action="taskHasStarted(t) ? '继续作答' : '去作答'" @activate="openPendingTask(t)">
               <template #meta>{{ deadlineBadge(t).text }}</template>
             </HomeFeedRow>
@@ -489,8 +486,9 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 
           <template v-else-if="teacher && leftTab === 'comments'">
             <p v-if="!pendingComments.length && !messagesByBoard[board.key].length" class="home-empty muted">暂无待点评答卷。</p>
-            <HomeFeedRow v-for="a in pendingComments" :key="a.id" :title="a.title" category="待写评语"
-              :detail="[a.realName, a.context, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
+            <HomeFeedRow v-for="a in pendingComments" :key="a.id" :title="submissionTitle(a)" category="待写评语" tone="purple"
+              :time="a.submittedAt" time-label="提交"
+              :detail="['请为答卷填写评语', a.realName, a.context, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
               :to="`/learning/submissions/${a.id}?from=comments&focus=write`" action="写评语" />
           </template>
           <template v-else>
@@ -501,21 +499,20 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
               </svg>
               <p class="home-empty-text">{{ teacher ? '暂无学生提交记录' : '暂无提交记录' }}</p>
             </div>
-            <HomeFeedRow v-for="a in recentRows" :key="a.id" :title="a.title" category="答卷提交"
+            <HomeFeedRow v-for="a in recentRows" :key="a.id" :title="submissionTitle(a)" category="答卷提交" tone="blue"
               :detail="[a.context, a.realName, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
-              :time="formatTime(a.submittedAt)" :to="`/learning/submissions/${a.id}?from=home`" action="查看答卷" />
+              :time="a.submittedAt" time-label="提交" :to="`/learning/submissions/${a.id}?from=home`" action="查看答卷" />
           </template>
           </template>
           <p v-if="readError" class="teaching-error" role="alert">{{ readError }}</p>
           <button v-if="notices.error" type="button" class="msg-filter-btn" @click="notices.load()">提醒加载失败，重试</button>
           <p v-else-if="noticeFilter === 'unread' && !messagesByBoard[board.key].length" class="home-empty muted">暂无未读提醒</p>
           <HomeFeedRow v-for="m in messagesByBoard[board.key]" :key="m.id" class="home-feed-notice"
-            :title="messageTitle(m)" :category="messageBadge(m)?.text || sources[messageGroup(m)]"
-            :detail="messageSummaryText(m)" :time="formatCompactTime(m.createdAt)"
+            :title="messageSubject(m).title" :category="messageBadge(m)?.text || sources[messageGroup(m)]"
+            :detail="messageSubject(m).detail" :time="m.createdAt" :tone="messageBadge(m)?.tone"
             :unread="isUnread(m)" :action="messageAction(m)" @activate="openMessage(m)">
             <template #meta>
               <span v-if="taskOf(m)" class="home-feed-context">{{ messageContext(m) }}</span>
-              <span v-else-if="m.taskId" class="home-feed-context">{{ sources[messageGroup(m)] }} #{{ m.taskId }}</span>
               <span v-if="messageStatus(m)" class="home-feed-status">{{ messageStatus(m).text }}</span>
             </template>
           </HomeFeedRow>
