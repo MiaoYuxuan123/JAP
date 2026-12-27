@@ -1748,7 +1748,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   background: #fff;
   color: #0856bd;
   text-decoration: none;
-  font: 500 13px/1 system-ui, sans-serif;
+  font: 500 13px/1 var(--g-font, inherit);
   white-space: nowrap;
   cursor: pointer;
 }
