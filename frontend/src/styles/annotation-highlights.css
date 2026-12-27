@@ -9,12 +9,12 @@
 .source-text.legal-paper-body .annotation-mark {
   display: inline-block;
   box-sizing: border-box;
-  width: 2.55em;
-  min-width: 2.55em;
+  width: 2.3em;
+  min-width: 2.3em;
   height: auto !important;
   padding: 0 7px !important;
   margin: 0 4px 0 2px !important;
-  font: 700 0.72em/1.75 var(--font-body, sans-serif) !important;
+  font: 700 0.72em/2.71 var(--font-body, sans-serif) !important;
   text-align: center;
   vertical-align: baseline;
 }
@@ -38,6 +38,14 @@
   border-bottom: 0 !important;
   box-shadow: none !important;
   cursor: pointer;
+}
+.source-text:is(.shared-source, .legal-paper-body) .annotation-mark:has(+ .annotation-text) {
+  margin-right: 0 !important;
+  border-radius: 8px 0 0 8px;
+}
+.source-text:is(.shared-source, .legal-paper-body) .annotation-mark + .annotation-text {
+  padding-left: 0;
+  border-radius: 0 8px 8px 0;
 }
 .source-text:is(.shared-source, .legal-paper-body) .annotation-text.tone-neutral {
   background: #edf2f8;
