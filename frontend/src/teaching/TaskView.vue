@@ -228,10 +228,6 @@ function primaryButtonClass(t) {
 
 const scoreTask = ref(null)
 
-function showDetailButton(t) {
-  return primaryAction(t).to?.path !== detailLink(t).path
-}
-
 const statusKeys = { all: undefined, todo: 'pending', done: 'completed', ended: 'ended', active: 'active', expired: 'expired', archived: 'archived' }
 
 function listQuery() {
@@ -252,7 +248,7 @@ function primaryAction(t) {
     return { label: '进入作答', to: { path: `/learn/assignment/${t.id}/cases/${c.id}`, query: { ...taskContext(listQuery()), mode: trainMode[t.mode] } } }
   }
   if (t.isCompleted && t.cases?.length > 1) return { label: '查看各篇成绩', showScores: true }
-  return { label: '查看详情', to: detailLink(t) }
+  return { label: stageLabel(t), disabled: true }
 }
 
 watch([query, sortBy, page, quickLock], () => {
@@ -512,6 +508,9 @@ onMounted(load)
             :class="primaryButtonClass(t)" aria-haspopup="dialog" @click="scoreTask = t">
             {{ primaryAction(t).label }}<span aria-hidden="true">→</span>
           </button>
+          <button v-else-if="primaryAction(t).disabled" type="button" class="task-row-primary" disabled>
+            {{ primaryAction(t).label }}
+          </button>
           <RouterLink v-else
             class="task-row-primary"
             :class="primaryButtonClass(t)"
@@ -519,10 +518,9 @@ onMounted(load)
           >
             {{ primaryAction(t).label }}<span aria-hidden="true">→</span>
           </RouterLink>
-          <RouterLink v-if="showDetailButton(t)" class="task-row-secondary" :to="detailLink(t)">
+          <RouterLink v-if="!teacher" class="task-row-secondary" :to="detailLink(t)">
             详情
           </RouterLink>
-          <span v-else-if="!teacher" class="task-row-secondary is-hidden" aria-hidden="true">详情</span>
 
           <el-dropdown v-if="teacher" trigger="click" @command="(cmd) => handleTeacherCommand(cmd, t)">
             <button type="button" class="task-row-secondary" aria-label="更多操作">
@@ -985,8 +983,11 @@ onMounted(load)
   background: #f1f3f4;
 }
 
-.task-row-secondary.is-hidden {
-  visibility: hidden;
+.task-row-primary:disabled {
+  border: 0;
+  background: #f1f3f4;
+  color: #5f6368;
+  cursor: not-allowed;
 }
 
 /* 错题本三级结构（任务 → 案例可折叠 → 错题） */
@@ -1211,9 +1212,6 @@ onMounted(load)
     justify-content: flex-start;
   }
 
-  .task-row-secondary.is-hidden {
-    display: none;
-  }
 }
 @container (max-width: 600px) {
   .mf-lock-pill { padding: 8px; }
