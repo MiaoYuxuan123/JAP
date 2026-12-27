@@ -1169,7 +1169,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   margin: 0;
   color: var(--home-text);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .home-page .home-all-link {
