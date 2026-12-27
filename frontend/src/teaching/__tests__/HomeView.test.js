@@ -245,7 +245,12 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
       ]
     }
 
-    await mountPage('/teaching')
+    dashboardPayload.pendingComments = [{ id: 100, title: '待点评案例', version: 1, totalScore: 88 }]
+    await mountPage('/teaching?panel=recent')
+    const teachingBoard = root.querySelector('.recent-board')
+    expect(teachingBoard.querySelector('h2').textContent).toBe('教学待办')
+    expect(teachingBoard.textContent).not.toContain('最近提交')
+    expect(teachingBoard.querySelector('a[href="/learning/submissions/100?from=comments&focus=write"]').textContent).toBe('写评语')
 
     const notices = [...root.querySelectorAll('.home-feed-notice')]
     expect(notices).toHaveLength(3)

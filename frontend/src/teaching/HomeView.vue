@@ -16,11 +16,11 @@ const notices = useNoticesStore()
 const auth = useAuthStore(), router = useRouter(), teacher = isTeacher(), data = ref({})
 const { busy, error, run } = useRequest()
 const { busy: reading, error: readError, run: markRead } = useRequest()
-const recentTitle = teacher ? '最近提交（最多 12 条）' : '最近 8 次提交'
+const recentTitle = '最近 8 次提交'
 const loaded = ref(false)
 const panel = useRoute().query.panel
-const leftTab = ref(panel === 'recent' ? 'recent' : 'todo')
-const showingRecent = board => board.key === 'teaching' && leftTab.value === 'recent'
+const leftTab = ref(!teacher && panel === 'recent' ? 'recent' : 'todo')
+const showingRecent = board => !teacher && board.key === 'teaching' && leftTab.value === 'recent'
 const assignmentsById = computed(() => new Map((data.value.tasks || []).map(t => [String(t.id), t])))
 function withSubmissionContext(row) {
   const task = assignmentsById.value.get(String(row.assignmentId))
@@ -29,10 +29,7 @@ function withSubmissionContext(row) {
   return { ...row, context: [task?.className, doc?.title].filter(Boolean).join(' · ') }
 }
 const pendingComments = computed(() => (data.value.pendingComments || []).map(withSubmissionContext))
-const recentRows = computed(() => {
-  const rows = (data.value.recent || []).slice(0, teacher ? 12 : 8)
-  return teacher ? rows.map(withSubmissionContext) : rows
-})
+const recentRows = computed(() => (data.value.recent || []).slice(0, 8))
 const joinCode = ref('')
 const joinBusy = ref(false)
 const joinError = ref('')
@@ -496,7 +493,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
         <div class="teaching-heading">
           <h2>{{ showingRecent(board) ? recentTitle : board.title }}</h2>
           <div class="board-heading-actions">
-            <button v-if="board.key === 'teaching'" type="button" class="home-board-action" @click="leftTab = showingRecent(board) ? 'todo' : 'recent'">
+            <button v-if="!teacher && board.key === 'teaching'" type="button" class="home-board-action" @click="leftTab = showingRecent(board) ? 'todo' : 'recent'">
               {{ leftTab === 'recent' ? '返回待办' : recentTitle }}
             </button>
             <button v-if="!showingRecent(board) && unreadFor(board.key)" type="button" class="home-board-action" :disabled="reading"
@@ -513,7 +510,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
                 <rect x="26" y="16" width="68" height="60" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
                 <path d="M42 36h36M42 48h36M42 60h22" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" />
               </svg>
-              <p class="home-empty-text">{{ teacher ? '暂无学生提交记录' : '暂无提交记录' }}</p>
+              <p class="home-empty-text">暂无提交记录</p>
             </div>
             <HomeFeedRow v-for="a in recentRows" :key="a.id" :title="submissionTitle(a)" category="答卷提交"
               :detail="[a.context, a.realName, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
