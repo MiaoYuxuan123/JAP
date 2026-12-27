@@ -12,16 +12,18 @@
   vertical-align: baseline;
   padding: var(--annotation-padding, 1px) .35em;
   margin: 0;
-  white-space: inherit;
+  white-space: nowrap;
 }
 /* 只在排版时连接编号和正文，避免行末孤立编号，不改变原文选区偏移。 */
 .annotation-mark::after {
   content: "\2060";
 }
 .annotation-mark > span {
+  display: inline-block;
   white-space: nowrap;
+  vertical-align: middle;
   position: relative;
-  top: -.10em;
+  top: -0.06em;
   font: 700 .72em/1 var(--font-body, sans-serif);
   font-variant-numeric: tabular-nums;
 }
