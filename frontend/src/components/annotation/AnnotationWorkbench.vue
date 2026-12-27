@@ -140,8 +140,8 @@ watch(()=>props.readonly,()=>{ menu.value=null })
         :segmentation="segmentation" @select="select" @edit="edit" @remove="remove"
         @move="(id,to)=>change({kind:'move',id,to})" />
     </template>
-    <template #document="{ visible }">
-      <div v-show="visible.source" class="source-heading"><strong>原文</strong><PanelActions panel="source" /></div>
+    <template #document="{ visible, canUndo, canRedo }">
+      <div v-show="visible.source" class="source-heading"><strong>原文</strong><PanelActions panel="source" /><span class="source-heading-spacer" /><div v-if="!readonly" class="source-history-actions"><button type="button" :disabled="!canUndo" @click="change('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="change('redo')">重做</button></div></div>
       <SourceText v-show="visible.source" :body="body" :propositions="state.propositions" :selected-id="selected" :member-ids="members" :legend="labels"
         :readonly="(readonly || locked) && !allowCapture" @select="select"
         @capture="(span,event) => allowCapture ? emit('capture',span) : capture(span,event)" />
@@ -166,7 +166,7 @@ watch(()=>props.readonly,()=>{ menu.value=null })
   </div>
 </template>
 <style scoped>
-.source-heading{display:flex;align-items:center;padding:5px 12px;border-bottom:1px solid #dce3ec;font-size:14px;color:#24364e}
+.source-heading{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px;border-bottom:1px solid #dce3ec;font-size:14px;color:#24364e}.source-heading-spacer{flex:1}.source-history-actions{display:flex;align-items:center;gap:6px}.source-history-actions button{min-width:68px;height:32px;padding:0 12px;border:1px solid #d6dee8;border-radius:999px;background:#fff;color:#315274;font:500 13px/1 var(--g-font,inherit);cursor:pointer;transition:background .15s ease,border-color .15s ease}.source-history-actions button:hover:not(:disabled){background:#f1f6fb;border-color:#b7c8da}.source-history-actions button:disabled{opacity:.45;cursor:default}
 .menu-shade{position:fixed;inset:0;z-index:2001}
 .annotation-menu{position:absolute;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(330px,calc(100vw - 16px));gap:6px;max-height:min(310px,90vh);overflow:auto;border:1px solid #ccd6e5;background:white;box-shadow:0 5px 20px #18345630;border-radius:8px;padding:12px}
 .annotation-menu strong{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}

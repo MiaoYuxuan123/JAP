@@ -4,25 +4,33 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useTaskGuide } from '../../composables/useTaskGuide'
 
 const LegacyGuide = defineAsyncComponent(() => import('../../views/learn/InteractiveGuideView.vue'))
-const props = defineProps({ kind: String, id: [Number, String] })
+const props = defineProps({ kind: String, id: [Number, String], config: Object, overview: Boolean })
 const dialog = ref(null)
 const guide = useTaskGuide()
-const { config, legacy, busy, error, attachment } = guide
+const { config: loadedConfig, legacy, busy, error, attachment } = guide
+const config = computed(() => props.config || loadedConfig.value)
+const showOverview = ref(false)
 const labels = computed(() => annotationLabels(config.value))
 const groups = { primaryTags: '一级标签', secondaryTags: '二级标签', relationTypes: '关系定义' }
 let range, focus, target
 
 async function open(scope = props) {
   target = { kind: scope.kind, id: scope.id }
+  showOverview.value = Boolean(scope.overview)
   if (!dialog.value.open) {
     focus = document.activeElement
     const selection = window.getSelection()
     range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null
     dialog.value.showModal?.()
   }
+  if (scope.config || scope.overview) {
+    guide.close()
+    return
+  }
   await guide.open(target)
 }
 function close() {
+  showOverview.value = false
   guide.close()
   dialog.value?.close?.()
   if (range?.commonAncestorContainer.isConnected) {
@@ -38,7 +46,7 @@ defineExpose({ open, close })
 </script>
 
 <template>
-  <button v-if="Number(id) > 0" type="button" class="guide-trigger" @mousedown.prevent @click.stop="open()">
+  <button v-if="Number(id) > 0 || config || overview" type="button" class="guide-trigger" @mousedown.prevent @click.stop="open()">
     {{ kind === 'preview' ? '预览指南' : '标注指南' }}
   </button>
   <Teleport to="body">
@@ -47,8 +55,8 @@ defineExpose({ open, close })
         <strong>{{ config?.versionName || '标注指南' }}</strong>
         <button class="guide-trigger" type="button" autofocus @click="close">关闭</button>
       </header>
-      <main v-if="legacy">
-        <strong>历史任务未指定指南</strong>
+      <main v-if="legacy || showOverview">
+        <strong v-if="legacy && !showOverview">历史任务未指定指南</strong>
         <LegacyGuide />
       </main>
       <main v-else :aria-busy="busy">
@@ -79,7 +87,7 @@ defineExpose({ open, close })
 
 <style scoped>
 .tag-swatch { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:6px }
-.guide-trigger { flex: none; color: #155c79; border: 1px solid #bad5e0; background: #f1f9fc; border-radius: 7px; padding: 6px 11px; font-size: 14px; line-height: 1.4; white-space: nowrap; cursor: pointer }
+.guide-trigger { box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;height:36px;color:#155c79;border:1px solid #bad5e0;background:#f1f9fc;border-radius:999px;padding:0 14px;font-size:13.5px;font-weight:500;line-height:1.2;white-space:nowrap;cursor:pointer }
 .guide-trigger:hover { background: #dfeff7 }
 .task-guide { width: min(960px,94vw); max-height: 88dvh; margin: auto; padding: 0; border: none; border-radius: 14px; color: #233750; overscroll-behavior: contain; overflow-wrap: anywhere }
 .task-guide::backdrop { background: #14243c73 }

@@ -11,6 +11,7 @@
       </div>
 
       <div class="ge-topbar-right">
+        <TaskGuideDialog kind="research" :id="route.params.taskId" />
         <div class="ge-btn-group">
           <button type="button" class="ge-bar-btn" :disabled="!canUndo" title="撤销" @click="undo">
             ↶ 撤销
@@ -373,6 +374,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../api/client'
 import GraphEditorCanvas from '../components/GraphEditorCanvas.vue'
+import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
 import { tagTone } from '../teaching/shared'
 import { renderGraphDocumentPngBlob } from '../utils/graphImageExport'
 import { saveBlobAs } from '../utils/saveFile'

@@ -54,7 +54,9 @@
             {{ saveStatusText }}
           </button>
           <WorkbenchGuide :mode="currentMode" :assignment="!!route.params.assignmentId" :relation-quiz="isAssignmentRelationQuiz" />
-          <TaskGuideDialog kind="teaching" :id="route.params.assignmentId" />
+          <TaskGuideDialog kind="teaching" :id="route.params.assignmentId"
+            :config="route.params.assignmentId ? undefined : caseData.guideConfig"
+            :overview="!route.params.assignmentId && !caseData.guideConfig" />
           <button
             v-if="isReadonly && caseData.latestSubmissionId"
             type="button"
@@ -93,9 +95,13 @@
           :body="caseData.cleanText || ''" :legend="quizLabels" :types="caseData.guideConfig?.relationTypes"
           :selected-id="quizSelection" :member-ids="quizMembers" @select="selectQuizItem" />
       </template>
-      <template #document="{ visible }">
+      <template #document="{ visible, canUndo, canRedo }">
         <div v-show="visible.source" class="paper-header">
-          <strong>原文</strong>{{ caseData.caseNo }}<PanelActions panel="source" />
+          <strong>原文</strong><span>{{ caseData.caseNo }}</span><PanelActions panel="source" /><span class="paper-header-spacer" />
+          <div v-if="!isReadonly" class="paper-history-actions">
+            <button type="button" :disabled="!canUndo" @click="undo">撤销</button>
+            <button type="button" :disabled="!canRedo" @click="redo">重做</button>
+          </div>
         </div>
         <p v-if="visible.source && caseData.disputeFocus" class="paper-focus">争议焦点　{{ caseData.disputeFocus }}</p>
         <SourceText v-show="visible.source" readonly :body="caseData.cleanText || ''" :propositions="propositions"
@@ -1048,11 +1054,17 @@ watch(() => [route.params.caseCode, route.params.materialId, route.params.assign
   display:flex;
   align-items:center;
   gap:10px;
-  padding:5px 12px;
+  min-height:44px;
+  padding:4px 12px;
   color:#24364e;
   font-size:14px;
   border-bottom:1px solid #dce3ec;
 }
+.paper-header-spacer { flex:1; }
+.paper-history-actions { display:flex; align-items:center; gap:6px; }
+.paper-history-actions button { min-width:68px; height:32px; padding:0 12px; border:1px solid #d6dee8; border-radius:999px; background:#fff; color:#315274; font:500 13px/1 var(--g-font,inherit); cursor:pointer; transition:background .15s ease,border-color .15s ease; }
+.paper-history-actions button:hover:not(:disabled) { background:#f1f6fb; border-color:#b7c8da; }
+.paper-history-actions button:disabled { opacity:.45; cursor:default; }
 .paper-focus { margin:6px 12px; font-size:14px; }
 .wb-panel { border-top:1px solid #dadce0; background:white; }
 .wb-panel.expanded { flex:1; max-height:none; }
