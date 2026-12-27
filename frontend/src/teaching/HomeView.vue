@@ -19,9 +19,8 @@ const { busy: reading, error: readError, run: markRead } = useRequest()
 const recentTitle = teacher ? '最近提交（最多 12 条）' : '最近 8 次提交'
 const loaded = ref(false)
 const panel = useRoute().query.panel
-const leftTab = ref(teacher
-  ? (panel === 'recent' ? 'recent' : 'comments')
-  : (panel === 'recent' ? 'recent' : 'todo'))
+const leftTab = ref(panel === 'recent' ? 'recent' : 'todo')
+const showingRecent = board => board.key === 'teaching' && leftTab.value === 'recent'
 const assignmentsById = computed(() => new Map((data.value.tasks || []).map(t => [String(t.id), t])))
 function withSubmissionContext(row) {
   const task = assignmentsById.value.get(String(row.assignmentId))
@@ -495,22 +494,36 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
       <section v-for="board in boards" :key="board.key" class="teaching-card todo-board"
         :class="board.key === 'research' ? 'research-board' : 'recent-board'" :aria-label="board.title">
         <div class="teaching-heading">
-          <h2>{{ board.key === 'teaching' && leftTab === 'recent' ? recentTitle : board.title }}</h2>
+          <h2>{{ showingRecent(board) ? recentTitle : board.title }}</h2>
           <div class="board-heading-actions">
-            <button v-if="board.key === 'teaching'" type="button" class="home-board-action" @click="leftTab = leftTab === 'recent' ? (teacher ? 'comments' : 'todo') : 'recent'">
+            <button v-if="board.key === 'teaching'" type="button" class="home-board-action" @click="leftTab = showingRecent(board) ? 'todo' : 'recent'">
               {{ leftTab === 'recent' ? '返回待办' : recentTitle }}
             </button>
-            <button v-if="unreadFor(board.key)" type="button" class="home-board-action" :disabled="reading"
+            <button v-if="!showingRecent(board) && unreadFor(board.key)" type="button" class="home-board-action" :disabled="reading"
               @click="markAllRead(board.key)">本类全部已读</button>
             <RouterLink :to="board.link" class="home-board-action">{{ board.action }} →</RouterLink>
           </div>
         </div>
         <div class="panel-scroll" :key="board.key === 'research' ? board.key : leftTab">
-          <template v-if="noticeFilter !== 'unread'">
+          <template v-if="showingRecent(board)">
+            <div v-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载提交记录</el-button></div>
+            <span v-else-if="busy" class="muted" role="status">正在加载提交记录…</span>
+            <div v-else-if="!recentRows.length" class="home-empty">
+              <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
+                <rect x="26" y="16" width="68" height="60" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
+                <path d="M42 36h36M42 48h36M42 60h22" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+              <p class="home-empty-text">{{ teacher ? '暂无学生提交记录' : '暂无提交记录' }}</p>
+            </div>
+            <HomeFeedRow v-for="a in recentRows" :key="a.id" :title="submissionTitle(a)" category="答卷提交"
+              :detail="[a.context, a.realName, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
+              :time="a.submittedAt" time-label="提交" :to="`/learning/submissions/${a.id}?from=home`" action="查看批改" />
+          </template>
+          <template v-else-if="noticeFilter !== 'unread'">
           <ResearchSummary v-if="board.key === 'research'" />
           <div v-else-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载教学任务</el-button></div>
           <span v-else-if="busy" class="muted" role="status">正在加载教学任务…</span>
-          <template v-else-if="!teacher && leftTab === 'todo'">
+          <template v-else-if="!teacher">
             <div v-if="!pendingTasks.length && !messagesByBoard[board.key].length" class="home-empty">
               <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
                 <rect x="32" y="16" width="56" height="64" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
@@ -528,40 +541,30 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
             </HomeFeedRow>
           </template>
 
-          <template v-else-if="teacher && leftTab === 'comments'">
+          <template v-else>
             <p v-if="!pendingComments.length && !messagesByBoard[board.key].length" class="home-empty muted">暂无待点评答卷。</p>
             <HomeFeedRow v-for="a in pendingComments" :key="a.id" :title="submissionTitle(a)" category="待写评语"
               :time="a.submittedAt" time-label="提交"
               :detail="['请为答卷填写评语', a.realName, a.context, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
               :to="`/learning/submissions/${a.id}?from=comments&focus=write`" action="写评语" />
           </template>
-          <template v-else>
-            <div v-if="!recentRows.length" class="home-empty">
-              <svg class="home-empty-art" viewBox="0 0 120 92" fill="none" aria-hidden="true">
-                <rect x="26" y="16" width="68" height="60" rx="10" fill="#f8f9fa" stroke="#dadce0" stroke-width="2" />
-                <path d="M42 36h36M42 48h36M42 60h22" stroke="#dadce0" stroke-width="2.4" stroke-linecap="round" />
-              </svg>
-              <p class="home-empty-text">{{ teacher ? '暂无学生提交记录' : '暂无提交记录' }}</p>
-            </div>
-            <HomeFeedRow v-for="a in recentRows" :key="a.id" :title="submissionTitle(a)" category="答卷提交"
-              :detail="[a.context, a.realName, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
-              :time="a.submittedAt" time-label="提交" :to="`/learning/submissions/${a.id}?from=home`" action="查看答卷" />
           </template>
+          <template v-if="!showingRecent(board)">
+            <p v-if="readError" class="teaching-error" role="alert">{{ readError }}</p>
+            <button v-if="notices.error" type="button" class="msg-filter-btn" @click="notices.load()">提醒加载失败，重试</button>
+            <p v-else-if="noticeFilter === 'unread' && !messagesByBoard[board.key].length" class="home-empty muted">暂无未读提醒</p>
+            <HomeFeedRow v-for="m in messagesByBoard[board.key]" :key="m.id" class="home-feed-notice"
+              :title="messageSubject(m).title" :category="messageBadge(m)?.text || sources[messageGroup(m)]"
+              :detail="researchDescription(m)" :time="m.createdAt || taskOf(m)?.deadline || researchStates[m.id]?.deadline"
+              :time-label="!m.createdAt && (taskOf(m)?.deadline || researchStates[m.id]?.deadline) ? '截止' : undefined"
+              :empty-time="taskOf(m) && !taskOf(m).deadline ? '不限时' : undefined"
+              :unread="isUnread(m)" :action="messageAction(m)" @activate="openMessage(m)">
+              <template #meta>
+                <span v-if="taskOf(m)" class="home-feed-context">{{ messageContext(m) }}</span>
+                <span v-if="messageStatus(m)" class="home-feed-status">{{ messageStatus(m).text }}</span>
+              </template>
+            </HomeFeedRow>
           </template>
-          <p v-if="readError" class="teaching-error" role="alert">{{ readError }}</p>
-          <button v-if="notices.error" type="button" class="msg-filter-btn" @click="notices.load()">提醒加载失败，重试</button>
-          <p v-else-if="noticeFilter === 'unread' && !messagesByBoard[board.key].length" class="home-empty muted">暂无未读提醒</p>
-          <HomeFeedRow v-for="m in messagesByBoard[board.key]" :key="m.id" class="home-feed-notice"
-            :title="messageSubject(m).title" :category="messageBadge(m)?.text || sources[messageGroup(m)]"
-            :detail="researchDescription(m)" :time="m.createdAt || taskOf(m)?.deadline || researchStates[m.id]?.deadline"
-            :time-label="!m.createdAt && (taskOf(m)?.deadline || researchStates[m.id]?.deadline) ? '截止' : undefined"
-            :empty-time="taskOf(m) && !taskOf(m).deadline ? '不限时' : undefined"
-            :unread="isUnread(m)" :action="messageAction(m)" @activate="openMessage(m)">
-            <template #meta>
-              <span v-if="taskOf(m)" class="home-feed-context">{{ messageContext(m) }}</span>
-              <span v-if="messageStatus(m)" class="home-feed-status">{{ messageStatus(m).text }}</span>
-            </template>
-          </HomeFeedRow>
         </div>
       </section>
 

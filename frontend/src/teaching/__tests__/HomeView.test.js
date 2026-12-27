@@ -113,6 +113,7 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
         { path: '/tasks', component: {template:'<div />'} },
         { path: '/learning', component: HomeView },
         { path: '/teaching', component: HomeView },
+        { path: '/learning/submissions/:id', component: { template: '<div />' } },
         { path: '/learning/tasks', component: { template: '<div />' } },
         { path: '/learning/cases', component: { template: '<div />' } },
         { path: '/teaching/tasks', component: { template: '<div />' } },
@@ -179,6 +180,34 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     await nextTick()
     expect(todoKpi.classList.contains('is-active')).toBe(false)
     expect(unreadKpi.classList.contains('is-active')).toBe(true)
+  })
+
+  it('shows only the eight latest grades in the teaching panel and restores todos on return', async () => {
+    auth.user = { id: 3, username: 'student1', role: 'user', canCreateTask: false }
+    dashboardPayload.recent = Array.from({ length: 9 }, (_, index) => ({
+      id: 100 + index, title: `案例 ${index + 1}`, version: 1, totalScore: 88,
+      submittedAt: '2026-12-22T10:00:00+08:00'
+    }))
+    messagesPayload = {
+      list: [{ id: 1, type: 'TEACHING_TASK', taskId: 11, title: '新任务：练习', isRead: false }]
+    }
+    await mountPage('/learning')
+    const board = root.querySelector('.recent-board')
+    const toggle = board.querySelector('button.home-board-action')
+    expect(board.querySelector('.home-feed-notice')).not.toBeNull()
+
+    toggle.click()
+    await nextTick()
+    expect(board.querySelector('h2').textContent).toBe('最近 8 次提交')
+    expect(board.querySelectorAll('.panel-scroll .home-feed-row')).toHaveLength(8)
+    expect(board.querySelector('.home-feed-notice')).toBeNull()
+    expect(board.querySelector('.home-feed-detail').textContent).toContain('88 分')
+    expect(board.querySelector('.home-feed-action').getAttribute('href')).toBe('/learning/submissions/100?from=home')
+
+    toggle.click()
+    await nextTick()
+    expect(board.querySelector('h2').textContent).toBe('教学待办')
+    expect(board.querySelector('.home-feed-notice')).not.toBeNull()
   })
 
   it('renders teacher notices with unified student-notice cards, badges, cleaned titles, and context metadata', async () => {

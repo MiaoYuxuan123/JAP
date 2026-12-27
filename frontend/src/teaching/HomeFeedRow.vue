@@ -114,7 +114,7 @@ defineEmits(['activate'])
   text-align: center;
   font-weight: 600;
 }
-.home-feed-action {
+.home-feed-row .home-feed-action {
   grid-column: 3;
   display: inline-flex;
   align-items: center;
@@ -127,7 +127,7 @@ defineEmits(['activate'])
   background: var(--feed-action);
   color: #fff;
   text-decoration: none;
-  font: 500 13px/1 system-ui, sans-serif;
+  font: 600 13px/1 system-ui, sans-serif;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -136,7 +136,7 @@ defineEmits(['activate'])
   .home-feed-row { grid-template-columns: minmax(0, 1fr) 96px; gap: 6px 10px; }
   .home-feed-content { grid-column: 1 / -1; }
   .home-feed-date { grid-column: 1; }
-  .home-feed-action { grid-column: 2; }
+  .home-feed-row .home-feed-action { grid-column: 2; }
 }
 </style>
 
