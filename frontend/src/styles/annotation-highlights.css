@@ -14,10 +14,10 @@
   height: auto !important;
   padding: 0 0.45em !important;
   margin: 0 !important;
-  font: 700 0.72em/2.71 var(--font-body, sans-serif) !important;
+  font: 700 0.72em/2 var(--font-body, sans-serif) !important;
   font-variant-numeric: tabular-nums;
   text-align: center;
-  vertical-align: baseline;
+  vertical-align: middle;
   white-space: nowrap;
 }
 
