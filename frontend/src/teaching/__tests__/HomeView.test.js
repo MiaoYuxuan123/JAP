@@ -231,7 +231,7 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     expect(notices[0].querySelector('time').textContent).toBe('2026-12-22 11:00')
     expect(notices[0].querySelector('.home-feed-date').nextElementSibling.classList.contains('home-feed-action')).toBe(true)
     expect(notices[0].querySelector('.home-feed-heading').firstElementChild.classList.contains('home-feed-category')).toBe(true)
-    expect(notices[0].classList.contains('tone-amber')).toBe(true)
+    expect(notices[0].classList.contains('is-completion')).toBe(false)
     expect(notices[0].querySelector('.home-feed-action').textContent).toContain('查看进度')
 
     // Rejected ARBITRATION notice has its own category
@@ -246,26 +246,33 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
   })
 
   it.each([
-    [true, '/review/88?docId=9'],
-    [false, '/tasks/88/data']
-  ])('routes review notices based on reviewer membership (%s)', async (assigned, expectedPath) => {
+    ['SUBMISSION', '请进行裁定', '待裁定', true, '去裁定', '/review/88?docId=9'],
+    ['SUBMISSION', '请进行裁定', '待裁定', false, '去裁定', '/tasks/88/data'],
+    ['ARBITRATION', '文本切割已统一', '标注中', true, '去标注', '/annotate/88/9']
+  ])('routes %s notices for %s (%s, assigned %s)', async (type, title, status, assigned, action, expectedPath) => {
     auth.user = { id: 2, username: 'teacher1', role: 'user', canCreateTask: true }
     messagesPayload = {
-      list: [{ id: 21, type: 'SUBMISSION', title: '请进行裁定', taskId: 88, taskDocumentId: 9, isRead: true }]
+      list: [{ id: 21, type, title, taskId: 88, taskDocumentId: 9, isRead: true }]
     }
     const defaultAdapter = client.defaults.adapter
     client.defaults.adapter = async config => {
       const payloads = {
-        '/tasks/88': { reviewers: assigned ? [{ id: 2 }] : [], documents: [{ id: 9, status: '待裁定' }] },
+        '/tasks/88': { reviewers: assigned ? [{ id: 2 }] : [], annotators: assigned ? [{ id: 2 }] : [], documents: [{ id: 9, status }] },
         '/reviews/88': { documents: [{ document: { id: 9 } }] }
       }
       const payload = payloads[config.url]
       return payload ? { config, status: 200, headers: {}, data: { code: 200, data: payload } } : defaultAdapter(config)
     }
     router.addRoute({ path: '/review/:id', component: { template: '<div />' } })
+    router.addRoute({ path: '/annotate/:id/:docId', component: { template: '<div />' } })
     await mountPage('/teaching')
 
-    root.querySelector('.home-feed-notice .home-feed-action').click()
+    const notice = root.querySelector('.home-feed-notice')
+    expect(notice.classList.contains('is-completion')).toBe(true)
+    expect(notice.querySelector('.home-feed-date').textContent).toBe('暂无时间')
+    const button = notice.querySelector('.home-feed-action')
+    expect(button.textContent).toBe(action)
+    button.click()
     await flush()
     expect(router.currentRoute.value.fullPath).toBe(expectedPath)
   })

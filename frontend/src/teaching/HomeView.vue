@@ -8,7 +8,7 @@ import ResearchSummary from './ResearchSummary.vue'
 import { isFullScore } from './reportNavigation'
 import { useAuthStore } from '../stores/auth'
 import client from '../api/client'
-import { reviewerCanAccessReview } from '../utils/taskRows'
+import { canParticipantAnnotateDoc, reviewerCanAccessReview } from '../utils/taskRows'
 import { isTeacher, useRequest, messageRoute } from './shared'
 
 import { useNoticesStore, isUnread, messageGroup } from '../stores/notices'
@@ -165,27 +165,29 @@ function messageContext(m) {
   return [task.className, modeName(task.mode)].filter(Boolean).join(' · ')
 }
 const messageBadges = {
-  TEACHING_REMINDER: { text: '截止提醒', tone: 'amber' },
-  TEACHING_COMMENT: { text: '教师评语', tone: 'indigo' },
-  TEACHING_TASK: { text: '新任务', tone: 'green' },
-  SUBMISSION: { text: '科研提交', tone: 'amber' },
-  COMPLETION: { text: '科研完成', tone: 'green' }
+  TEACHING_REMINDER: { text: '截止提醒' },
+  TEACHING_COMMENT: { text: '教师评语' },
+  TEACHING_TASK: { text: '新任务' },
+  SUBMISSION: { text: '科研提交' },
+  COMPLETION: { text: '科研完成' }
 }
 const statusTones = { danger: 'red', warn: 'amber', info: 'blue', neutral: 'neutral', green: 'green' }
 const caseNames = list => list.map(c => c.title).filter(Boolean).join('、')
 function messageBadge(m) {
+  if (isAnnotationNotice(m)) return { text: '待标注' }
+  if (isReviewNotice(m)) return { text: '待裁定' }
   const type = String(m.type || '')
   if (messageBadges[type]) return messageBadges[type]
   const title = String(m.title || '')
   if (type === 'ARBITRATION') {
     return /不予采纳|撤销/.test(title)
-      ? { text: '裁定退回', tone: 'red' }
-      : { text: '裁定通知', tone: 'purple' }
+      ? { text: '裁定退回' }
+      : { text: '裁定通知' }
   }
   if (type === 'TASK') {
     return title.includes('截止')
-      ? { text: '科研提醒', tone: 'amber' }
-      : { text: '标注任务', tone: 'blue' }
+      ? { text: '科研提醒' }
+      : { text: '标注任务' }
   }
   return null
 }
@@ -314,28 +316,34 @@ async function openMessage(m) {
   if (isUnread(m)) {
     await markRead(() => notices.read(m.id))
   }
-  let target = m.type === 'SUBMISSION' && m.taskId ? `/tasks/${m.taskId}/data` : messageRoute(m)
-  if (isReviewNotice(m)) {
+  const annotation = isAnnotationNotice(m)
+  let target = (m.type === 'SUBMISSION' || annotation) && m.taskId ? `/tasks/${m.taskId}/data` : messageRoute(m)
+  if (isReviewNotice(m) || annotation) {
     try {
       const detail = await client.get(`/tasks/${m.taskId}`, { _silentError: true })
-      const isReviewer = [...(detail.reviewers || []), detail.reviewer]
-        .some(user => user?.id != null && String(user.id) === String(auth.user?.id))
+      const userId = auth.user?.id
+      const participants = annotation ? detail.annotators || [] : [...(detail.reviewers || []), detail.reviewer]
+      const isParticipant = participants.some(user => user?.id != null && String(user.id) === String(userId))
       const doc = detail.documents?.find(row => m.taskDocumentId != null
         ? String(row.id) === String(m.taskDocumentId)
         : m.dataId != null && String(row.globalDocId ?? row.id) === String(m.dataId))
-      if (isReviewer && doc) {
-        const segmentation = isSegmentationNotice(m)
+      if (isParticipant && doc) {
+        const segmentation = !annotation && isSegmentationNotice(m)
         const path = segmentation ? 'segment-review' : 'review'
         const review = await client.get(`/${segmentation ? 'segmentation-reviews' : 'reviews'}/${m.taskId}`, { _silentError: true })
         const entry = review.documents?.find(row => String(row.document?.id) === String(doc.id))
-        const canReview = segmentation
+        const annotatorCount = detail.annotators?.length || 0
+        if (annotation && canParticipantAnnotateDoc(entry, {
+          isAnnotator: true, userId, annotatorCount, documentStatus: doc.status
+        })) return router.push(`/annotate/${m.taskId}/${doc.id}`)
+        const canReview = !annotation && (segmentation
           ? ['要素切分中', '切分待裁定'].includes(doc.status) && !entry?.finalConfirmed && (entry?.submittedAnnotatorCount > 0 || Boolean(entry?.finalSegmentation))
-          : reviewerCanAccessReview(entry, { annotatorCount: detail.annotators?.length || 0, documentStatus: doc.status })
+          : reviewerCanAccessReview(entry, { annotatorCount, documentStatus: doc.status }))
         if (canReview) return router.push({ path: `/${path}/${m.taskId}`, query: { docId: doc.id } })
       }
-      ElMessage.info('该文书当前没有可处理的裁定，已打开任务进度')
+      ElMessage.info(annotation ? '该文书当前无法继续标注，已打开任务进度' : '该文书当前没有可处理的裁定，已打开任务进度')
     } catch {
-      ElMessage.warning('暂时无法确认裁定状态，已打开任务进度')
+      ElMessage.warning(annotation ? '暂时无法确认标注状态，已打开任务进度' : '暂时无法确认裁定状态，已打开任务进度')
     }
   }
   if (!teacher) {
@@ -366,7 +374,11 @@ function isSegmentationNotice(m) {
 function isReviewNotice(m) {
   return m.type === 'SUBMISSION' && m.taskId && (m.title === '请进行裁定' || isSegmentationNotice(m))
 }
+function isAnnotationNotice(m) {
+  return m.type === 'ARBITRATION' && m.taskId && m.title === '文本切割已统一'
+}
 function messageAction(m) {
+  if (isAnnotationNotice(m)) return '去标注'
   if (m.type === 'SUBMISSION' && m.taskId) {
     return isReviewNotice(m) ? (isSegmentationNotice(m) ? '切割裁定' : '去裁定') : '查看进度'
   }
@@ -476,17 +488,17 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
               <p class="home-empty-text">{{ hasClasses ? '暂无待完成的教学任务' : '加入班级后可查看教学任务' }}</p>
               <RouterLink to="/learning/cases" class="home-empty-cta">前往案例库自选练习 <span aria-hidden="true">→</span></RouterLink>
             </div>
-            <HomeFeedRow v-for="t in pendingTasks" :key="t.id" :title="caseNames(t.cases?.filter(needsAnswer) || []) || t.title" category="教学任务" tone="green"
-              :time="t.deadline" time-label="截止"
+            <HomeFeedRow v-for="t in pendingTasks" :key="t.id" :title="caseNames(t.cases?.filter(needsAnswer) || []) || t.title" category="教学任务"
+              :time="t.deadline" time-label="截止" empty-time="不限时"
               :detail="[t.className, modeName(t.mode), `请完成并提交 · 进度 ${completedCaseCount(t)} / ${taskCaseTotal(t)}`].filter(Boolean).join(' · ')"
               :action="taskHasStarted(t) ? '继续作答' : '去作答'" @activate="openPendingTask(t)">
-              <template #meta>{{ deadlineBadge(t).text }}</template>
+              <template v-if="t.deadline" #meta>{{ deadlineBadge(t).text }}</template>
             </HomeFeedRow>
           </template>
 
           <template v-else-if="teacher && leftTab === 'comments'">
             <p v-if="!pendingComments.length && !messagesByBoard[board.key].length" class="home-empty muted">暂无待点评答卷。</p>
-            <HomeFeedRow v-for="a in pendingComments" :key="a.id" :title="submissionTitle(a)" category="待写评语" tone="purple"
+            <HomeFeedRow v-for="a in pendingComments" :key="a.id" :title="submissionTitle(a)" category="待写评语"
               :time="a.submittedAt" time-label="提交"
               :detail="['请为答卷填写评语', a.realName, a.context, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
               :to="`/learning/submissions/${a.id}?from=comments&focus=write`" action="写评语" />
@@ -499,7 +511,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
               </svg>
               <p class="home-empty-text">{{ teacher ? '暂无学生提交记录' : '暂无提交记录' }}</p>
             </div>
-            <HomeFeedRow v-for="a in recentRows" :key="a.id" :title="submissionTitle(a)" category="答卷提交" tone="blue"
+            <HomeFeedRow v-for="a in recentRows" :key="a.id" :title="submissionTitle(a)" category="答卷提交"
               :detail="[a.context, a.realName, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
               :time="a.submittedAt" time-label="提交" :to="`/learning/submissions/${a.id}?from=home`" action="查看答卷" />
           </template>
@@ -509,7 +521,9 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
           <p v-else-if="noticeFilter === 'unread' && !messagesByBoard[board.key].length" class="home-empty muted">暂无未读提醒</p>
           <HomeFeedRow v-for="m in messagesByBoard[board.key]" :key="m.id" class="home-feed-notice"
             :title="messageSubject(m).title" :category="messageBadge(m)?.text || sources[messageGroup(m)]"
-            :detail="messageSubject(m).detail" :time="m.createdAt" :tone="messageBadge(m)?.tone"
+            :detail="messageSubject(m).detail" :time="m.createdAt || taskOf(m)?.deadline"
+            :time-label="!m.createdAt && taskOf(m)?.deadline ? '截止' : undefined"
+            :empty-time="taskOf(m) && !taskOf(m).deadline ? '不限时' : undefined"
             :unread="isUnread(m)" :action="messageAction(m)" @activate="openMessage(m)">
             <template #meta>
               <span v-if="taskOf(m)" class="home-feed-context">{{ messageContext(m) }}</span>

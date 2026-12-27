@@ -22,17 +22,18 @@ const props = defineProps({
   detail: String,
   time: String,
   timeLabel: String,
-  tone: { type: String, default: 'blue' },
+  emptyTime: { type: String, default: '暂无时间' },
   to: String,
   action: String,
   unread: Boolean
 })
 const displayDate = computed(() => props.time ? formatDate(props.time) : '')
+const completionActions = ['去作答', '继续作答', '写评语', '去裁定', '切割裁定', '去标注', '标为已读']
 defineEmits(['activate'])
 </script>
 
 <template>
-  <div class="home-feed-row" :class="['tone-' + tone, { 'is-unread': unread }]">
+  <div class="home-feed-row" :class="{ 'is-completion': completionActions.includes(action), 'is-unread': unread }">
     <div class="home-feed-content">
       <div class="home-feed-heading">
         <span class="home-feed-category">{{ category }}</span>
@@ -47,6 +48,7 @@ defineEmits(['activate'])
         <span v-if="timeLabel">{{ timeLabel }}</span>
         <time :datetime="time">{{ displayDate }}</time>
       </template>
+      <span v-else>{{ emptyTime }}</span>
     </div>
     <RouterLink v-if="to" :to="to" class="home-feed-action">{{ action }}</RouterLink>
     <button v-else-if="action" type="button" class="home-feed-action" @click="$emit('activate')">{{ action }}</button>
@@ -68,11 +70,7 @@ defineEmits(['activate'])
   padding: 10px 12px;
   border-bottom: 1px solid #e6ebf2;
 }
-.tone-indigo { --feed-ink: #3c4696; --feed-fill: #e8eafe; --feed-outline: #c5c9f1; }
-.tone-green { --feed-ink: #17643f; --feed-fill: #def1e6; --feed-outline: #a8d6ba; }
-.tone-amber { --feed-ink: #805000; --feed-fill: #fff0cb; --feed-outline: #ecd299; }
-.tone-purple { --feed-ink: #6435a0; --feed-fill: #efe4fc; --feed-outline: #d8bfef; }
-.tone-red { --feed-ink: #a03039; --feed-fill: #fbe5e6; --feed-outline: #edbdc1; }
+.home-feed-row.is-completion { --feed-ink: #17643f; --feed-fill: #def1e6; --feed-outline: #a8d6ba; }
 .home-feed-row.is-unread { background: #f2f6fc; }
 .home-feed-content { min-width: 0; }
 .home-feed-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
