@@ -220,7 +220,7 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     expect(notices[0].querySelector('.student-notice-badge').textContent).toBe('科研提交')
     expect(notices[0].querySelector('.student-notice-badge').classList.contains('tone-amber')).toBe(true)
     expect(notices[0].querySelector('.student-notice-context').textContent).toBe('科研任务 #88')
-    expect(notices[0].querySelector('.msg-jump').textContent).toContain('去裁定')
+    expect(notices[0].querySelector('.msg-jump').textContent).toContain('查看进度')
 
     // Rejected ARBITRATION notice gets red tone badge
     expect(notices[1].querySelector('.student-notice-badge').textContent).toBe('裁定退回')
@@ -232,4 +232,30 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     expect(notices[2].querySelector('.student-notice-context').textContent).toBe('2024法学一班 · 综合解构')
     expect(notices[2].querySelector('.student-notice-status').textContent).toContain('截止')
   })
+
+  it.each([
+    [true, '/review/88?docId=9'],
+    [false, '/tasks/88/data']
+  ])('routes review notices based on reviewer membership (%s)', async (assigned, expectedPath) => {
+    auth.user = { id: 2, username: 'teacher1', role: 'user', canCreateTask: true }
+    messagesPayload = {
+      list: [{ id: 21, type: 'SUBMISSION', title: '请进行裁定', taskId: 88, taskDocumentId: 9, isRead: true }]
+    }
+    const defaultAdapter = client.defaults.adapter
+    client.defaults.adapter = async config => {
+      const payloads = {
+        '/tasks/88': { reviewers: assigned ? [{ id: 2 }] : [], documents: [{ id: 9, status: '待裁定' }] },
+        '/reviews/88': { documents: [{ document: { id: 9 } }] }
+      }
+      const payload = payloads[config.url]
+      return payload ? { config, status: 200, headers: {}, data: { code: 200, data: payload } } : defaultAdapter(config)
+    }
+    router.addRoute({ path: '/review/:id', component: { template: '<div />' } })
+    await mountPage('/teaching')
+
+    root.querySelector('.student-notice .msg-jump').click()
+    await flush()
+    expect(router.currentRoute.value.fullPath).toBe(expectedPath)
+  })
+
 })

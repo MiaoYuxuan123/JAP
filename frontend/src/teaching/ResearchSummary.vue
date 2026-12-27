@@ -16,23 +16,19 @@ async function load() {
 onMounted(load)
 </script>
 <template>
-  <div class="research-items">
-    <span v-if="loading" class="muted">正在加载科研任务…</span>
-    <button v-else-if="failed" type="button" @click="load">科研任务加载失败，点击重试</button>
-    <span v-else-if="!items.length" class="muted">暂无待处理的科研标注任务</span>
+    <span v-if="loading" class="research-status muted">正在加载科研任务…</span>
+    <button v-else-if="failed" class="research-status" type="button" @click="load">科研任务加载失败，点击重试</button>
+    <span v-else-if="!items.length" class="research-status muted">暂无待处理的科研标注任务</span>
     <RouterLink v-for="t in items" :key="t.taskId" :to="'/tasks/'+t.taskId+'/data'" class="research-row">
       <div><strong :title="t.taskName">{{ t.taskName }}</strong>
         <small>{{ stageProgressLabel(t.status) }} · {{ t.deadline ? formatTime(t.deadline) + ' 截止' : '长期开放' }}</small>
       </div>
       <span>查看任务</span>
     </RouterLink>
-  </div>
 </template>
 <style scoped>
-.research-items { display:flex; flex:1; flex-direction:column; min-height:48px; justify-content:flex-start }
-.research-items > .muted { margin:auto; font-size:14px }
+.research-status { flex: none; margin: 12px 4px; font-size: 14px; }
 .research-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex:none; min-height:76px; padding:10px 4px; text-decoration:none; color:#203957; border-bottom:1px solid #edf0f4; box-sizing:border-box }
-.research-row:last-child { border-bottom:0 }
 .research-row div { min-width:0 }
 .research-row strong { font-size:15px; display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .research-row small { display:block; margin-top:6px; font-size:13px; color:#566679 }

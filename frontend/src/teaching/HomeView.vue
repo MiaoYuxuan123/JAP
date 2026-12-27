@@ -7,6 +7,7 @@ import ResearchSummary from './ResearchSummary.vue'
 import { isFullScore } from './reportNavigation'
 import { useAuthStore } from '../stores/auth'
 import client from '../api/client'
+import { reviewerCanAccessReview } from '../utils/taskRows'
 import { isTeacher, useRequest, formatTime, messageRoute } from './shared'
 
 import { useNoticesStore, isUnread, messageGroup } from '../stores/notices'
@@ -320,7 +321,30 @@ async function openMessage(m) {
   if (isUnread(m)) {
     await markRead(() => notices.read(m.id))
   }
-  let target = messageRoute(m)
+  let target = m.type === 'SUBMISSION' && m.taskId ? `/tasks/${m.taskId}/data` : messageRoute(m)
+  if (isReviewNotice(m)) {
+    try {
+      const detail = await client.get(`/tasks/${m.taskId}`, { _silentError: true })
+      const isReviewer = [...(detail.reviewers || []), detail.reviewer]
+        .some(user => user?.id != null && String(user.id) === String(auth.user?.id))
+      const doc = detail.documents?.find(row => m.taskDocumentId != null
+        ? String(row.id) === String(m.taskDocumentId)
+        : m.dataId != null && String(row.globalDocId ?? row.id) === String(m.dataId))
+      if (isReviewer && doc) {
+        const segmentation = isSegmentationNotice(m)
+        const path = segmentation ? 'segment-review' : 'review'
+        const review = await client.get(`/${segmentation ? 'segmentation-reviews' : 'reviews'}/${m.taskId}`, { _silentError: true })
+        const entry = review.documents?.find(row => String(row.document?.id) === String(doc.id))
+        const canReview = segmentation
+          ? ['要素切分中', '切分待裁定'].includes(doc.status) && !entry?.finalConfirmed && (entry?.submittedAnnotatorCount > 0 || Boolean(entry?.finalSegmentation))
+          : reviewerCanAccessReview(entry, { annotatorCount: detail.annotators?.length || 0, documentStatus: doc.status })
+        if (canReview) return router.push({ path: `/${path}/${m.taskId}`, query: { docId: doc.id } })
+      }
+      ElMessage.info('该文书当前没有可处理的裁定，已打开任务进度')
+    } catch {
+      ElMessage.warning('暂时无法确认裁定状态，已打开任务进度')
+    }
+  }
   if (!teacher) {
     if (m.type === 'TEACHING_COMMENT' && m.dataId) {
       target = `/learning/submissions/${m.dataId}?focus=comment`
@@ -343,11 +367,19 @@ async function markAllRead(board) {
     if (board === 'teaching') await notices.readAll('home')
   })
 }
+function isSegmentationNotice(m) {
+  return /文本切割/.test(m.title || '')
+}
+function isReviewNotice(m) {
+  return m.type === 'SUBMISSION' && m.taskId && (m.title === '请进行裁定' || isSegmentationNotice(m))
+}
 function messageAction(m) {
+  if (m.type === 'SUBMISSION' && m.taskId) {
+    return isReviewNotice(m) ? (isSegmentationNotice(m) ? '切割裁定' : '去裁定') : '查看进度'
+  }
   if (teacher) {
     if (m.type === 'TEACHING_COMMENT' && m.dataId) return '查看评语'
-    if (m.type === 'SUBMISSION' && m.taskId) return '去裁定'
-    if (m.taskId) return isUnread(m) ? '去处理' : '查看任务'
+    if (m.taskId) return '查看任务'
     return isUnread(m) ? '标为已读' : ''
   }
   const task = taskOf(m)
@@ -358,7 +390,7 @@ function messageAction(m) {
     return taskHasStarted(task) ? '继续作答' : '去作答'
   }
   if (m.taskId && String(m.type || '').startsWith('TEACHING_')) return '查看详情'
-  if (m.taskId) return isUnread(m) ? '去处理' : '查看'
+  if (m.taskId) return '查看任务'
   return isUnread(m) ? '标为已读' : ''
 }
 function refreshInbox() { notices.load() }
@@ -504,6 +536,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
           <button v-if="notices.error" type="button" class="msg-filter-btn" @click="notices.load()">提醒加载失败，重试</button>
           <p v-else-if="noticeFilter === 'unread' && !messagesByBoard[board.key].length" class="home-empty muted">暂无未读提醒</p>
           <article v-for="m in messagesByBoard[board.key]" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
+            <div class="todo-notice-content">
             <div class="student-notice-top">
               <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
               <span class="notice-source" :class="messageGroup(m)">{{ sources[messageGroup(m)] }}</span>
@@ -521,8 +554,13 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
                 <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
                 <span v-else-if="m.taskId" class="student-notice-context">科研任务 #{{ m.taskId }}</span>
               </span>
-              <button v-if="isUnread(m)" class="read-one" type="button" @click="markRead(() => notices.readOne(m.id))">标为已读</button>
-              <button v-if="messageAction(m) && messageAction(m) !== '标为已读'" type="button" class="msg-jump" @click="openMessage(m)">{{ messageAction(m) }}<span aria-hidden="true">→</span></button>
+            </div>
+            </div>
+            <div class="todo-notice-actions">
+              <button v-if="isUnread(m) && (!messageAction(m) || messageAction(m) === '标为已读')" class="home-all-link" type="button"
+                @click="markRead(() => notices.readOne(m.id))">标为已读</button>
+              <button v-else-if="messageAction(m)" class="home-all-link msg-jump" type="button"
+                @click="openMessage(m)">{{ messageAction(m) }}</button>
             </div>
           </article>
         </div>
@@ -1658,7 +1696,35 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   .board-heading-actions { flex-wrap:wrap }
 }
 
-.todo-board .student-notice { flex: none; border-bottom: 1px solid #edf0f4; }
+.home-page .todo-board .student-notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  flex: none;
+  min-height: 76px;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid #edf0f4;
+}
+.todo-notice-content { min-width: 0; }
+.todo-notice-actions { display: flex; justify-content: flex-end; }
+.home-page .todo-notice-actions .home-all-link {
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--home-border);
+  border-radius: var(--g-radius-control);
+  background: white;
+  color: var(--home-accent);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.home-page .todo-notice-actions .home-all-link:hover { background: #f1f6ff; }
+.todo-notice-content .student-notice-top strong { font-size: 15px; font-weight: 600; }
+.todo-notice-content .student-notice-copy { margin: 4px 0 0; }
+.todo-notice-content .student-notice-foot { margin: 2px 0 0; }
+
 .student-home { flex: 1; min-height: 0; overflow: hidden; }
 .student-home .teaching-two {
   flex: 1;
