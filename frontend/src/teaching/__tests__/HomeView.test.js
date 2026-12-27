@@ -247,7 +247,9 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
 
   it.each([
     ['SUBMISSION', '请进行裁定', '待裁定', true, '去裁定', '/review/88?docId=9'],
-    ['SUBMISSION', '请进行裁定', '待裁定', false, '去裁定', '/tasks/88/data'],
+    ['SUBMISSION', '请进行裁定', '待裁定', false, '查看进度', '/tasks/88/data'],
+    ['ARBITRATION', '文本切割已统一', '待裁定', false, '查看进度', '/tasks/88/data'],
+    ['ARBITRATION', '文本切割已统一', '待裁定', true, '去裁定', '/review/88?docId=9'],
     ['ARBITRATION', '文本切割已统一', '标注中', true, '去标注', '/annotate/88/9']
   ])('routes %s notices for %s (%s, assigned %s)', async (type, title, status, assigned, action, expectedPath) => {
     auth.user = { id: 2, username: 'teacher1', role: 'user', canCreateTask: true }
@@ -268,7 +270,8 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     await mountPage('/teaching')
 
     const notice = root.querySelector('.home-feed-notice')
-    expect(notice.classList.contains('is-completion')).toBe(true)
+    expect(notice.classList.contains('is-completion')).toBe(action !== '查看进度')
+    expect(notice.querySelector('.home-feed-category').textContent).toBe(status)
     expect(notice.querySelector('.home-feed-date').textContent).toBe('暂无时间')
     const button = notice.querySelector('.home-feed-action')
     expect(button.textContent).toBe(action)

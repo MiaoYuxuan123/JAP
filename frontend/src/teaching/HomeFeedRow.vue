@@ -58,9 +58,9 @@ defineEmits(['activate'])
 <style scoped>
 .home-feed-row {
   display: grid;
+  --feed-action: #1a73e8;
   --feed-ink: #18559b;
   --feed-fill: #e3efff;
-  --feed-outline: #b6d1f6;
   grid-template-columns: minmax(0, 1fr) 126px 96px;
   align-items: center;
   gap: 12px;
@@ -70,7 +70,7 @@ defineEmits(['activate'])
   padding: 10px 12px;
   border-bottom: 1px solid #e6ebf2;
 }
-.home-feed-row.is-completion { --feed-ink: #17643f; --feed-fill: #def1e6; --feed-outline: #a8d6ba; }
+.home-feed-row.is-completion { --feed-action: #1e8e3e; --feed-ink: #17643f; --feed-fill: #def1e6; }
 .home-feed-row.is-unread { background: #f2f6fc; }
 .home-feed-content { min-width: 0; }
 .home-feed-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -122,16 +122,16 @@ defineEmits(['activate'])
   box-sizing: border-box;
   width: 100%;
   height: 34px;
-  border: 1px solid var(--feed-outline);
+  border: 1px solid var(--feed-action);
   border-radius: 0;
-  background: var(--feed-fill);
-  color: var(--feed-ink);
+  background: var(--feed-action);
+  color: #fff;
   text-decoration: none;
   font: 500 13px/1 system-ui, sans-serif;
   white-space: nowrap;
   cursor: pointer;
 }
-.home-feed-action:hover { border-color: currentColor; }
+.home-feed-action:hover { filter: brightness(0.92); }
 @media (max-width: 620px) {
   .home-feed-row { grid-template-columns: minmax(0, 1fr) 96px; gap: 6px 10px; }
   .home-feed-content { grid-column: 1 / -1; }

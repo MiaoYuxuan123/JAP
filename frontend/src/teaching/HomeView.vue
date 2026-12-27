@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Bell, BookOpen, CheckCircle2, ClipboardList, Users, ChartNoAxesColumn } from 'lucide-vue-next'
@@ -8,7 +8,7 @@ import ResearchSummary from './ResearchSummary.vue'
 import { isFullScore } from './reportNavigation'
 import { useAuthStore } from '../stores/auth'
 import client from '../api/client'
-import { canParticipantAnnotateDoc, reviewerCanAccessReview } from '../utils/taskRows'
+import { canParticipantAnnotateDoc, normalizeDocStatus, reviewerCanAccessReview } from '../utils/taskRows'
 import { isTeacher, useRequest, messageRoute } from './shared'
 
 import { useNoticesStore, isUnread, messageGroup } from '../stores/notices'
@@ -174,8 +174,8 @@ const messageBadges = {
 const statusTones = { danger: 'red', warn: 'amber', info: 'blue', neutral: 'neutral', green: 'green' }
 const caseNames = list => list.map(c => c.title).filter(Boolean).join('、')
 function messageBadge(m) {
-  if (isAnnotationNotice(m)) return { text: '待标注' }
-  if (isReviewNotice(m)) return { text: '待裁定' }
+  const state = researchStates.value[m.id]
+  if (state?.stage) return { text: state.stage }
   const type = String(m.type || '')
   if (messageBadges[type]) return messageBadges[type]
   const title = String(m.title || '')
@@ -316,35 +316,11 @@ async function openMessage(m) {
   if (isUnread(m)) {
     await markRead(() => notices.read(m.id))
   }
-  const annotation = isAnnotationNotice(m)
-  let target = (m.type === 'SUBMISSION' || annotation) && m.taskId ? `/tasks/${m.taskId}/data` : messageRoute(m)
-  if (isReviewNotice(m) || annotation) {
-    try {
-      const detail = await client.get(`/tasks/${m.taskId}`, { _silentError: true })
-      const userId = auth.user?.id
-      const participants = annotation ? detail.annotators || [] : [...(detail.reviewers || []), detail.reviewer]
-      const isParticipant = participants.some(user => user?.id != null && String(user.id) === String(userId))
-      const doc = detail.documents?.find(row => m.taskDocumentId != null
-        ? String(row.id) === String(m.taskDocumentId)
-        : m.dataId != null && String(row.globalDocId ?? row.id) === String(m.dataId))
-      if (isParticipant && doc) {
-        const segmentation = !annotation && isSegmentationNotice(m)
-        const path = segmentation ? 'segment-review' : 'review'
-        const review = await client.get(`/${segmentation ? 'segmentation-reviews' : 'reviews'}/${m.taskId}`, { _silentError: true })
-        const entry = review.documents?.find(row => String(row.document?.id) === String(doc.id))
-        const annotatorCount = detail.annotators?.length || 0
-        if (annotation && canParticipantAnnotateDoc(entry, {
-          isAnnotator: true, userId, annotatorCount, documentStatus: doc.status
-        })) return router.push(`/annotate/${m.taskId}/${doc.id}`)
-        const canReview = !annotation && (segmentation
-          ? ['要素切分中', '切分待裁定'].includes(doc.status) && !entry?.finalConfirmed && (entry?.submittedAnnotatorCount > 0 || Boolean(entry?.finalSegmentation))
-          : reviewerCanAccessReview(entry, { annotatorCount, documentStatus: doc.status }))
-        if (canReview) return router.push({ path: `/${path}/${m.taskId}`, query: { docId: doc.id } })
-      }
-      ElMessage.info(annotation ? '该文书当前无法继续标注，已打开任务进度' : '该文书当前没有可处理的裁定，已打开任务进度')
-    } catch {
-      ElMessage.warning(annotation ? '暂时无法确认标注状态，已打开任务进度' : '暂时无法确认裁定状态，已打开任务进度')
-    }
+  let target = m.type === 'SUBMISSION' && m.taskId ? `/tasks/${m.taskId}/data` : messageRoute(m)
+  if (hasResearchDocument(m)) {
+    const state = await resolveResearchNotice(m)
+    researchStates.value = { ...researchStates.value, [m.id]: state }
+    return router.push(state.to || `/tasks/${m.taskId}/data`)
   }
   if (!teacher) {
     if (m.type === 'TEACHING_COMMENT' && m.dataId) {
@@ -368,20 +344,76 @@ async function markAllRead(board) {
     if (board === 'teaching') await notices.readAll('home')
   })
 }
-function isSegmentationNotice(m) {
-  return /文本切割/.test(m.title || '')
-}
-function isReviewNotice(m) {
-  return m.type === 'SUBMISSION' && m.taskId && (m.title === '请进行裁定' || isSegmentationNotice(m))
-}
-function isAnnotationNotice(m) {
-  return m.type === 'ARBITRATION' && m.taskId && m.title === '文本切割已统一'
-}
-function messageAction(m) {
-  if (isAnnotationNotice(m)) return '去标注'
-  if (m.type === 'SUBMISSION' && m.taskId) {
-    return isReviewNotice(m) ? (isSegmentationNotice(m) ? '切割裁定' : '去裁定') : '查看进度'
+const researchStates = ref({})
+const researchNotices = computed(() => notices.threads.flatMap(thread => thread.messages))
+const hasResearchDocument = m => messageGroup(m) === 'research' &&
+  m.taskId && (m.taskDocumentId != null || m.dataId != null)
+
+async function resolveResearchNotice(m, get = url => client.get(url, { _silentError: true })) {
+  try {
+    const detail = await get(`/tasks/${m.taskId}`)
+    const doc = detail.documents?.find(row => m.taskDocumentId != null
+      ? String(row.id) === String(m.taskDocumentId)
+      : String(row.globalDocId ?? row.id) === String(m.dataId))
+    if (!doc) return {}
+    const stage = normalizeDocStatus(doc.status)
+    const userId = auth.user?.id
+    const assigned = users => users.some(user => user?.id != null && String(user.id) === String(userId))
+    const annotators = detail.annotators || []
+    const canReview = assigned([...(detail.reviewers || []), detail.reviewer])
+    const options = { annotatorCount: annotators.length, documentStatus: stage, userId }
+    const state = { stage, deadline: detail.summary?.deadline }
+    if (stage === '待裁定' && canReview) {
+      const review = await get(`/reviews/${m.taskId}`)
+      const entry = review.documents?.find(row => String(row.document?.id) === String(doc.id))
+      if (reviewerCanAccessReview(entry, options)) {
+        return { ...state, action: '去裁定', to: `/review/${m.taskId}?docId=${doc.id}` }
+      }
+    }
+    if (stage === '切分待裁定' && canReview && detail.summary?.workflowVersion >= 2) {
+      const review = await get(`/segmentation-reviews/${m.taskId}`)
+      const entry = review.documents?.find(row => String(row.document?.id) === String(doc.id))
+      if (entry && !entry.finalConfirmed) {
+        return { ...state, action: '切割裁定', to: `/segment-review/${m.taskId}?docId=${doc.id}` }
+      }
+    }
+    if (stage === '标注中' && assigned(annotators)) {
+      const review = await get(`/reviews/${m.taskId}`)
+      const entry = review.documents?.find(row => String(row.document?.id) === String(doc.id))
+      if (canParticipantAnnotateDoc(entry, { ...options, isAnnotator: true })) {
+        return { ...state, action: '去标注', to: `/annotate/${m.taskId}/${doc.id}` }
+      }
+    }
+    return state
+  } catch {
+    return {}
   }
+}
+
+watch(researchNotices, async (messages, _, onCleanup) => {
+  let active = true
+  onCleanup(() => { active = false })
+  const requests = new Map()
+  const get = url => {
+    if (!requests.has(url)) requests.set(url, client.get(url, { _silentError: true }))
+    return requests.get(url)
+  }
+  const entries = await Promise.all(messages.filter(hasResearchDocument)
+    .map(async m => [m.id, await resolveResearchNotice(m, get)]))
+  if (active) researchStates.value = Object.fromEntries(entries)
+}, { immediate: true })
+
+function researchDescription(m) {
+  const state = researchStates.value[m.id]
+  if (state?.stage === '待裁定' || state?.stage === '切分待裁定') {
+    return state.action ? '文书待裁定，请进入工作台处理' : '文书待裁定，等待裁定者处理'
+  }
+  return state?.stage ? `当前阶段：${state.stage}` : messageSubject(m).detail
+}
+
+function messageAction(m) {
+  if (hasResearchDocument(m)) return researchStates.value[m.id]?.action || '查看进度'
+  if (m.type === 'SUBMISSION' && m.taskId) return '查看进度'
   if (teacher) {
     if (m.type === 'TEACHING_COMMENT' && m.dataId) return '查看评语'
     if (m.taskId) return '查看任务'
@@ -521,8 +553,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
           <p v-else-if="noticeFilter === 'unread' && !messagesByBoard[board.key].length" class="home-empty muted">暂无未读提醒</p>
           <HomeFeedRow v-for="m in messagesByBoard[board.key]" :key="m.id" class="home-feed-notice"
             :title="messageSubject(m).title" :category="messageBadge(m)?.text || sources[messageGroup(m)]"
-            :detail="messageSubject(m).detail" :time="m.createdAt || taskOf(m)?.deadline"
-            :time-label="!m.createdAt && taskOf(m)?.deadline ? '截止' : undefined"
+            :detail="researchDescription(m)" :time="m.createdAt || taskOf(m)?.deadline || researchStates[m.id]?.deadline"
+            :time-label="!m.createdAt && (taskOf(m)?.deadline || researchStates[m.id]?.deadline) ? '截止' : undefined"
             :empty-time="taskOf(m) && !taskOf(m).deadline ? '不限时' : undefined"
             :unread="isUnread(m)" :action="messageAction(m)" @activate="openMessage(m)">
             <template #meta>
