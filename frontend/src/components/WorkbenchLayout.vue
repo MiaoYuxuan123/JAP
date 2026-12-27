@@ -24,6 +24,9 @@ const FONT_OPTIONS = [
   { value: '黑体', label: '黑体', family: "'Microsoft YaHei', sans-serif" },
   { value: '宋体', label: '宋体', family: "SimSun, 'Songti SC', serif" }
 ]
+const readingFont = computed(() =>
+  workspaceSizes.font === '宋体' ? FONT_OPTIONS[1].family : FONT_OPTIONS[0].family
+)
 const sizePercent = computed(() => Math.round(((workspaceSizes.size - 14) / (26 - 14)) * 100))
 function stepSize(delta) {
   workspaceSizes.size = Math.max(14, Math.min(26, Number(workspaceSizes.size || 17) + delta))
@@ -203,7 +206,7 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
 <template>
   <div class="editor-layout material-workbench" :style="{
     '--reading-size': workspaceSizes.size + 'px',
-    '--reading-font': workspaceSizes.font === '宋体' ? 'SimSun, serif' : 'Microsoft YaHei, sans-serif'
+    '--reading-font': readingFont
   }">
     <div class="reading-toolbar">
       <span v-for="item in legend" :key="item.code" class="legend-key" :style="annotationStyle(item.code,legend)" :class="tagTone(item.code)" :title="item.code+' · '+item.name">
@@ -275,7 +278,7 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
               <div class="lo-section-label">阅读排版</div>
 
               <div class="lo-row">
-                <span class="lo-field-label">字体</span>
+                <span class="lo-field-label">正文字体</span>
                 <div class="lo-segmented" role="group" aria-label="正文字体">
                   <button
                     v-for="opt in FONT_OPTIONS"
@@ -283,7 +286,7 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
                     type="button"
                     class="lo-seg-btn"
                     :class="{ active: workspaceSizes.font === opt.value }"
-                    :style="{ fontFamily: opt.family }"
+                    :style="{ '--opt-font': opt.family }"
                     :aria-pressed="workspaceSizes.font === opt.value"
                     @click="workspaceSizes.font = opt.value"
                   >
@@ -294,7 +297,7 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
 
               <div class="lo-size-block">
                 <div class="lo-row">
-                  <span class="lo-field-label">字号</span>
+                  <span class="lo-field-label">正文字号</span>
                   <span class="lo-size-badge">{{ workspaceSizes.size }} px</span>
                 </div>
                 <div class="lo-slider-row">
@@ -392,7 +395,7 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
 .lo-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .lo-field-label{font-size:13px;font-weight:500;color:#2f4056}
 .lo-segmented{display:inline-grid;grid-template-columns:repeat(2,1fr);padding:2px;border:1px solid #d6dfeb;border-radius:5px;background:#f3f6fa;gap:2px}
-.lo-seg-btn{min-width:58px;height:28px;padding:0 10px;border:1px solid transparent;border-radius:4px;background:transparent;color:#4b5e77;font-size:13px;font-weight:500;cursor:pointer;transition:background .14s ease,color .14s ease,box-shadow .14s ease,border-color .14s ease}
+.lo-seg-btn{min-width:58px;height:28px;padding:0 10px;border:1px solid transparent;border-radius:4px;background:transparent;color:#4b5e77;font-family:var(--opt-font,var(--g-font,inherit)) !important;font-size:13px;font-weight:500;cursor:pointer;transition:background .14s ease,color .14s ease,box-shadow .14s ease,border-color .14s ease}
 .lo-seg-btn:hover:not(.active){color:#1b2a3d}
 .lo-seg-btn.active{background:#ffffff;color:#1555aa;font-weight:600;border-color:#cfe0f7;box-shadow:0 1px 2px rgba(15,23,42,.06)}
 
