@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Bell, BookOpen, CheckCircle2, ClipboardList, Users, ChartNoAxesColumn } from 'lucide-vue-next'
+import HomeFeedRow from './HomeFeedRow.vue'
 import ResearchSummary from './ResearchSummary.vue'
 import { isFullScore } from './reportNavigation'
 import { useAuthStore } from '../stores/auth'
@@ -99,7 +100,6 @@ const topErrorBars = computed(() => {
 const needsAnswer = c => c.status !== '已完成' && !isFullScore(c.score)
 const taskCaseTotal = t => (t.cases || []).length || 1
 const completedCaseCount = t => (t.cases || []).filter(c => !needsAnswer(c)).length
-const taskProgressPct = t => Math.round(Math.min(1, completedCaseCount(t) / taskCaseTotal(t)) * 100)
 const deadlineState = t => taskState(t, teacher ? 'teacher' : 'student')
 const taskIsDone = t => t.status === '已完成'
 const taskHasStarted = t => Boolean(t.latest || completedCaseCount(t) > 0)
@@ -235,10 +235,6 @@ function messageStatus(m) {
   const chip = teacher ? deadlineBadge(task) : messageStatusChip(m)
   return chip ? { text: chip.text, tone: statusTones[chip.tone] || 'neutral' } : null
 }
-function hasMessageFoot(m) {
-  return Boolean(isUnread(m) || taskOf(m) || m.taskId || messageAction(m))
-}
-
 const noticeFilter = ref('all')
 const boardSource = source => source === 'research' ? 'research' : 'teaching'
 const unreadFor = board => notices.unreadCounts[board] + (board === 'teaching' ? notices.unreadCounts.home : 0)
@@ -317,6 +313,7 @@ async function joinClass() {
 }
 
 async function openMessage(m) {
+  if (messageAction(m) === '标为已读') return markRead(() => notices.readOne(m.id))
   const task = taskOf(m)
   if (isUnread(m)) {
     await markRead(() => notices.read(m.id))
@@ -460,12 +457,12 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
         <div class="teaching-heading">
           <h2>{{ board.key === 'teaching' && leftTab === 'recent' ? recentTitle : board.title }}</h2>
           <div class="board-heading-actions">
-            <button v-if="board.key === 'teaching'" type="button" class="msg-filter-btn" @click="leftTab = leftTab === 'recent' ? (teacher ? 'comments' : 'todo') : 'recent'">
+            <button v-if="board.key === 'teaching'" type="button" class="home-board-action" @click="leftTab = leftTab === 'recent' ? (teacher ? 'comments' : 'todo') : 'recent'">
               {{ leftTab === 'recent' ? '返回待办' : recentTitle }}
             </button>
-            <button v-if="unreadFor(board.key)" type="button" class="student-readall" :disabled="reading"
+            <button v-if="unreadFor(board.key)" type="button" class="home-board-action" :disabled="reading"
               @click="markAllRead(board.key)">本类全部已读</button>
-            <RouterLink :to="board.link" class="home-all-link">{{ board.action }} →</RouterLink>
+            <RouterLink :to="board.link" class="home-board-action">{{ board.action }} →</RouterLink>
           </div>
         </div>
         <div class="panel-scroll" :key="board.key === 'research' ? board.key : leftTab">
@@ -483,36 +480,18 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
               <p class="home-empty-text">{{ hasClasses ? '暂无待完成的教学任务' : '加入班级后可查看教学任务' }}</p>
               <RouterLink to="/learning/cases" class="home-empty-cta">前往案例库自选练习 <span aria-hidden="true">→</span></RouterLink>
             </div>
-            <article v-for="t in pendingTasks" :key="t.id" class="student-task-row">
-              <div class="student-task-main">
-                <div class="student-task-head">
-                  <h3 class="student-task-title" :title="t.title">{{ t.title }}</h3>
-                  <span class="due-pill" :class="deadlineBadge(t).tone">{{ deadlineBadge(t).text }}</span>
-                </div>
-                <div class="student-task-meta">
-                  <span class="student-task-context">{{ t.className }} · {{ modeName(t.mode) }}</span>
-                  <span class="student-progress">
-                    <span class="student-progress-track" aria-hidden="true">
-                      <i class="student-progress-fill" :style="{ width: `${taskProgressPct(t)}%` }" />
-                    </span>
-                    <span class="student-progress-text">{{ completedCaseCount(t) }} / {{ taskCaseTotal(t) }}</span>
-                  </span>
-                </div>
-              </div>
-              <button type="button" class="home-row-cta student-row-cta" @click="openPendingTask(t)">
-                {{ taskHasStarted(t) ? '继续作答' : '去作答' }}
-              </button>
-            </article>
+            <HomeFeedRow v-for="t in pendingTasks" :key="t.id" :title="t.title" category="教学任务"
+              :detail="[t.className, modeName(t.mode), `进度 ${completedCaseCount(t)} / ${taskCaseTotal(t)}`].filter(Boolean).join(' · ')"
+              :action="taskHasStarted(t) ? '继续作答' : '去作答'" @activate="openPendingTask(t)">
+              <template #meta>{{ deadlineBadge(t).text }}</template>
+            </HomeFeedRow>
           </template>
 
           <template v-else-if="teacher && leftTab === 'comments'">
             <p v-if="!pendingComments.length && !messagesByBoard[board.key].length" class="home-empty muted">暂无待点评答卷。</p>
-            <div v-for="a in pendingComments" :key="a.id" class="teaching-row comment-row">
-              <div><RouterLink :to="`/learning/submissions/${a.id}?from=comments`">{{ a.title }} · {{ a.realName }}</RouterLink>
-                <p class="muted">{{ a.context }} · V{{ a.version }} · {{ a.totalScore }} 分</p>
-              </div>
-              <RouterLink class="home-all-link" :to="`/learning/submissions/${a.id}?from=comments&focus=write`">写评语</RouterLink>
-            </div>
+            <HomeFeedRow v-for="a in pendingComments" :key="a.id" :title="a.title" category="待写评语"
+              :detail="[a.realName, a.context, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
+              :to="`/learning/submissions/${a.id}?from=comments&focus=write`" action="写评语" />
           </template>
           <template v-else>
             <div v-if="!recentRows.length" class="home-empty">
@@ -522,47 +501,24 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
               </svg>
               <p class="home-empty-text">{{ teacher ? '暂无学生提交记录' : '暂无提交记录' }}</p>
             </div>
-            <article v-for="a in recentRows" :key="a.id" class="student-recent-row">
-              <div class="student-recent-main">
-                <RouterLink :to="'/learning/submissions/' + a.id + '?from=home'" class="student-recent-title">{{ a.title }}</RouterLink>
-                <p v-if="a.context" class="student-recent-meta">{{ a.context }}</p>
-                <p class="student-recent-meta">{{ a.realName || (teacher ? '学生' : '我的作答') }} · V{{ a.version }} · {{ formatTime(a.submittedAt) }}</p>
-              </div>
-              <strong class="student-recent-score">{{ a.totalScore }} 分</strong>
-            </article>
+            <HomeFeedRow v-for="a in recentRows" :key="a.id" :title="a.title" category="答卷提交"
+              :detail="[a.context, a.realName, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
+              :time="formatTime(a.submittedAt)" :to="`/learning/submissions/${a.id}?from=home`" action="查看答卷" />
           </template>
           </template>
           <p v-if="readError" class="teaching-error" role="alert">{{ readError }}</p>
           <button v-if="notices.error" type="button" class="msg-filter-btn" @click="notices.load()">提醒加载失败，重试</button>
           <p v-else-if="noticeFilter === 'unread' && !messagesByBoard[board.key].length" class="home-empty muted">暂无未读提醒</p>
-          <article v-for="m in messagesByBoard[board.key]" :key="m.id" class="student-notice" :class="{ unread: isUnread(m) }">
-            <div class="todo-notice-content">
-            <div class="student-notice-top">
-              <span v-if="isUnread(m)" class="student-notice-dot" aria-label="未读" />
-              <span class="notice-source" :class="messageGroup(m)">{{ sources[messageGroup(m)] }}</span>
-              <span v-if="messageBadge(m)" class="student-notice-badge" :class="`tone-${messageBadge(m).tone}`">{{ messageBadge(m).text }}</span>
-              <strong :title="messageTitle(m)">{{ messageTitle(m) }}</strong>
-              <time>{{ formatCompactTime(m.createdAt) }}</time>
-            </div>
-            <p class="student-notice-copy" :title="messageSummaryText(m)"><span class="student-notice-copy-head">{{ messageSummary(m).head }}</span><span v-if="messageSummary(m).tail" class="student-notice-copy-tail">{{ messageSummary(m).tail }}</span></p>
-            <div v-if="hasMessageFoot(m)" class="student-notice-foot">
-              <span class="student-notice-meta">
-                <template v-if="taskOf(m)">
-                  <span class="student-notice-context">{{ messageContext(m) }}</span>
-                  <span v-if="messageStatus(m)" class="student-notice-status" :class="`tone-${messageStatus(m).tone}`">{{ messageStatus(m).text }}</span>
-                </template>
-                <span v-else-if="m.taskId && String(m.type || '').startsWith('TEACHING_')" class="student-notice-context">关联任务 #{{ m.taskId }}</span>
-                <span v-else-if="m.taskId" class="student-notice-context">科研任务 #{{ m.taskId }}</span>
-              </span>
-            </div>
-            </div>
-            <div class="todo-notice-actions">
-              <button v-if="isUnread(m) && (!messageAction(m) || messageAction(m) === '标为已读')" class="home-all-link" type="button"
-                @click="markRead(() => notices.readOne(m.id))">标为已读</button>
-              <button v-else-if="messageAction(m)" class="home-all-link msg-jump" type="button"
-                @click="openMessage(m)">{{ messageAction(m) }}</button>
-            </div>
-          </article>
+          <HomeFeedRow v-for="m in messagesByBoard[board.key]" :key="m.id" class="home-feed-notice"
+            :title="messageTitle(m)" :category="messageBadge(m)?.text || sources[messageGroup(m)]"
+            :detail="messageSummaryText(m)" :time="formatCompactTime(m.createdAt)"
+            :unread="isUnread(m)" :action="messageAction(m)" @activate="openMessage(m)">
+            <template #meta>
+              <span v-if="taskOf(m)" class="home-feed-context">{{ messageContext(m) }}</span>
+              <span v-else-if="m.taskId" class="home-feed-context">{{ sources[messageGroup(m)] }} #{{ m.taskId }}</span>
+              <span v-if="messageStatus(m)" class="home-feed-status">{{ messageStatus(m).text }}</span>
+            </template>
+          </HomeFeedRow>
         </div>
       </section>
 
@@ -1658,7 +1614,6 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 .home-page .recent-board .student-task-row,
 .home-page .recent-board .student-recent-row,
 .home-page .recent-board .comment-row { flex:none; padding:10px 4px; min-height:76px; border:0; border-radius:0; border-bottom:1px solid #edf0f4; box-sizing:border-box }
-.home-page .recent-board .panel-scroll > :last-child { border-bottom:0 }
 .home-page .research-board > .panel-scroll { min-height:0 }
 .home-page .message-board { grid-column:1 / -1; scroll-margin-top:16px }
 .home-page .message-scroll-wrap { max-height: min(60vh,620px); flex:auto }
@@ -1696,35 +1651,6 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   .board-heading-actions { flex-wrap:wrap }
 }
 
-.home-page .todo-board .student-notice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  flex: none;
-  min-height: 76px;
-  gap: 12px;
-  padding: 10px 4px;
-  border-bottom: 1px solid #edf0f4;
-}
-.todo-notice-content { min-width: 0; }
-.todo-notice-actions { display: flex; justify-content: flex-end; }
-.home-page .todo-notice-actions .home-all-link {
-  margin: 0;
-  padding: 6px 12px;
-  border: 1px solid var(--home-border);
-  border-radius: var(--g-radius-control);
-  background: white;
-  color: var(--home-accent);
-  font: inherit;
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.home-page .todo-notice-actions .home-all-link:hover { background: #f1f6ff; }
-.todo-notice-content .student-notice-top strong { font-size: 15px; font-weight: 600; }
-.todo-notice-content .student-notice-copy { margin: 4px 0 0; }
-.todo-notice-content .student-notice-foot { margin: 2px 0 0; }
-
 .student-home { flex: 1; min-height: 0; overflow: hidden; }
 .student-home .teaching-two {
   flex: 1;
@@ -1741,4 +1667,25 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   .student-home .teaching-two { min-height: 0; }
   .student-home .teaching-two > .todo-board { padding-bottom: 8px; }
 }
+
+.todo-board .panel-scroll { scrollbar-gutter: stable; }
+.home-feed-context { overflow: hidden; text-overflow: ellipsis; }
+.home-feed-status { flex: none; }
+.home-board-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid #cdd9ea;
+  border-radius: 0;
+  background: #fff;
+  color: #0856bd;
+  text-decoration: none;
+  font: 500 13px/1 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.home-board-action:hover { background: #edf3fe; }
 </style>

@@ -161,8 +161,16 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
 
     const todoKpi = root.querySelector('.student-kpi.kpi-todo')
     const unreadKpi = root.querySelector('.student-kpi.kpi-unread')
-    expect(root.querySelector('.research-board a[href="/tasks/11/data"]').textContent).toContain('争点标注')
+    expect(root.querySelector('.research-board a[href="/tasks/11/data"]').textContent).toBe('查看任务')
     expect(root.querySelector('.recent-board a[href="/learning/tasks"]').textContent).toContain('教学任务')
+    const researchRow = root.querySelector('.research-board .home-feed-row')
+    expect(researchRow.querySelector('.home-feed-title').textContent).toBe('争点标注')
+    const teachingRow = root.querySelector('.recent-board .home-feed-row')
+    for (const row of [researchRow, teachingRow]) {
+      expect(row.querySelector('.home-feed-title')).not.toBeNull()
+      expect(row.querySelector('.home-feed-category')).not.toBeNull()
+      expect(row.querySelector('.home-feed-action')).not.toBeNull()
+    }
     expect(todoKpi).not.toBeNull()
     expect(todoKpi.classList.contains('is-active')).toBe(false)
     expect(unreadKpi.classList.contains('is-active')).toBe(false)
@@ -210,27 +218,25 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
 
     await mountPage('/teaching')
 
-    const notices = [...root.querySelectorAll('.student-notice')]
+    const notices = [...root.querySelectorAll('.home-feed-notice')]
     expect(notices).toHaveLength(3)
-    expect(root.querySelectorAll('.research-board > .panel-scroll > .student-notice')).toHaveLength(2)
-    expect(root.querySelectorAll('.recent-board > .panel-scroll > .student-notice')).toHaveLength(1)
+    expect(root.querySelectorAll('.research-board > .panel-scroll > .home-feed-notice')).toHaveLength(2)
+    expect(root.querySelectorAll('.recent-board > .panel-scroll > .home-feed-notice')).toHaveLength(1)
     expect(root.querySelector('.message-board')).toBeNull()
 
     // Unread SUBMISSION notice comes first
-    expect(notices[0].querySelector('.student-notice-badge').textContent).toBe('科研提交')
-    expect(notices[0].querySelector('.student-notice-badge').classList.contains('tone-amber')).toBe(true)
-    expect(notices[0].querySelector('.student-notice-context').textContent).toBe('科研任务 #88')
-    expect(notices[0].querySelector('.msg-jump').textContent).toContain('查看进度')
+    expect(notices[0].querySelector('.home-feed-category').textContent).toBe('科研提交')
+    expect(notices[0].querySelector('.home-feed-context').textContent).toBe('科研任务 #88')
+    expect(notices[0].querySelector('.home-feed-action').textContent).toContain('查看进度')
 
-    // Rejected ARBITRATION notice gets red tone badge
-    expect(notices[1].querySelector('.student-notice-badge').textContent).toBe('裁定退回')
-    expect(notices[1].querySelector('.student-notice-badge').classList.contains('tone-red')).toBe(true)
+    // Rejected ARBITRATION notice has its own category
+    expect(notices[1].querySelector('.home-feed-category').textContent).toBe('裁定退回')
 
     // TEACHING_TASK strips redundant prefix and shows class/mode context + deadline status
-    expect(notices[2].querySelector('.student-notice-badge').textContent).toBe('新任务')
-    expect(notices[2].querySelector('.student-notice-top strong').textContent).toBe('第一周劳务合同实训')
-    expect(notices[2].querySelector('.student-notice-context').textContent).toBe('2024法学一班 · 综合解构')
-    expect(notices[2].querySelector('.student-notice-status').textContent).toContain('截止')
+    expect(notices[2].querySelector('.home-feed-category').textContent).toBe('新任务')
+    expect(notices[2].querySelector('.home-feed-title').textContent).toBe('第一周劳务合同实训')
+    expect(notices[2].querySelector('.home-feed-context').textContent).toBe('2024法学一班 · 综合解构')
+    expect(notices[2].querySelector('.home-feed-status').textContent).toContain('截止')
   })
 
   it.each([
@@ -253,7 +259,7 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     router.addRoute({ path: '/review/:id', component: { template: '<div />' } })
     await mountPage('/teaching')
 
-    root.querySelector('.student-notice .msg-jump').click()
+    root.querySelector('.home-feed-notice .home-feed-action').click()
     await flush()
     expect(router.currentRoute.value.fullPath).toBe(expectedPath)
   })
