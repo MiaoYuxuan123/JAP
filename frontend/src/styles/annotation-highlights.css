@@ -9,14 +9,16 @@
 .source-text.legal-paper-body .annotation-mark {
   display: inline-block;
   box-sizing: border-box;
-  width: 2.3em;
-  min-width: 2.3em;
+  width: 4em;
+  min-width: 4em;
   height: auto !important;
   padding: 0 7px !important;
   margin: 0 4px 0 2px !important;
   font: 700 0.72em/2.71 var(--font-body, sans-serif) !important;
+  font-variant-numeric: tabular-nums;
   text-align: center;
   vertical-align: baseline;
+  white-space: nowrap;
 }
 
 .review-body.annotation-review {
