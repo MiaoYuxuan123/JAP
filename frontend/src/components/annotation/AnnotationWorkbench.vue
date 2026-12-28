@@ -62,7 +62,8 @@ function select(id) {
   emit('select',id)
 }
 onMounted(() => { if (props.initialSelection) select(props.initialSelection) })
-watch(()=>props.initialSelection, id => select(id || ''))
+// Apply selection after a simultaneous model reset (e.g. revealing a missed proposition).
+watch(()=>props.initialSelection, id => select(id || ''), { flush: 'post' })
 watch(()=>props.modelValue,value=>{
   if (toRaw(value?.propositions) !== toRaw(state.value.propositions) || toRaw(value?.relations) !== toRaw(state.value.relations)) {
     reset(value)
