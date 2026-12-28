@@ -366,37 +366,3 @@
     display: none;
   }
 }
-
-
-.quick-demo-box {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed #dbe5f3;
-}
-.quick-demo-label {
-  display: block;
-  font-size: 12px;
-  color: #60728f;
-  margin-bottom: 8px;
-}
-.quick-demo-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.quick-demo-pills button {
-  border: 1px solid #cfe0fa;
-  background: #f4f8ff;
-  color: #175cd3;
-  border-radius: var(--g-radius-control);
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-.quick-demo-pills button:hover {
-  background: #1769f5;
-  border-color: #1769f5;
-  color: #fff;
-}

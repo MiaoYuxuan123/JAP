@@ -50,16 +50,6 @@
             <span>还没有账号？</span>
             <RouterLink class="login-register-link" to="/register">注册</RouterLink>
           </p>
-          <div class="quick-demo-box">
-            <span class="quick-demo-label">演示身份</span>
-            <div class="quick-demo-pills">
-              <button type="button" @click="quickLogin('annotator1')">法科生 · 林知夏</button>
-              <button type="button" @click="quickLogin('annotator2')">法科生 · 周明远</button>
-              <button type="button" @click="quickLogin('creator')">授课教师 · 陈老师</button>
-              <button type="button" @click="quickLogin('reviewer')">协同裁定演示账号</button>
-              <button type="button" @click="quickLogin('admin')">教研管理员</button>
-            </div>
-          </div>
       </div>
     </section>
 
@@ -124,12 +114,6 @@ onMounted(() => {
 
 function showForgotPassword() {
   forgotVisible.value = true
-}
-
-function quickLogin(username) {
-  form.username = username
-  form.password = '123456'
-  submit()
 }
 
 async function submit() {
