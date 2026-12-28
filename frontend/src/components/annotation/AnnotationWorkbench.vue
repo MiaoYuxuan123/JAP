@@ -16,7 +16,7 @@ import RelationBuilder from './RelationBuilder.vue'
 
 defineOptions({ inheritAttrs:false })
 const props = defineProps({
-  initialSelection:String, allowCapture:Boolean, inlineSettings:Boolean, modelValue:Object, body:String, guide:Object, readonly:Boolean, locked:Boolean, relationsOnly:Boolean, layoutPreset:String,
+  initialSelection:String, allowCapture:Boolean, modelValue:Object, body:String, guide:Object, readonly:Boolean, locked:Boolean, relationsOnly:Boolean, layoutPreset:String,
   graphEditor:String, documentTitle:String, beforeEditGraph:Function,
   saveStatus:String, saving:Boolean, canSave:Boolean, segmentation:Boolean
 })
@@ -41,7 +41,6 @@ function saveGraph(layout) {
 }
 const menu = ref(null)
 const layoutRef = ref(null)
-const settingsTarget = ref(null)
 const builder = ref(null)
 const focusRequest = ref(0)
 const merging = ref(false)
@@ -141,7 +140,7 @@ function choose(tag) {
 watch(()=>props.readonly,()=>{ menu.value=null })
 </script>
 <template>
-  <WorkbenchLayout v-bind="$attrs" ref="layoutRef" :settings-target="settingsTarget" :segmentation="segmentation" :layout-preset="layoutPreset" :legend="segmentation ? [] : legend" :readonly="readonly"
+  <WorkbenchLayout v-bind="$attrs" ref="layoutRef" :segmentation="segmentation" :layout-preset="layoutPreset" :legend="segmentation ? [] : legend" :readonly="readonly"
     :can-undo="canUndo" :can-redo="canRedo" :selected-id="selected" @undo="change('undo')" @redo="change('redo')">
     <template v-if="locked || selected || (canSave && !readonly)" #actions>
       <span v-if="locked">{{ relationsOnly ? '命题与标签已锁定' : '切分已锁定' }}</span>
@@ -160,7 +159,7 @@ watch(()=>props.readonly,()=>{ menu.value=null })
     </template>
     <template #document="{ visible, canUndo, canRedo, centerSplit, startResize, resizeByKey }">
       <div v-show="visible.source" class="source-split-pane" :style="{ '--source-split': visible.builder && !readonly && !segmentation ? centerSplit + '%' : '100%' }">
-      <div class="source-heading"><strong>原文</strong><span class="source-heading-spacer" /><div v-if="!readonly" class="source-history-actions"><button type="button" :disabled="!canUndo" @click="change('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="change('redo')">重做</button></div><span v-if="inlineSettings && visible.source" ref="settingsTarget" /><PanelActions panel="source" /></div>
+      <div class="source-heading"><strong>原文</strong><span class="source-heading-spacer" /><div v-if="!readonly" class="source-history-actions"><button type="button" :disabled="!canUndo" @click="change('undo')">撤销</button><button type="button" :disabled="!canRedo" @click="change('redo')">重做</button></div><PanelActions panel="source" /></div>
       <SourceText :body="body" :propositions="state.propositions" :selected-id="selected" :member-ids="members" :legend="labels"
         :readonly="(readonly || locked) && !allowCapture" @select="select"
         @capture="(span,event) => allowCapture ? emit('capture',span) : capture(span,event)" />

@@ -9,7 +9,7 @@ import { tagTone } from '../teaching/shared'
 
 const props = defineProps({
   userId: [Number,String], readonly: Boolean, canUndo: Boolean, canRedo: Boolean,
-  exerciseTitle: String, segmentation: Boolean, selectedId: String, legend: Array, layoutPreset: String, settingsTarget: Object
+  exerciseTitle: String, segmentation: Boolean, selectedId: String, legend: Array, layoutPreset: String
 })
 defineEmits(['select','undo','redo'])
 const auth = props.userId == null && getActivePinia() ? useAuthStore() : null
@@ -208,7 +208,7 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
     '--reading-size': workspaceSizes.size + 'px',
     '--reading-font': readingFont
   }">
-    <div v-show="!settingsTarget || legend?.length || $slots.actions || focused || hidden.length" class="reading-toolbar">
+    <div class="reading-toolbar">
       <span v-for="item in legend" :key="item.code" class="legend-key" :style="annotationStyle(item.code,legend)" :class="tagTone(item.code)" :title="item.code+' · '+item.name">
         <i /><b>{{ item.code }}</b>{{ item.name }}
       </span>
@@ -220,7 +220,6 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
           @click="togglePanel(key,true)">＋ {{ labels[key] }}</button>
       </template>
       <button type="button" aria-label="显示全部" v-if="hidden.length" @click="showAll">显示全部</button>
-      <Teleport :to="settingsTarget || undefined" :disabled="!settingsTarget">
       <div ref="settingsMenuRef" class="settings-popover-wrap">
         <button
           type="button"
@@ -336,7 +335,6 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
           </div>
         </transition>
       </div>
-      </Teleport>
     </div>
     <div ref="workbenchEl" class="editor-grid" :class="{ single: count === 1 }" :style="workbenchStyle">
       <aside v-if="showListColumn" ref="listCard" class="editor-pane list-card">
@@ -359,8 +357,8 @@ watch([showListColumn, showGraphPanel, showCenter], () => stopWorkspaceResize())
 .legend-key{display:inline-flex;align-items:center;gap:5px}
 .legend-key b{color:var(--tone-fg)}
 .legend-key i{display:block;width:12px;height:12px;border-radius:2px;background:var(--tone-fg)}
-.reading-toolbar :deep(button:not(.lo-reset-btn):not(.lo-seg-btn):not(.lo-step-btn)),.reading-toolbar select,.settings-trigger{box-sizing:border-box;min-height:36px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #ced8e5;border-radius:var(--g-radius-control,6px);background:white;color:#184b89;padding:0 14px;font:500 13.5px/1.2 var(--g-font,inherit);white-space:nowrap;transition:background .15s ease,border-color .15s ease,color .15s ease}
-.reading-toolbar :deep(button:not(.lo-reset-btn):not(.lo-seg-btn):not(.lo-step-btn)):hover:not(:disabled),.settings-trigger:hover{background:#f2f6fc;border-color:#b2c4dc}
+.reading-toolbar :deep(button:not(.lo-reset-btn):not(.lo-seg-btn):not(.lo-step-btn)),.reading-toolbar select{box-sizing:border-box;min-height:36px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #ced8e5;border-radius:var(--g-radius-control,6px);background:white;color:#184b89;padding:0 14px;font:500 13.5px/1.2 var(--g-font,inherit);white-space:nowrap;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.reading-toolbar :deep(button:not(.lo-reset-btn):not(.lo-seg-btn):not(.lo-step-btn)):hover:not(:disabled){background:#f2f6fc;border-color:#b2c4dc}
 .reading-toolbar button:disabled{opacity:.45;cursor:default}
 
 .settings-popover-wrap{position:relative}
