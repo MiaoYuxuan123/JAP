@@ -49,14 +49,14 @@ export function remapPropositionReferences(next, map, deleted = new Set()) {
   next.relations = next.relations.map((r, index) => {
     const members = relationMemberIds(r).map(ref)
     const type = r.type || r.relationType
-    return { ...r, type, relationType: type, sequenceNo: index + 1, members, source: members[0], target: members[1] }
+    return { ...r, relId: ref(r.relId), type, relationType: type, sequenceNo: index + 1, members, source: members[0], target: members[1] }
   })
   for (const r of next.relations) {
     r.expression = r.formula = formatRelationExpression(r, next.relations, next.propositions)
   }
   const layout = next.graphLayout
   if (!layout) return
-  const replaceId = id => id.replace(/\b[PS]\d+\b/g, key => deleted.has(key) ? '__removed__' : ref(key))
+  const replaceId = id => id.replace(/\b[PSRT]\d+\b/g, key => deleted.has(key) ? '__removed__' : ref(key))
   if (layout.version === 1) {
     const positions = {}
     for (const [key, value] of Object.entries(layout.nodePositions || {})) {
@@ -67,10 +67,14 @@ export function remapPropositionReferences(next, map, deleted = new Set()) {
   } else if (layout.version === 2) {
     // Move the saved instances before the graph document merges the new topology.
     const nodes = layout.nodes.map(node => {
-      if (node.type !== 'prop') return node
       const data = { ...node.data }
-      for (const key of ['stableId', 'label']) if (data[key]) data[key] = replaceId(data[key])
-      if (data.identityMembers) data.identityMembers = data.identityMembers.map(replaceId)
+      if (node.type === 'prop') {
+        for (const key of ['stableId', 'label']) if (data[key]) data[key] = replaceId(data[key])
+        if (data.identityMembers) data.identityMembers = data.identityMembers.map(replaceId)
+        return { ...node, id: replaceId(node.id), data }
+      }
+      if (data.relKey) data.relKey = replaceId(data.relKey)
+      if (data.stableId) data.stableId = replaceId(data.stableId)
       return { ...node, id: replaceId(node.id), data }
     }).filter(n => !n.id.includes('__removed__') && !n.data?.stableId?.includes('__removed__'))
     const ids = new Set(nodes.map(n => n.id))

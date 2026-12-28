@@ -30,7 +30,8 @@ async function loadContext(item, _, onCleanup) {
   }
 }
 const standard = computed(() => props.item.standardPropositions || report.value?.standard?.propositions)
-const display = computed(() => reviewDisplay(props.item, answerSnapshot.value, standard.value, props.answered))
+const standardRelations = computed(() => props.item.standardRelations || report.value?.standard?.relations)
+const display = computed(() => reviewDisplay(props.item, answerSnapshot.value, standard.value, props.answered, standardRelations.value))
 
 const context = computed(() => {
   const original = props.item.body || report.value?.body || ''
@@ -79,7 +80,7 @@ watch(() => props.item, loadContext, { immediate: true })
     </div>
     <p v-else-if="loading" class="muted" role="status">正在加载原答卷工作台…</p>
     <p v-else class="muted" role="status">这道错题缺少可读取的原文或作答记录，可继续完成下方复习题。</p>
-    <slot :headline="display.headline" :miniGraph="display.miniGraph" />
+    <slot :headline="display.headline" :miniGraph="display.miniGraph" :advice="display.advice" :explanation="display.explanation" :preview="display.preview" />
   </div>
 </template>
 

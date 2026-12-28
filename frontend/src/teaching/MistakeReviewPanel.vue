@@ -490,7 +490,7 @@ watch(
 
       <!-- 单题卡片 -->
       <ReviewWorkbench v-else-if="currentItem" :key="currentItem.reviewKey + ':' + currentItem.latestSubmissionId"
-        v-slot="{ headline, miniGraph }"
+        v-slot="{ headline, miniGraph, advice, explanation, preview }"
         :item="currentItem" :answered="submittedCurrent || segmentRevealed" @capture="attemptText = $event.text">
       <article class="mr-question-card">
         <div class="mr-q-head">
@@ -667,7 +667,7 @@ watch(
             </div>
 
             <MiniRelationGraph :guide="currentItem.guideConfig" v-if="miniGraph" :mini-graph="miniGraph" />
-            <p class="mr-fb-reason">{{ currentItem.drill.explanation }}</p>
+            <p class="mr-fb-reason">{{ explanation || currentItem.drill.explanation }}</p>
 
             <div class="mr-q-footer">
               <button
@@ -724,10 +724,10 @@ watch(
             <MiniRelationGraph :guide="currentItem.guideConfig" v-else-if="miniGraph" :mini-graph="miniGraph" />
 
             <blockquote v-else class="mr-quote-box">
-              {{ currentItem.preview }}
+              {{ preview || currentItem.preview }}
             </blockquote>
 
-            <p class="mr-fb-reason">{{ currentItem.advice }}</p>
+            <p class="mr-fb-reason">{{ advice || currentItem.advice }}</p>
 
             <div v-if="!submittedCurrent" class="mr-selfcheck-bar">
               <span>对照后，你是否已清楚这处问题的改法？</span>
