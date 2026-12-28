@@ -253,46 +253,33 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     expect(teachingBoard.querySelector('a[href="/learning/submissions/100?from=comments&focus=write"]').textContent).toBe('写评语')
 
     const notices = [...root.querySelectorAll('.home-feed-notice')]
-    expect(notices).toHaveLength(3)
-    expect(root.querySelectorAll('.research-board > .panel-scroll > .home-feed-notice')).toHaveLength(2)
-    expect(root.querySelectorAll('.recent-board > .panel-scroll > .home-feed-notice')).toHaveLength(1)
-    expect(root.querySelector('.message-board')).toBeNull()
-
-    // Unread SUBMISSION notice comes first
-    expect(notices[0].querySelector('.home-feed-category').textContent).toBe('科研提交')
-    expect(notices[0].querySelector('.home-feed-title').textContent).toBe('余某诉徐某劳务合同纠纷案')
-    expect(notices[0].querySelector('.home-feed-detail').textContent).toBe('已全员提交，状态变更为待裁定')
-    expect(notices[0].querySelector('time').textContent).toBe('2026-12-22 11:00')
-    expect(notices[0].querySelector('.home-feed-date').nextElementSibling.classList.contains('home-feed-action')).toBe(true)
-    expect(notices[0].querySelector('.home-feed-heading').firstElementChild.classList.contains('home-feed-category')).toBe(true)
-    expect(notices[0].classList.contains('is-completion')).toBe(false)
-    expect(notices[0].querySelector('.home-feed-action').textContent).toContain('查看进度')
-
-    // Rejected ARBITRATION notice has its own category
-    expect(notices[1].querySelector('.home-feed-category').textContent).toBe('裁定退回')
+    expect(notices).toHaveLength(1)
+    expect(root.querySelector('.research-board .home-feed-notice')).toBeNull()
 
     // TEACHING_TASK strips redundant prefix and shows class/mode context + deadline status
-    expect(notices[2].querySelector('.home-feed-category').textContent).toBe('新任务')
-    expect(notices[2].querySelector('.home-feed-title').textContent).toBe('余某诉徐某劳务合同纠纷案')
-    expect(notices[2].querySelector('.home-feed-context').textContent).toBe('2024法学一班 · 综合解构')
-    expect(notices[2].querySelector('.home-feed-status').textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
-    expect(notices[2].querySelector('time').textContent).toBe('2026-12-22 09:00')
+    expect(notices[0].querySelector('.home-feed-category').textContent).toBe('新任务')
+    expect(notices[0].querySelector('.home-feed-title').textContent).toBe('余某诉徐某劳务合同纠纷案')
+    expect(notices[0].querySelector('.home-feed-context').textContent).toBe('2024法学一班 · 综合解构')
+    expect(notices[0].querySelector('.home-feed-status').textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    expect(notices[0].querySelector('time').textContent).toBe('2026-12-22 09:00')
   })
 
   it.each([
     ['SUBMISSION', '请进行裁定', '待裁定', true, '去裁定', '/review/88?docId=9'],
-    ['SUBMISSION', '请进行裁定', '待裁定', false, '查看进度', '/tasks/88/data'],
-    ['ARBITRATION', '文本切割已统一', '待裁定', false, '查看进度', '/tasks/88/data'],
+    ['SUBMISSION', '请进行裁定', '待裁定', false, null, null],
+    ['ARBITRATION', '文本切割已统一', '待裁定', false, null, null],
     ['ARBITRATION', '文本切割已统一', '待裁定', true, '去裁定', '/review/88?docId=9'],
+    ['ARBITRATION', '文本切割已统一', '可导出', true, null, null],
     ['ARBITRATION', '文本切割已统一', '标注中', true, '去标注', '/annotate/88/9']
   ])('routes %s notices for %s (%s, assigned %s)', async (type, title, status, assigned, action, expectedPath) => {
     auth.user = { id: 2, username: 'teacher1', role: 'user', canCreateTask: true }
     messagesPayload = {
-      list: [{ id: 21, type, title, taskId: 88, taskDocumentId: 9, isRead: true }]
+      list: [21, 22].map(id => ({ id, type, title, taskId: 88, taskDocumentId: 9, isRead: true }))
     }
     const defaultAdapter = client.defaults.adapter
     client.defaults.adapter = async config => {
       const payloads = {
+        '/tasks/home-summary': { items: [] },
         '/tasks/88': { reviewers: assigned ? [{ id: 2 }] : [], annotators: assigned ? [{ id: 2 }] : [], documents: [{ id: 9, status }] },
         '/reviews/88': { documents: [{ document: { id: 9 } }] }
       }
@@ -304,7 +291,13 @@ describe('HomeView KPI strip and unified teacher/student notice cards', () => {
     await mountPage('/teaching')
 
     const notice = root.querySelector('.home-feed-notice')
-    expect(notice.classList.contains('is-completion')).toBe(action !== '查看进度')
+    if (!action) {
+      expect(notice).toBeNull()
+      return
+    }
+    expect(root.querySelectorAll('.research-board .home-feed-notice')).toHaveLength(1)
+    expect(root.querySelector('.research-board').textContent).not.toContain('暂无待处理')
+    expect(notice.classList.contains('is-completion')).toBe(true)
     expect(notice.querySelector('.home-feed-category').textContent).toBe(status)
     expect(notice.querySelector('.home-feed-date').textContent).toBe('暂无时间')
     const button = notice.querySelector('.home-feed-action')

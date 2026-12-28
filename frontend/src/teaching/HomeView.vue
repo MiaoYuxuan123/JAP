@@ -44,7 +44,7 @@ function taskOf(m) {
   if (!m?.taskId || !String(m.type || '').startsWith('TEACHING_')) return null
   return assignmentsById.value.get(String(m.taskId)) || null
 }
-const unreadCount = computed(() => notices.unreadCounts.all)
+const unreadCount = computed(() => unreadFor('research') + unreadFor('teaching'))
 const todoBoards = ref(null)
 const sources = { research:'科研任务', teaching:'教学任务', home:'系统消息' }
 const selectedError = ref(null)
@@ -231,15 +231,17 @@ function messageStatus(m) {
 }
 const noticeFilter = ref('all')
 const boardSource = source => source === 'research' ? 'research' : 'teaching'
-const unreadFor = board => notices.unreadCounts[board] + (board === 'teaching' ? notices.unreadCounts.home : 0)
+const unreadFor = board => board === 'research'
+  ? actionableResearch.value.filter(isUnread).length
+  : notices.unreadCounts.teaching + notices.unreadCounts.home
 function toggleUnreadFilter() {
   noticeFilter.value = noticeFilter.value === 'unread' ? 'all' : 'unread'
   nextTick(() => todoBoards.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }))
 }
 const messagesByBoard = computed(() => {
-  const grouped = { research: [], teaching: [] }
+  const grouped = { research: actionableResearch.value.filter(m => noticeFilter.value !== 'unread' || isUnread(m)), teaching: [] }
   for (const thread of notices.threads) {
-    if (noticeFilter.value === 'unread' && !thread.unread) continue
+    if (thread.source === 'research' || (noticeFilter.value === 'unread' && !thread.unread)) continue
     grouped[boardSource(thread.source)].push(...(noticeFilter.value === 'unread' ? thread.messages.filter(isUnread) : thread.messages))
   }
   return grouped
@@ -341,9 +343,25 @@ async function markAllRead(board) {
   })
 }
 const researchStates = ref({})
+const checkingResearch = ref(false)
+const loadingNotices = ref(true)
 const researchNotices = computed(() => notices.threads.flatMap(thread => thread.messages))
 const hasResearchDocument = m => messageGroup(m) === 'research' &&
   m.taskId && (m.taskDocumentId != null || m.dataId != null)
+
+const actionableResearch = computed(() => {
+  const current = new Map()
+  for (const message of researchNotices.value) {
+    const state = researchStates.value[message.id]
+    if (!state?.action) continue
+    const existing = current.get(state.to)
+    if (!existing || (isUnread(message) && !isUnread(existing)) ||
+      (isUnread(message) === isUnread(existing) && String(message.createdAt || '') > String(existing.createdAt || ''))) {
+      current.set(state.to, message)
+    }
+  }
+  return [...current.values()]
+})
 
 async function resolveResearchNotice(m, get = url => client.get(url, { _silentError: true })) {
   try {
@@ -356,9 +374,14 @@ async function resolveResearchNotice(m, get = url => client.get(url, { _silentEr
     const userId = auth.user?.id
     const assigned = users => users.some(user => user?.id != null && String(user.id) === String(userId))
     const annotators = detail.annotators || []
-    const canReview = assigned([...(detail.reviewers || []), detail.reviewer])
+    const canReview = assigned([...(detail.reviewers || []), detail.reviewer]) &&
+      (doc.arbitratorId == null || String(doc.arbitratorId) === String(userId))
     const options = { annotatorCount: annotators.length, documentStatus: stage, userId }
-    const state = { stage, deadline: detail.summary?.deadline }
+    const segmentation = ['要素切分中', '切分待裁定'].includes(stage)
+    const deadline = (segmentation && detail.summary?.segmentationDeadline) || detail.summary?.deadline
+    const state = { stage, deadline }
+    const cutoff = deadline && new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(deadline) ? deadline : deadline + '+08:00')
+    if (cutoff && cutoff.getTime() <= Date.now()) return state
     if (stage === '待裁定' && canReview) {
       const review = await get(`/reviews/${m.taskId}`)
       const entry = review.documents?.find(row => String(row.document?.id) === String(doc.id))
@@ -371,6 +394,12 @@ async function resolveResearchNotice(m, get = url => client.get(url, { _silentEr
       const entry = review.documents?.find(row => String(row.document?.id) === String(doc.id))
       if (entry && !entry.finalConfirmed) {
         return { ...state, action: '切割裁定', to: `/segment-review/${m.taskId}?docId=${doc.id}` }
+      }
+    }
+    if (segmentation && assigned(annotators) && detail.summary?.workflowVersion >= 2) {
+      const item = await get(`/segmentations/tasks/${m.taskId}/items/${doc.id}`)
+      if (!item.segmentation?.propositions?.length || item.segmentation.draft) {
+        return { ...state, action: '去切割', to: `/segment/${m.taskId}/${doc.id}` }
       }
     }
     if (stage === '标注中' && assigned(annotators)) {
@@ -394,15 +423,19 @@ watch(researchNotices, async (messages, _, onCleanup) => {
     if (!requests.has(url)) requests.set(url, client.get(url, { _silentError: true }))
     return requests.get(url)
   }
+  checkingResearch.value = messages.some(hasResearchDocument)
   const entries = await Promise.all(messages.filter(hasResearchDocument)
     .map(async m => [m.id, await resolveResearchNotice(m, get)]))
-  if (active) researchStates.value = Object.fromEntries(entries)
+  if (active) {
+    researchStates.value = Object.fromEntries(entries)
+    checkingResearch.value = false
+  }
 }, { immediate: true })
 
 function researchDescription(m) {
   const state = researchStates.value[m.id]
-  if (state?.stage === '待裁定' || state?.stage === '切分待裁定') {
-    return state.action ? '文书待裁定，请进入工作台处理' : '文书待裁定，等待裁定者处理'
+  if (['去裁定', '切割裁定'].includes(state?.action)) {
+    return '文书待裁定，请进入工作台处理'
   }
   return state?.stage ? `当前阶段：${state.stage}` : messageSubject(m).detail
 }
@@ -426,9 +459,12 @@ function messageAction(m) {
   if (m.taskId) return '查看任务'
   return isUnread(m) ? '标为已读' : ''
 }
-function refreshInbox() { notices.load() }
+async function refreshInbox() {
+  loadingNotices.value = true
+  try { await notices.load() } finally { loadingNotices.value = false }
+}
 onMounted(() => {
-  notices.load()
+  refreshInbox()
   load()
   window.addEventListener('focus', refreshInbox)
 })
@@ -517,7 +553,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
               :time="a.submittedAt" time-label="提交" :to="`/learning/submissions/${a.id}?from=home`" action="查看批改" />
           </template>
           <template v-else-if="noticeFilter !== 'unread'">
-          <ResearchSummary v-if="board.key === 'research'" />
+          <ResearchSummary v-if="board.key === 'research'" :has-notices="!!actionableResearch.length"
+            :checking-notices="checkingResearch || loadingNotices" />
           <div v-else-if="error" class="teaching-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重新加载教学任务</el-button></div>
           <span v-else-if="busy" class="muted" role="status">正在加载教学任务…</span>
           <template v-else-if="!teacher">

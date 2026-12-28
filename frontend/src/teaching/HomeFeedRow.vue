@@ -28,7 +28,7 @@ const props = defineProps({
   unread: Boolean
 })
 const displayDate = computed(() => props.time ? formatDate(props.time) : '')
-const completionActions = ['去作答', '继续作答', '写评语', '去裁定', '切割裁定', '去标注', '标为已读']
+const completionActions = ['去作答', '继续作答', '写评语', '去裁定', '切割裁定', '去切割', '去标注', '标为已读']
 defineEmits(['activate'])
 </script>
 
