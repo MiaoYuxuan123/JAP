@@ -143,7 +143,7 @@ watch(()=>props.readonly,()=>{ menu.value=null })
 <template>
   <WorkbenchLayout v-bind="$attrs" ref="layoutRef" :settings-target="settingsTarget" :segmentation="segmentation" :layout-preset="layoutPreset" :legend="segmentation ? [] : legend" :readonly="readonly"
     :can-undo="canUndo" :can-redo="canRedo" :selected-id="selected" @undo="change('undo')" @redo="change('redo')">
-    <template #actions>
+    <template v-if="locked || selected || (canSave && !readonly)" #actions>
       <span v-if="locked">{{ relationsOnly ? '命题与标签已锁定' : '切分已锁定' }}</span>
       <span v-if="selected" class="material-focus-pill" :style="annotationStyle(selectedProp?.tag, labels)">{{ selected }}</span>
       <button v-if="selected" type="button" @click="select('')">取消选中</button>

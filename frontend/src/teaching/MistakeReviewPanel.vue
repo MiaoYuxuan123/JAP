@@ -492,8 +492,10 @@ watch(
       <ReviewWorkbench v-else-if="currentItem" :key="currentItem.reviewKey + ':' + currentItem.latestSubmissionId"
         :item="currentItem" :answered="submittedCurrent || segmentRevealed" @capture="attemptText = $event.text">
       <article class="mr-question-card">
-        <div v-if="currentItem.latestSubmissionId" class="mr-q-head">
+        <div class="mr-q-head">
+          <h2 class="mr-prompt-line">{{ currentItem.headline }}</h2>
           <button
+            v-if="currentItem.latestSubmissionId"
             type="button"
             class="mr-link-btn"
             @click="openSubmissionReport(currentItem)"
@@ -684,8 +686,6 @@ watch(
 
         <!-- 题型 3：命题切分 / 复杂关系 自测复盘（先回忆，再揭晓字级红绿 Diff） -->
         <template v-else>
-          <p class="mr-prompt-line">{{ currentItem.headline }}</p>
-
           <div v-if="!segmentRevealed" class="mr-reveal-prompt">
             <blockquote v-if="currentItem.stuProp?.text" class="mr-quote-box">
               上次切分：“{{ currentItem.stuProp.text }}”
@@ -1587,10 +1587,9 @@ watch(
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
 }
-
-
+.mr-q-head > h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.mr-q-head > .mr-link-btn { flex: none; margin-inline-start: auto; }
 
 .mr-link-btn {
   margin-left: auto;
