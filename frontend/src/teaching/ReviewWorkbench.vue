@@ -1,15 +1,38 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import client from '../api/client'
 import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 
 const props = defineProps({ item: { type: Object, required: true }, answered: Boolean })
 defineEmits(['capture'])
+const report = ref(null)
+const loading = ref(false)
+const missing = computed(() => !context.value.body || !context.value.answer)
+const answerSnapshot = computed(() => props.item.latestAnswer ?? report.value?.answer)
+async function loadContext(item, _, onCleanup) {
+  report.value = null
+  loading.value = false
+  if (item.body && item.latestAnswer || !item.latestSubmissionId) return
+  let active = true
+  onCleanup(() => { active = false })
+  loading.value = true
+  const endpoint = !item.practice ? 'submissions'
+    : item.practice.origin === 'MATERIAL' ? 'practice/attempts' : 'practice/training-attempts'
+  try {
+    const data = await client.get(`/teaching/${endpoint}/${item.latestSubmissionId}`, { _silentError: true })
+    if (active) report.value = data
+  } catch {
+    // Keep the question usable when the report is unavailable.
+  } finally {
+    if (active) loading.value = false
+  }
+}
 const target = computed(() => props.item.miniGraph?.studentRel?.relId || props.item.stuProp?.propId ||
-  props.item.miniGraph?.members?.find(m => props.item.latestAnswer?.propositions?.some(p => p.propId === m.propId))?.propId || '')
+  props.item.miniGraph?.members?.find(m => answerSnapshot.value?.propositions?.some(p => p.propId === m.propId))?.propId || '')
 
 const context = computed(() => {
-  const original = props.item.body || ''
-  const answer = props.item.latestAnswer
+  const original = props.item.body || report.value?.body || ''
+  const answer = answerSnapshot.value
   const breaks = /\\r\\n|\\n|\\r|\r\n|\r/g
   const body = original.replace(breaks, '\n')
   if (!answer) return { body, answer }
@@ -36,16 +59,19 @@ const context = computed(() => {
   })
   return { body, answer: { ...answer, propositions } }
 })
+watch(() => props.item, loadContext, { immediate: true })
 </script>
 
 <template>
   <div class="mistake-workspace">
-    <div v-if="item.body && item.latestAnswer" class="review-context">
+    <div v-if="!missing" class="review-context">
       <AnnotationWorkbench readonly :model-value="context.answer" :body="context.body"
-        :guide="item.guideConfig" :initial-selection="target" :segmentation="item.mode === 'SEGMENTATION'"
+        :guide="item.guideConfig || report?.guideConfig" :initial-selection="target" :segmentation="item.mode === 'SEGMENTATION'"
         :allow-capture="!answered && item.drill?.type === 'segment'"
         @capture="$emit('capture', $event)" />
     </div>
+    <p v-else-if="loading" class="muted" role="status">正在加载原答卷工作台…</p>
+    <p v-else class="muted" role="status">这道错题缺少可读取的原文或作答记录，可继续完成下方复习题。</p>
     <slot />
   </div>
 </template>
