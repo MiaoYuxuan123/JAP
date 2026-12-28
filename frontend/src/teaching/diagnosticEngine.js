@@ -881,6 +881,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
         reviewKey,
         body: c.body || '',
         latestAnswer: c.latestAnswer,
+        standardPropositions: c.standard?.propositions,
         latestVersion: c.latestVersion,
         guideConfig: c.guideConfig,
         practice: c.practice,

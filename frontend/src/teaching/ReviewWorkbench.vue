@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import client from '../api/client'
+import { usesDecodedReviewOffsets } from './reviewOffsets'
 import AnnotationWorkbench from '../components/annotation/AnnotationWorkbench.vue'
 
 const props = defineProps({ item: { type: Object, required: true }, answered: Boolean })
@@ -37,9 +38,14 @@ const context = computed(() => {
   const body = original.replace(breaks, '\n')
   if (!answer) return { body, answer }
 
+  const decodedOffsets = usesDecodedReviewOffsets(original, body,
+    props.item.standardPropositions || report.value?.standard?.propositions, answer.propositions)
   const offset = position => original.slice(0, position).replace(breaks, '\n').length
   const propositions = (answer.propositions || []).map(prop => {
     if (!Number.isInteger(prop.startPos) || !Number.isInteger(prop.endPos)) return prop
+    if (decodedOffsets) {
+      return { ...prop, text: body.slice(prop.startPos, prop.endPos) }
+    }
     let startPos = offset(prop.startPos)
     let endPos = offset(prop.endPos)
     const text = String(prop.text || '').replace(breaks, '\n').trim()
