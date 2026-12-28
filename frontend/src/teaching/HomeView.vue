@@ -571,10 +571,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
             </div>
             <HomeFeedRow v-for="t in pendingTasks" :key="t.id" :title="caseNames(t.cases?.filter(needsAnswer) || []) || t.title" category="教学任务"
               :time="t.deadline" time-label="截止" empty-time="不限时"
-              :detail="[t.className, modeName(t.mode), `请完成并提交 · 进度 ${completedCaseCount(t)} / ${taskCaseTotal(t)}`].filter(Boolean).join(' · ')"
-              :action="taskHasStarted(t) ? '继续作答' : '去作答'" @activate="openPendingTask(t)">
-              <template v-if="t.deadline" #meta>{{ deadlineBadge(t).text }}</template>
-            </HomeFeedRow>
+              :detail="[t.className, modeName(t.mode), `进度 ${completedCaseCount(t)} / ${taskCaseTotal(t)}`].filter(Boolean).join(' · ')"
+              :action="taskHasStarted(t) ? '继续作答' : '去作答'" @activate="openPendingTask(t)" />
           </template>
 
           <template v-else>
