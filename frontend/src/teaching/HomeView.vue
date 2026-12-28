@@ -69,24 +69,29 @@ function showSources(item) {
 
 const topErrorsTotal = computed(() => data.value.errorTotal ?? (data.value.topErrors || []).reduce((acc, item) => acc + Number(item.count || 0), 0))
 
+const shortErrorReasons = {
+  '缺少该论证关系': '遗漏关系',
+  '根据该片段在论证中的作用判断命题性质': '命题定性错误',
+  '检查节点匹配、关系类型与方向': '关系标注错误',
+  '缺少该标准语义片段': '遗漏命题',
+  '切割边界与标准不匹配，或重复切割': '切分偏差或重复'
+}
+
 const topErrorBars = computed(() => {
   const list = [...(data.value.topErrors || [])].sort((a,b) => b.count - a.count).slice(0, 5)
   if (!list.length) return []
   const total = topErrorsTotal.value
-  const toneMap = { '标签': 'blue', '关系': 'purple', '切割': 'amber', '图示': 'teal' }
   return list.map(e => {
     const raw = String(e.label || '')
     const sep = raw.indexOf('：')
-    const category = sep > 0 ? raw.slice(0, sep) : '错因'
     const reason = sep > 0 ? raw.slice(sep + 1) : raw
     const count = Math.max(0, Number(e.count || 0))
     const sharePct = total > 0 ? Math.round((count / total) * 100) : 0
     return {
       sources: e.sources || [],
       label: raw,
-      reason,
+      reason: shortErrorReasons[reason] || reason,
       count,
-      tone: toneMap[category] || 'blue',
       sharePct,
       barPct: count > 0 ? count / list[0].count * 100 : 0
     }
@@ -616,7 +621,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
           :disabled="!item.sources.length" @click="showSources(item)">
           <strong class="err-count">{{ item.count }} 次 <small>({{ item.sharePct }}%)</small></strong>
           <span class="err-track" aria-hidden="true">
-            <i class="err-fill" :class="`tone-${item.tone}`" :style="{ height: `${item.barPct}%` }" />
+            <i class="err-fill" :style="{ height: `${item.barPct}%` }" />
           </span>
           <span class="err-reason" :title="item.label">{{ item.reason }}</span>
         </button>
@@ -890,7 +895,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
 }
 .err-bar-item {
   display: grid;
-  grid-template-rows: auto 140px auto;
+  grid-template-rows: 24px 140px 20px;
   gap: 8px;
   min-width: 0;
   padding: 8px;
@@ -909,11 +914,18 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   border-bottom: 1px solid #dce3eb;
   background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #edf1f6 calc(25% - 1px) 25%);
 }
-.err-fill { width: min(48px, 64%); background: #4285f4; border-radius: 4px 4px 0 0; }
-.err-fill.tone-purple { background: #a142f4; }
-.err-fill.tone-amber { background: #e37400; }
-.err-fill.tone-teal { background: #007b83; }
-.err-reason { overflow-wrap: anywhere; font-size: 13px; }
+.err-fill { width: min(56px, 64%); background: #1683db; border-radius: 6px 6px 0 0; }
+.err-bar-item:nth-child(2) .err-fill { background: #8354db; }
+.err-bar-item:nth-child(3) .err-fill { background: #0e9d79; }
+.err-bar-item:nth-child(4) .err-fill { background: #ed8416; }
+.err-bar-item:nth-child(5) .err-fill { background: #d74978; }
+.err-reason {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 20px;
+}
 .err-bar-item:enabled { cursor: pointer; }
 .err-bar-item:enabled:hover, .source-row:hover { background: #f1f6ff; }
 .err-bar-item:focus-visible, .source-row:focus-visible { outline: 2px solid #0b57d0; outline-offset: -2px; }
@@ -1736,7 +1748,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
   max-height: none;
 }
 .teacher-home .err-bar-item {
-  grid-template-rows: auto clamp(24px, 17dvh - 28px, 140px) auto;
+  grid-template-rows: 24px clamp(24px, 17dvh - 28px, 140px) 20px;
 }
 @media (max-width: 900px) {
   .home-page.teacher-home .teaching-two > .teaching-card { padding: 8px; }
@@ -1745,7 +1757,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
     margin: -8px -8px 4px;
     padding: 4px 8px;
   }
-  .teacher-home .err-bar-item { grid-template-rows: auto 42px auto; }
+  .teacher-home .err-bar-item { grid-template-rows: 24px 42px 20px; }
 }
 @media (max-height: 600px) {
   .teacher-home { gap: 8px; }
