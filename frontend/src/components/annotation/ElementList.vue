@@ -12,7 +12,7 @@ const dragging = ref('')
 const rows = computed(()=>relationDisplayRows(props.relations,props.propositions,props.types).map(row =>
   row.type ? row : { ...row, formula:row.expression || '待判别关系', typeText:'待判别' }
 ))
-const textOf = p => p.text || props.body.slice(p.startPos,p.endPos)
+const textOf = p => (p.text || props.body.slice(p.startPos,p.endPos)).replace(/\\r\\n|\\[rn]|[\r\n]+/g, ' ').trim()
 const tagOf = p => props.legend.find(t=>t.code===p.tag)
 function drop(index) {
   if (dragging.value) emit('move', dragging.value, index)
