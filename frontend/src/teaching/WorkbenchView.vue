@@ -316,7 +316,6 @@ onMounted(load)
           <div class="hub-card-head">
             <div>
               <h2>受派学生与提交统计</h2>
-              <p class="muted">按案例或提交状态快速筛选，定位未交作业的学生或直达最新答卷批注</p>
             </div>
             <div class="roster-stats-strip">
               <span class="rs-chip">应交 <b>{{ rosterStats.total }}</b> 人次</span>
@@ -416,7 +415,6 @@ onMounted(load)
           <div class="hub-card-head">
             <div>
               <h2>任务参考标准与论证图谱</h2>
-              <p class="muted">点击要素或关系可在原文和图谱中定位。</p>
             </div>
             <div v-if="allCases.length > 1" class="mf-lock-pills">
               <button
