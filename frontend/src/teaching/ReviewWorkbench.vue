@@ -41,7 +41,7 @@ const context = computed(() => {
 <template>
   <div class="mistake-workspace">
     <div v-if="item.body && item.latestAnswer" class="review-context">
-      <AnnotationWorkbench readonly :model-value="context.answer" :body="context.body"
+      <AnnotationWorkbench readonly inline-settings :model-value="context.answer" :body="context.body"
         :guide="item.guideConfig" :initial-selection="target" :segmentation="item.mode === 'SEGMENTATION'"
         :allow-capture="!answered && item.drill?.type === 'segment'"
         @capture="$emit('capture', $event)" />

@@ -430,7 +430,10 @@ watch(
         </button>
         <div class="mr-session-meta">
           <strong>{{ sessionTitle }}</strong>
-          <TaskGuideDialog v-if="!sessionDone && !currentItem?.practice" kind="teaching" :id="currentItem?.assignmentId" />
+          <TaskGuideDialog v-if="!sessionDone && currentItem"
+            kind="teaching" :id="currentItem.practice ? undefined : currentItem.assignmentId"
+            :config="currentItem.practice ? currentItem.guideConfig : undefined"
+            :overview="currentItem.practice ? !currentItem.guideConfig?.primaryTags?.length : !currentItem.assignmentId" />
           <span v-if="!sessionDone" class="mr-step-counter">第 {{ sessionIndex + 1 }} / {{ sessionQueue.length }} 题</span>
         </div>
         <div v-if="!sessionDone && currentItem" class="mr-source-chip">
@@ -441,13 +444,6 @@ watch(
       <span v-if="submittedCurrent && !sessionDone" class="mr-save-state" role="status">
         {{ savingReview ? '正在保存复习记录…' : unsaved.has(currentItem?.reviewKey) ? '本题记录未保存' : '本题复习记录已保存' }}
       </span>
-      <div v-if="!sessionDone" class="mr-progress-bar" aria-hidden="true">
-        <div
-          class="mr-progress-fill"
-          :style="{ width: `${Math.round(((sessionIndex + (submittedCurrent ? 1 : 0)) / Math.max(1, sessionQueue.length)) * 100)}%` }"
-        />
-      </div>
-
       <!-- 结算页 -->
       <div v-if="sessionDone" class="mr-summary-card">
         <CheckCircle2 :size="44" color="#1e8e3e" />
@@ -696,12 +692,14 @@ watch(
             </blockquote>
             <label class="mr-attempt">
               {{ currentItem.isRel ? '写下你判断的关系与方向' : '在原文中划选或输入你认为正确的片段' }}
-              <textarea v-model="attemptText" rows="2" />
+              <textarea v-model="attemptText" rows="3" />
             </label>
-            <button v-if="!currentItem.isRel" type="button" class="mr-tonal-btn" @click="attemptText = '无需此要素'">无需此要素</button>
-            <button type="button" class="mf-cta-btn" :disabled="!attemptText.trim()" @click="segmentRevealed = true">
-              对照参考标准
-            </button>
+            <div class="mr-attempt-actions">
+              <button v-if="!currentItem.isRel" type="button" class="mr-tonal-btn" @click="attemptText = '无需此要素'">无需此要素</button>
+              <button type="button" class="mf-cta-btn" :disabled="!attemptText.trim()" @click="segmentRevealed = true">
+                对照参考标准
+              </button>
+            </div>
           </div>
 
           <div v-else class="mr-segment-revealed">
@@ -1510,8 +1508,21 @@ watch(
 }
 
 /* ==================== 单题重练工作台 ==================== */
-.mr-attempt { display:grid; gap:8px; margin:12px 0; }
-.mr-attempt textarea { padding:10px; font:inherit; border:1px solid #aebacc; resize:vertical; }
+.mr-attempt { display: grid; gap: 8px; width: 100%; color: #34435b; font-size: 14px; }
+.mr-attempt textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100px;
+  padding: 12px;
+  border: 1px solid #ced8e5;
+  border-radius: var(--g-radius-control);
+  background: #f8fafd;
+  color: #202124;
+  font: inherit;
+  resize: vertical;
+}
+.mr-attempt textarea:focus { outline: 2px solid #1a73e8; outline-offset: -2px; }
+.mr-attempt-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; }
 .mr-session-shell {
   max-width: 100%;
   width: 100%;
@@ -1559,20 +1570,6 @@ watch(
   color: #202124;
   text-align: right;
   overflow-wrap: anywhere;
-}
-
-.mr-progress-bar {
-  height: 6px;
-  border-radius: 999px;
-  background: #e8eaed;
-  overflow: hidden;
-}
-
-.mr-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: #1a73e8;
-  transition: width 0.25s ease;
 }
 
 .mr-question-card,
