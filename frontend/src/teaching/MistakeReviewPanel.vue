@@ -490,10 +490,11 @@ watch(
 
       <!-- 单题卡片 -->
       <ReviewWorkbench v-else-if="currentItem" :key="currentItem.reviewKey + ':' + currentItem.latestSubmissionId"
+        v-slot="{ headline, miniGraph }"
         :item="currentItem" :answered="submittedCurrent || segmentRevealed" @capture="attemptText = $event.text">
       <article class="mr-question-card">
         <div class="mr-q-head">
-          <h2 class="mr-prompt-line">{{ currentItem.headline }}</h2>
+          <h2 class="mr-prompt-line">{{ headline }}</h2>
           <button
             v-if="currentItem.latestSubmissionId"
             type="button"
@@ -665,7 +666,7 @@ watch(
               <strong>{{ currentPassed ? '推理关系判断正确' : '判断与标准图谱有差异，请核对下方微图谱' }}</strong>
             </div>
 
-            <MiniRelationGraph :guide="currentItem.guideConfig" v-if="currentItem.miniGraph" :mini-graph="currentItem.miniGraph" />
+            <MiniRelationGraph :guide="currentItem.guideConfig" v-if="miniGraph" :mini-graph="miniGraph" />
             <p class="mr-fb-reason">{{ currentItem.drill.explanation }}</p>
 
             <div class="mr-q-footer">
@@ -720,7 +721,7 @@ watch(
               <p class="mr-diff-note">{{ currentItem.conciseReason }}</p>
             </div>
 
-            <MiniRelationGraph :guide="currentItem.guideConfig" v-else-if="currentItem.miniGraph" :mini-graph="currentItem.miniGraph" />
+            <MiniRelationGraph :guide="currentItem.guideConfig" v-else-if="miniGraph" :mini-graph="miniGraph" />
 
             <blockquote v-else class="mr-quote-box">
               {{ currentItem.preview }}

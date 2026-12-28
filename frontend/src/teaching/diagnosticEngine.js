@@ -278,7 +278,7 @@ function resolveMemberPropsFromPools(relObj, relPool, propPool) {
   return out
 }
 
-function buildPropIdMap(standardProps, studentProps, fixed) {
+export function buildPropIdMap(standardProps, studentProps, fixed) {
   const stuToStd = new Map()
   if (fixed) {
     for (const p of studentProps) stuToStd.set(p.propId, p.propId)
@@ -870,6 +870,10 @@ export function buildReviewDeck(cases = [], reviews = {}) {
 
     const canRevise = Boolean(mergedPending.length && c.allowRetry && !c.overdue && !c.archived)
     const latestSubId = c.latestSubmissionId != null ? Number(c.latestSubmissionId) : 0
+    // Keep the same numbering across questions, including paired boundary errors.
+    const segmentHints = mergedPending.filter(d => d.topic === 'segment')
+      .map(d => ({ student: d.stuProp?.propId, standard: d.stdProp?.propId ||
+        (d.category === 'missed' ? d.targetPropId : undefined) }))
     const enrichedItems = mergedPending.map((diag) => {
       const reviewKey = `${c.assignmentId}:${c.assignmentCaseId || 0}:${diag.diagnosticKey}`
       const rv = reviews[reviewKey] || null
@@ -881,6 +885,7 @@ export function buildReviewDeck(cases = [], reviews = {}) {
         reviewKey,
         body: c.body || '',
         latestAnswer: c.latestAnswer,
+        segmentHints,
         standardPropositions: c.standard?.propositions,
         latestVersion: c.latestVersion,
         guideConfig: c.guideConfig,

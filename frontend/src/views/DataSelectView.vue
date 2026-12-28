@@ -166,7 +166,7 @@
             v-if="!hasAnyRowButton(row)"
             class="waiting-hint"
           >
-            等待协同推进
+            {{ ['待裁定', '切分待裁定'].includes(docStage(row)) ? docStage(row) : '等待协同推进' }}
           </span>
           <button
             v-if="canRevokeSegmentation(row)"

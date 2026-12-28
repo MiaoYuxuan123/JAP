@@ -38,6 +38,12 @@ function renumber(next, previous) {
     map.set(p.propId, propId)
     return { ...p, propId, sequenceNo: index + 1, sortOrder: index + 1 }
   })
+  const deleted = new Set(previous.propositions.filter(p => !map.has(p.propId)).map(p => p.propId))
+  remapPropositionReferences(next, map, deleted)
+}
+
+// Call on a new snapshot. Relations and layout nodes must follow the same IDs.
+export function remapPropositionReferences(next, map, deleted = new Set()) {
   const ref = id => map.get(id) || id
   next.selectedId = ref(next.selectedId)
   next.relations = next.relations.map((r, index) => {
@@ -50,8 +56,7 @@ function renumber(next, previous) {
   }
   const layout = next.graphLayout
   if (!layout) return
-  const deleted = new Set(previous.propositions.filter(p => !map.has(p.propId)).map(p => p.propId))
-  const replaceId = id => id.replace(/\bP\d+\b/g, key => deleted.has(key) ? '__removed__' : ref(key))
+  const replaceId = id => id.replace(/\b[PS]\d+\b/g, key => deleted.has(key) ? '__removed__' : ref(key))
   if (layout.version === 1) {
     const positions = {}
     for (const [key, value] of Object.entries(layout.nodePositions || {})) {
