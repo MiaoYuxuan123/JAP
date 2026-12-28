@@ -368,6 +368,7 @@ function centerDiagPaperHighlight() {
 }
 
 const detailPane = ref(null)
+const commentActions = ref(null)
 const detailScroll = ref(null)
 const issueList = ref(null)
 watch(selectedItem, async (nextItem) => {
@@ -541,7 +542,7 @@ onMounted(load)
           </RouterLink>
           <RouterLink v-if="teacher && !origin.to && route.query.issueKey" to="/teaching" class="report-home">返回教学概览</RouterLink>
           <h1 class="sub-case-title" :title="data.title || '批改报告'">{{ data.title || '批改报告' }}</h1>
-          <TaskGuideDialog v-if="isClassroomSubmission" kind="teaching" :id="data.assignmentId" />
+          <TaskGuideDialog v-if="!teacher && isClassroomSubmission" kind="teaching" :id="data.assignmentId" />
           <span v-if="data.mode" class="task-role-tag role-annotate">{{ modeName(data.mode) }}</span>
           <span v-if="teacher && (data.studentName || data.className)" class="sub-student-chip">
             {{ data.studentName || '学生 #' + data.userId }}<template v-if="data.className"> · {{ data.className }}</template>
@@ -589,13 +590,12 @@ onMounted(load)
           </el-dropdown>
 
           <span class="score-readout" :class="{ high: data.totalScore >= 85, warn: data.totalScore < 60 }" aria-label="本次得分">
-            <strong>{{ data.totalScore ?? '尚未评分' }}</strong><small v-if="data.totalScore != null">分</small>
+            <strong :class="{ 'is-graded': data.totalScore != null }">{{ data.totalScore ?? '尚未评分' }}</strong><small v-if="data.totalScore != null">分</small>
           </span>
 
-          <CommentEditor :key="data.id" v-if="teacher && isClassroomSubmission" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
-          <button v-else-if="isHistory" type="button" class="mf-cta-btn sub-action-pill" @click="switchVersion(latest.id)">查看最新版本</button>
+          <button v-if="isHistory && !(teacher && isClassroomSubmission)" type="button" class="mf-cta-btn sub-action-pill" @click="switchVersion(latest.id)">查看最新版本</button>
           <button v-else-if="!teacher && isPracticeReport && state.canRevise" type="button" class="mf-cta-btn sub-action-pill" @click="goRevise()">订正错题</button>
-          <button v-else-if="state.complete" type="button" class="mf-cta-btn sub-action-pill" @click="router.push('/learning/cases')">练习其他案例</button>
+          <button v-else-if="!teacher && state.complete" type="button" class="mf-cta-btn sub-action-pill" @click="router.push('/learning/cases')">练习其他案例</button>
         </div>
       </header>
 
@@ -678,7 +678,11 @@ onMounted(load)
                     </button>
                   </div>
                 </div>
-                <div v-if="propIssues.length" class="diag-legend"><span>红色 · 遗漏或多余</span><span>橙色 · 边界或定性</span><span>蓝色 · 当前项</span></div>
+                <div v-if="propIssues.length" class="diag-legend">
+                  <span><i class="legend-error" aria-hidden="true" />遗漏或多余</span>
+                  <span><i class="legend-warning" aria-hidden="true" />边界或定性</span>
+                  <span><i class="legend-current" aria-hidden="true" />当前项</span>
+                </div>
                 <article ref="diagPaperRef" class="diag-paper-body">
                   <span v-if="!data.body">缺少原文</span>
                   <template v-for="(seg, sIdx) in diagPaperSegments" :key="sIdx">
@@ -753,6 +757,7 @@ onMounted(load)
 
             <!-- 右栏：所见即所得阅卷显微镜 -->
           <article v-if="selectedItem" ref="detailPane" class="hub-card diag-detail-pane">
+            <div v-if="teacher && isClassroomSubmission" ref="commentActions" class="report-comment-actions"></div>
             <div ref="detailScroll" :key="selectedItem.uid" class="detail-scroll">
               <div class="detail-head">
                 <div class="detail-head-left">
@@ -1012,6 +1017,11 @@ onMounted(load)
           <strong>存疑的问题</strong>
           <p>{{ data.answer?.reflectionNote || data.reflectionNote }}</p>
         </div>
+        <div v-if="teacher && isClassroomSubmission" v-show="!commentActions" class="report-comment-actions">
+          <Teleport :to="commentActions || undefined" :disabled="!commentActions">
+            <CommentEditor :key="data.id" :submission="data" :history="isHistory" @saved="data.teacherComment = $event" />
+          </Teleport>
+        </div>
         <!-- 教师评语（有评语才展示，置于报告最下方） -->
         <div v-if="data.teacherComment" ref="commentBanner" tabindex="-1" class="teacher-banner">
           <div class="tb-main">
@@ -1213,6 +1223,7 @@ onMounted(load)
   line-height: 1;
   letter-spacing: -0.02em;
 }
+.score-readout strong.is-graded { font-size: 32px; }
 .score-readout small {
   font-size: 12px;
   font-weight: 500;
@@ -1299,9 +1310,14 @@ onMounted(load)
 }
 
 /* Tab 1：左右诊断台 */
-.diag-legend { display:flex; gap:12px; flex-wrap:wrap; padding:6px 14px; color:#175ab3; font-size:13px; }
-.diag-legend span:first-child { color:#bb261e; }
-.diag-legend span:nth-child(2) { color:#995000; }
+.diag-legend { display: flex; gap: 12px; flex-wrap: wrap; padding: 6px 14px; color: #475569; font-size: 13px; }
+.diag-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.diag-legend i { width: 12px; height: 12px; border-radius: 2px; }
+.legend-error { background: #d93025; }
+.legend-warning { background: #e37400; }
+.legend-current { background: #1a73e8; }
+.report-comment-actions { display: flex; justify-content: flex-end; flex: none; }
+.diag-detail-pane > .report-comment-actions { padding-bottom: 8px; }
 .perfect-state:only-child { grid-column:1/-1; }
 .perfect-state {
   padding: 56px 24px;
