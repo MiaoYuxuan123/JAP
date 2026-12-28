@@ -2,7 +2,54 @@
 
 明法智辩是面向法学学习与教学的裁判文书解构平台。平台围绕一份真实文书，将阅读原文、切分命题、识别命题性质、梳理论证关系、查看反馈与订正串成可练习、可协作、可追溯的流程。
 
-项目使用 Vue 3、Vite、Spring Boot 3、Java 17 和关系型数据库，包含科研协同标注、教学任务、案例学习、错题复习和系统管理等模块。
+项目使用 Vue 3、Vite、Spring Boot 3、Java 17 和 MySQL，包含科研协同标注、教学任务、案例学习、错题复习和系统管理等模块。
+
+**代码仓库**：[github.com/MiaoYuxuan123/JAP](https://github.com/MiaoYuxuan123/JAP)
+
+## 平台流程
+
+~~~mermaid
+flowchart LR
+    subgraph Research["科研标注"]
+        D["文书与指南"] --> A["多人标注"]
+        A --> R["协同裁定"]
+        R --> E["结果查看与导出"]
+    end
+
+    subgraph Teaching["教学训练"]
+        C["案例库"] --> T["教师发布任务"]
+        T --> S["学生作答"]
+        S --> G["自动评分与教师评语"]
+        G --> M["错题复习与订正"]
+    end
+
+    Admin["系统管理员维护账号、文书、标签与指南"] --> D
+    Admin --> C
+~~~
+
+~~~mermaid
+flowchart TB
+    User["学生 / 教师 / 管理员"] --> Web["Vue 3 前端"]
+    Web --> API["Spring Boot REST API"]
+    API --> ResearchService["科研任务、标注与裁定"]
+    API --> TeachingService["班级、案例、任务、评分与错题"]
+    API --> AdminService["账号、指南与邮件配置"]
+    ResearchService --> DB[("MySQL")]
+    TeachingService --> DB
+    AdminService --> DB
+~~~
+
+第一张图概括师生使用流程，第二张图概括系统模块之间的调用关系。
+
+## 目录
+
+- [项目模块](#项目模块)
+- [自动评分](#自动评分)
+- [技术结构](#技术结构)
+- [本地运行与配置](#本地运行)
+- [发布到 HCI 测试服](#发布到-hci-测试服)
+- [课程说明](#课程说明)
+
 
 ## 项目模块
 
@@ -110,7 +157,7 @@
 - JDK 17 或更高版本
 - Maven
 - Node.js 和 npm
-- 默认开发数据库使用持久化 H2，也可配置 MySQL
+- 应用默认连接 MySQL。后端测试使用 H2 内存数据库
 
 ### 启动后端
 
@@ -135,7 +182,49 @@ npm run dev
 
 默认访问地址为 `http://localhost:5173`。开发服务器将 `/api` 请求代理到本地后端。可通过 `API_PROXY_TARGET` 指定其他 API 地址。
 
-默认 H2 数据目录为 `backend/data/h2/`。切换 MySQL 时，设置 `SPRING_PROFILES_ACTIVE=mysql`、`DB_URL`、`DB_COMMON_USER` 和 `DB_COMMON_PWD`。
+后端运行配置位于 `backend/src/main/resources/application.yml`。当前应用默认按 MySQL 配置启动，开发机需要先运行 MySQL 服务，并设置连接环境变量。示例使用本机数据库，数据库名可由 JDBC URL 中的 `jap` 修改：
+
+~~~powershell
+$env:DB_URL = 'jdbc:mysql://localhost:3306/jap?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false'
+$env:DB_COMMON_USER = 'root'
+$env:DB_COMMON_PWD = '你的MySQL密码'
+$env:JWT_SECRET = '替换为至少32字节的随机密钥'
+cd backend
+mvn spring-boot:run
+~~~
+
+JDBC URL 中启用了首次连接时自动创建数据库。MySQL 用户仍需拥有创建表和执行初始化迁移所需的权限。后端会在首次启动时初始化平台表结构。
+
+可选环境变量如下：
+
+| 变量 | 用途 |
+| --- | --- |
+| `DB_URL` | MySQL JDBC 连接地址 |
+| `DB_COMMON_USER`、`DB_COMMON_PWD` | 数据库账号与密码 |
+| `JWT_SECRET` | JWT 签名密钥，至少 32 字节 |
+| `JWT_EXPIRATION_HOURS` | 普通登录令牌有效小时数 |
+| `JWT_REMEMBER_ME_EXPIRATION_HOURS` | 记住我令牌有效小时数 |
+| `AI_BASE_URL`、`AI_API_KEY`、`AI_MODEL` | 可选的 OpenAI 兼容模型服务 |
+| `SERVER_PORT` | 后端监听端口，默认 8080 |
+| `SMTP_HOST`、`SMTP_PORT`、`SMTP_USERNAME`、`SMTP_PASSWORD` | 可选的邮件服务环境配置 |
+
+没有配置 AI 服务时，类题检索等本地功能仍可使用，生成式回答不可用。配置 OpenAI 兼容服务的示例：
+
+~~~powershell
+$env:AI_BASE_URL = 'https://你的模型服务/v1'
+$env:AI_MODEL = '你的模型名称'
+$env:AI_API_KEY = '你的模型密钥'
+~~~
+
+邮箱验证与密码找回可由管理员在系统管理页面配置 SMTP。需要通过环境变量启用邮件找回时，可设置：
+
+~~~powershell
+$env:EMAIL_RECOVERY_ENABLED = 'true'
+$env:EMAIL_PUBLIC_BASE_URL = 'http://localhost:5173'
+$env:EMAIL_FROM = 'no-reply@example.com'
+~~~
+
+不要把数据库密码、JWT 密钥、SMTP 授权码或模型密钥提交到仓库。
 
 ### 构建与测试
 
@@ -158,7 +247,7 @@ mvn test
 .\scripts\deploy-test.ps1
 ```
 
-需要本机安装 Node.js、Maven、JDK、OpenSSH 和 tar，并在 SSH 配置中配置 `jap-HCI`。脚本构建前后端、上传构建产物并重启测试服容器。
+需要本机安装 Node.js、Maven、JDK、OpenSSH 和 tar，并在 SSH 配置中配置 `jap-HCI`。脚本构建前后端、上传构建产物并重启测试服容器。部署目标配置在脚本的远程主机和项目目录变量中。
 
 ## 课程说明
 
