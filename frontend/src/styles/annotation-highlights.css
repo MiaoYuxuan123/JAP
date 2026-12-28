@@ -81,3 +81,8 @@
 .annotation-highlight > .annotation-mark {
   margin-right: 4px;
 }
+
+.document-paragraph {
+  text-indent: 2em;
+  min-height: 1lh;
+}

@@ -81,7 +81,7 @@
       <template v-if="previewDoc">
         <h3>{{ previewDoc.title }}</h3>
         <p class="muted">{{ previewDoc.documentId }} · {{ previewDoc.type }}</p>
-        <div class="document-text">{{ previewDoc.content }}</div>
+        <div class="document-text"><div v-for="(line, index) in decodeDocumentBreaks(previewDoc.content).split('\n')" :key="index" class="document-paragraph">{{ line.trimStart() }}</div></div>
       </template>
     </el-dialog>
 
@@ -155,6 +155,7 @@
 </template>
 
 <script setup>
+import { decodeDocumentBreaks } from '../../utils/documentParagraphs'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElTable, ElTableColumn, ElUpload } from 'element-plus'

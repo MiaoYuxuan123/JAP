@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { paragraphBreaks } from '../../utils/documentParagraphs'
 import { annotationStyle } from '../../utils/annotationColors'
 import { tagTone } from '../../teaching/shared'
 import { selectionSpanFromSourceElement } from '../../utils/reviewHelpers'
@@ -49,7 +50,7 @@ const paragraphs = computed(() => {
     hiddenStarts.add(start)
     hiddenEnds.add(end)
   }
-  for (const match of props.body.matchAll(/\\r\\n|\\[rn]|\r\n|[\r\n]/g)) {
+  for (const match of props.body.matchAll(paragraphBreaks)) {
     const end = match.index + match[0].length
     lineStarts.add(end)
     hide(match.index, end)

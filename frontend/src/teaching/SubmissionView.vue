@@ -1,4 +1,6 @@
 <script setup>
+import { decodeDocumentBreaks, documentParagraphs } from '../utils/documentParagraphs'
+import { usesDecodedReviewOffsets } from './reviewOffsets'
 import { annotationStyle, annotationLabels } from '../utils/annotationColors'
 import { useNoticesStore } from '../stores/notices'
 const notices = useNoticesStore()
@@ -295,11 +297,14 @@ const propIssueLookup = computed(() => {
 
 // 左侧原文语境渲染分段：按「参考标准」或「我的标注」单一来源干净渲染（无交错覆盖），正确项弱化，错题醒目高亮
 const diagPaperSegments = computed(() => {
-  const text = data.value?.body || ''
-  if (!text) return []
+  const original = data.value?.body || ''
+  if (!original) return []
 
   const isAnswerView = paperViewMode.value === 'answer'
   const sourceProps = isAnswerView ? studentProps.value : standardProps.value
+  const decoded = decodeDocumentBreaks(original)
+  const text = usesDecodedReviewOffsets(original, decoded, standardProps.value, sourceProps)
+    ? decoded : original
   const issueMap = isAnswerView ? propIssueLookup.value.byStuId : propIssueLookup.value.byStdId
   const currentUid = selectedItem.value?.uid || ''
 
@@ -336,7 +341,7 @@ const diagPaperSegments = computed(() => {
     cursor = end
   }
   if (cursor < text.length) out.push({ type: 'plain', text: text.slice(cursor) })
-  return out
+  return documentParagraphs(out)
 })
 
 function selectPaperSegment(seg) {
@@ -685,7 +690,8 @@ onMounted(load)
                 </div>
                 <article ref="diagPaperRef" class="diag-paper-body">
                   <span v-if="!data.body">缺少原文</span>
-                  <template v-for="(seg, sIdx) in diagPaperSegments" :key="sIdx">
+                  <div v-for="(paragraph, pIdx) in diagPaperSegments" :key="pIdx" class="document-paragraph">
+                  <template v-for="(seg, sIdx) in paragraph" :key="sIdx">
                     <span v-if="seg.type === 'plain'">{{ seg.text }}</span>
                     <mark
                       v-else
@@ -703,11 +709,12 @@ onMounted(load)
                       @click="seg.issue && selectPaperSegment(seg)"
                       @keydown.enter.prevent="seg.issue && selectPaperSegment(seg)"
                     >
-                      <span class="diag-paper-badge annotation-mark">
+                      <span v-if="!seg.continued" class="diag-paper-badge annotation-mark">
                         <span>{{ seg.prop.propId }}</span>
                       </span>{{ seg.text }}
                     </mark>
                   </template>
+                  </div>
                 </article>
               </template>
 
@@ -805,7 +812,7 @@ onMounted(load)
                         <span class="excerpt-loc">第 {{ selectedItem.excerpt.paragraphNo }} 段 · 约全文 {{ selectedItem.excerpt.percent }}% 处</span>
                       </div>
                       <p class="excerpt-paper">
-                        <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ selectedItem.excerpt.beforeText }}<mark class="excerpt-mark annotation-highlight">{{ selectedItem.excerpt.targetText }}</mark>{{ selectedItem.excerpt.afterText }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
+                        <span v-if="selectedItem.excerpt.leadingEllipsis" class="ellipsis">……</span>{{ decodeDocumentBreaks(selectedItem.excerpt.beforeText) }}<mark class="excerpt-mark annotation-highlight">{{ decodeDocumentBreaks(selectedItem.excerpt.targetText) }}</mark>{{ decodeDocumentBreaks(selectedItem.excerpt.afterText) }}<span v-if="selectedItem.excerpt.trailingEllipsis" class="ellipsis">……</span>
                       </p>
                     </div>
                   </div>

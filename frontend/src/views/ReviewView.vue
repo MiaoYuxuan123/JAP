@@ -77,12 +77,14 @@
           <span class="source-legend"><i class="legend-same"></i>一致 <i class="legend-different"></i>存在差异</span>
         </header>
         <div ref="sourceEl" class="review-original compare-original source-text">
-          <template v-for="(part, idx) in comparisonAnnotatedParts" :key="idx">
+          <div v-for="(paragraph, pIdx) in comparisonAnnotatedParts" :key="pIdx" class="document-paragraph">
+          <template v-for="(part, idx) in paragraph" :key="idx">
             <template v-if="part.type === 'text'">{{ part.text }}</template>
             <template v-else>
-              <mark class="annotation-mark" :class="`comparison-${propositionStatus(part.propId)}`" :data-prop-id="part.propId"><span>{{ part.label }}</span></mark><span class="annotation-text" :class="`comparison-${propositionStatus(part.propId)}`" :data-prop-id="part.propId">{{ part.text }}</span>
+              <mark v-if="!part.continued" class="annotation-mark" :class="`comparison-${propositionStatus(part.propId)}`" :data-prop-id="part.propId"><span>{{ part.label }}</span></mark><span class="annotation-text" :class="`comparison-${propositionStatus(part.propId)}`" :data-prop-id="part.propId">{{ part.text }}</span>
             </template>
           </template>
+          </div>
         </div>
       </section>
 
@@ -254,6 +256,7 @@
 </template>
 
 <script setup>
+import { documentParagraphs } from '../utils/documentParagraphs'
 import { useNoticesStore } from '../stores/notices'
 const notices = useNoticesStore()
 import TaskGuideDialog from '../components/task/TaskGuideDialog.vue'
@@ -459,10 +462,10 @@ const comparisonPropositions = computed(() => {
     reviewViewMode.value !== 'propositions' || !compareCategoryFilter.value || allowed.has(prop.propId)
   )
 })
-const comparisonAnnotatedParts = computed(() => buildAnnotatedParts(
+const comparisonAnnotatedParts = computed(() => documentParagraphs(buildAnnotatedParts(
   currentDoc.value?.document?.content || '',
   comparisonPropositions.value
-))
+)))
 const propositionStatusMap = computed(() => new Map(
   filteredPropositionComparisonRows.value.map((row) => [row.left?.propId || row.right?.propId || row.key, row.status])
 ))

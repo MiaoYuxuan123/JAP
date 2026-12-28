@@ -42,7 +42,7 @@
     <el-drawer v-model="drawer" title="文书详情" size="48%">
       <h3>{{ current?.title }}</h3>
       <p class="muted">{{ current?.documentId }} · {{ current?.type }}</p>
-      <div class="document-text">{{ current?.content }}</div>
+      <div class="document-text"><div v-for="(line, index) in decodeDocumentBreaks(current?.content).split('\n')" :key="index" class="document-paragraph">{{ line.trimStart() }}</div></div>
     </el-drawer>
 
     <!-- 手动新增弹窗 -->
@@ -105,6 +105,7 @@
 </template>
 
 <script setup>
+import { decodeDocumentBreaks } from '../utils/documentParagraphs'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, ElTable, ElTableColumn, ElUpload } from 'element-plus'
 import client from '../api/client'
