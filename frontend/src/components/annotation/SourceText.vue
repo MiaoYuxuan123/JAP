@@ -26,8 +26,22 @@ function clearOnPlainClick(event) {
   emit('select', '')
 }
 function reveal(id) {
-  const mark = [...root.value.querySelectorAll('mark')].find(el=>el.dataset.propId===id)
-  mark?.scrollIntoView?.({block:'nearest',behavior:'smooth'})
+  const source = root.value
+  if (!source) return
+  const mark = [...source.querySelectorAll('mark')].find(el => el.dataset.propId === id)
+  source.style.removeProperty('--center-before')
+  source.style.removeProperty('--center-after')
+  if (!mark || !source.clientHeight) return
+
+  const bounds = mark.getBoundingClientRect()
+  const center = source.scrollTop + bounds.top - source.getBoundingClientRect().top
+    - source.clientTop + bounds.height / 2
+  const target = center - source.clientHeight / 2
+  const maxScroll = source.scrollHeight - source.clientHeight
+
+  source.style.setProperty('--center-before', `${Math.max(0, -target)}px`)
+  source.style.setProperty('--center-after', `${Math.max(0, target - maxScroll)}px`)
+  source.scrollTo({ top: Math.max(0, target), behavior: 'smooth' })
 }
 watch(() => [props.selectedId, props.memberIds], () => reveal(props.memberIds?.[0] || props.selectedId), {flush:'post'})
 
@@ -98,7 +112,10 @@ const paragraphs = computed(() => {
   </div>
 </template>
 <style scoped>
-.source-text.shared-source{flex:1;min-height:0;overflow:auto;padding:14px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95;font-size:var(--reading-size,17px)!important;font-family:var(--reading-font,'Microsoft YaHei',sans-serif)!important;color:#232d3d;user-select:text;text-indent:0}
+.source-text.shared-source{flex:1;min-height:0;overflow:auto;overflow-anchor:none;padding:14px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95;font-size:var(--reading-size,17px)!important;font-family:var(--reading-font,'Microsoft YaHei',sans-serif)!important;color:#232d3d;user-select:text;text-indent:0}
+.shared-source::before,.shared-source::after{content:'';display:block}
+.shared-source::before{height:var(--center-before,0px)}
+.shared-source::after{height:var(--center-after,0px)}
 .source-paragraph{text-indent:2em;min-height:1lh}
 .source-offset-text{display:none}
 .shared-source .annotation-mark{background:var(--tone-fg);color:white;cursor:pointer;text-indent:0;user-select:none}
