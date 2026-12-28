@@ -20,6 +20,7 @@ const props = defineProps({
   title: String,
   category: String,
   detail: String,
+  score: [Number, String],
   time: String,
   timeLabel: String,
   emptyTime: { type: String, default: '暂无时间' },
@@ -40,7 +41,7 @@ defineEmits(['activate'])
         <h3 class="home-feed-title" :title="title">{{ title }}</h3>
         <span v-if="unread" class="home-feed-unread">未读</span>
       </div>
-      <p class="home-feed-detail" :title="detail">{{ detail }}</p>
+      <p class="home-feed-detail" :title="detail">{{ detail }}<strong v-if="score != null && score !== ''" class="home-feed-score">{{ detail ? ' · ' : '' }}{{ score }} 分</strong></p>
       <div v-if="$slots.meta" class="home-feed-meta"><slot name="meta" /></div>
     </div>
     <div class="home-feed-date">
@@ -92,6 +93,7 @@ defineEmits(['activate'])
   white-space: nowrap;
 }
 .home-feed-title { color: #203957; font-family: inherit; font-size: 15px; font-weight: 600; line-height: 22px; }
+.home-feed-score { color: #b3261e; }
 .home-feed-detail { color: #465971; font-size: 13px; line-height: 19px; }
 .home-feed-meta {
   display: flex;

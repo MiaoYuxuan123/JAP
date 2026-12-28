@@ -22,13 +22,10 @@ const panel = useRoute().query.panel
 const leftTab = ref(!teacher && panel === 'recent' ? 'recent' : 'todo')
 const showingRecent = board => !teacher && board.key === 'teaching' && leftTab.value === 'recent'
 const assignmentsById = computed(() => new Map((data.value.tasks || []).map(t => [String(t.id), t])))
-function withSubmissionContext(row) {
-  const task = assignmentsById.value.get(String(row.assignmentId))
-  const id = row.caseId || row.assignmentCaseId
-  const doc = id ? task?.cases?.find(c => String(c.id) === String(id)) : task?.cases?.[0]
-  return { ...row, context: [task?.className, doc?.title].filter(Boolean).join(' · ') }
-}
-const pendingComments = computed(() => (data.value.pendingComments || []).map(withSubmissionContext))
+const pendingComments = computed(() => (data.value.pendingComments || []).map(row => ({
+  ...row,
+  className: row.className || assignmentsById.value.get(String(row.assignmentId))?.className
+})))
 const recentRows = computed(() => (data.value.recent || []).slice(0, 8))
 const joinCode = ref('')
 const joinBusy = ref(false)
@@ -584,7 +581,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refreshInbox))
             <p v-if="!pendingComments.length && !messagesByBoard[board.key].length" class="home-empty muted">暂无待点评答卷。</p>
             <HomeFeedRow v-for="a in pendingComments" :key="a.id" :title="submissionTitle(a)" category="待写评语"
               :time="a.submittedAt" time-label="提交"
-              :detail="['请为答卷填写评语', a.realName, a.context, `V${a.version} · ${a.totalScore} 分`].filter(Boolean).join(' · ')"
+              :detail="[a.realName, a.className].filter(Boolean).join(' · ')" :score="a.totalScore"
               :to="`/learning/submissions/${a.id}?from=comments&focus=write`" action="写评语" />
           </template>
           </template>
