@@ -757,13 +757,13 @@ onMounted(load)
 
             <!-- 右栏：所见即所得阅卷显微镜 -->
           <article v-if="selectedItem" ref="detailPane" class="hub-card diag-detail-pane">
-            <div v-if="teacher && isClassroomSubmission" ref="commentActions" class="report-comment-actions"></div>
             <div ref="detailScroll" :key="selectedItem.uid" class="detail-scroll">
               <div class="detail-head">
                 <div class="detail-head-left">
                   <span class="cat-badge" :class="`cat-${selectedItem.tagType}`">{{ selectedItem.categoryLabel }}</span>
                   <h2 class="detail-headline" aria-live="polite">{{ selectedItem.headline }}</h2>
                 </div>
+                <div v-if="teacher && isClassroomSubmission" ref="commentActions" class="report-comment-actions"></div>
               </div>
 
               <!-- 情形 A：切割边界划偏 → 只保留清晰的一句文字差异 + 一句结论；原范围与评分阈值按需展开 -->
@@ -1317,7 +1317,7 @@ onMounted(load)
 .legend-warning { background: #e37400; }
 .legend-current { background: #1a73e8; }
 .report-comment-actions { display: flex; justify-content: flex-end; flex: none; }
-.diag-detail-pane > .report-comment-actions { padding-bottom: 8px; }
+.detail-head > .report-comment-actions { margin-inline-start: auto; }
 .perfect-state:only-child { grid-column:1/-1; }
 .perfect-state {
   padding: 56px 24px;
@@ -1630,12 +1630,12 @@ onMounted(load)
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
   padding-bottom: 12px;
   border-bottom: 1px solid #eef0f3;
 }
 
 .detail-head-left {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
