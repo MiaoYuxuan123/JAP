@@ -238,17 +238,3 @@ npm run build
 cd ..\backend
 mvn test
 ```
-
-## 发布到 HCI 测试服
-
-在 Windows PowerShell 中从仓库根目录执行：
-
-```powershell
-.\scripts\deploy-test.ps1
-```
-
-需要本机安装 Node.js、Maven、JDK、OpenSSH 和 tar，并在 SSH 配置中配置 `jap-HCI`。脚本构建前后端、上传构建产物并重启测试服容器。部署目标配置在脚本的远程主机和项目目录变量中。
-
-## 课程说明
-
-HCI 设计分析与评估材料位于 `docs/HCI-设计分析与评估指南.md`。产品功能说明和开发记录位于 `docs/`。
