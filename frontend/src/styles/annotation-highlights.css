@@ -20,6 +20,7 @@
 }
 .annotation-mark > span {
   display: inline-block;
+  text-indent: 0;
   white-space: nowrap;
   vertical-align: middle;
   position: relative;

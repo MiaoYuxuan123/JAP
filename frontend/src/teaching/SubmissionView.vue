@@ -688,14 +688,14 @@ onMounted(load)
                   <span><i class="legend-warning" aria-hidden="true" />边界或定性</span>
                   <span><i class="legend-current" aria-hidden="true" />当前项</span>
                 </div>
-                <article ref="diagPaperRef" class="diag-paper-body">
+                <article ref="diagPaperRef" class="diag-paper-body source-text shared-source">
                   <span v-if="!data.body">缺少原文</span>
                   <div v-for="(paragraph, pIdx) in diagPaperSegments" :key="pIdx" class="document-paragraph">
                   <template v-for="(seg, sIdx) in paragraph" :key="sIdx">
                     <span v-if="seg.type === 'plain'">{{ seg.text }}</span>
                     <mark
                       v-else
-                      class="diag-paper-mark annotation-highlight"
+                      class="diag-paper-mark"
                       :class="[
                         seg.issue ? `issue-${issueChipLabel(seg.issue).tone}` : 'is-ok',
                         {
@@ -711,7 +711,7 @@ onMounted(load)
                     >
                       <span v-if="!seg.continued" class="diag-paper-badge annotation-mark">
                         <span>{{ seg.prop.propId }}</span>
-                      </span>{{ seg.text }}
+                      </span><span class="annotation-text" :class="{ active: seg.isActive }">{{ seg.text }}</span>
                     </mark>
                   </template>
                   </div>
@@ -1438,45 +1438,16 @@ onMounted(load)
 }
 
 .diag-paper-mark {
-  --annotation-padding: 2px;
-  padding: var(--annotation-padding) 4px var(--annotation-padding) 0;
-  color: #202124;
-  transition: box-shadow 0.14s ease, background-color 0.14s ease;
+  --tone-fg: #1e8e3e;
+  background: transparent;
+  color: inherit;
 }
 
-.diag-paper-mark.is-issue {
-  cursor: pointer;
-}
-
-.diag-paper-mark.is-ok {
-  background: #e6f4ea;
-  color: #202124;
-}
-
-.diag-paper-mark.issue-danger {
-  background: #fce8e6;
-}
-
-.diag-paper-mark.issue-warn {
-  background: #fef7e0;
-}
-
-.diag-paper-mark.is-active {
-  box-shadow: 0 0 0 2.5px #1a73e8;
-}
-
-.diag-paper-badge {
-  background: #5f6368;
-  color: white;
-}
-.diag-paper-mark.is-ok .diag-paper-badge {
-  background: #1e8e3e;
-  color: #ffffff;
-}
-
-.diag-paper-mark.issue-danger .diag-paper-badge { background: #d93025; }
-.diag-paper-mark.issue-warn .diag-paper-badge { background: #e37400; }
-.diag-paper-mark.is-active .diag-paper-badge { background: #1a73e8; }
+.diag-paper-mark.is-issue { cursor: pointer; }
+.diag-paper-mark.issue-danger { --tone-fg: #d93025; }
+.diag-paper-mark.issue-warn { --tone-fg: #e37400; }
+.diag-paper-mark.is-active { --tone-fg: #1a73e8; }
+.diag-paper-mark .diag-paper-badge { background: var(--tone-fg); color: white; }
 
 /* 左栏关系错题列表 */
 .rel-issue-list {
