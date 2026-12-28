@@ -4,7 +4,7 @@
       <div class="review-header-left">
         <el-button class="review-back-btn" @click="goHeaderBack">← {{ compareMode ? '返回切割裁定' : '返回文书列表' }}</el-button>
         <span class="mf-wb-badge">{{ compareMode ? '切割结果比对' : '文本切割裁定' }}</span>
-        <h1>{{ currentDoc?.document?.title || '选择文书' }}</h1>
+        <h1 :title="currentDoc?.document?.title || '选择文书'">{{ currentDoc?.document?.title || '选择文书' }}</h1>
           <TaskGuideDialog kind="research" :id="route.params.taskId" />
       </div>
       <div class="review-header-right">

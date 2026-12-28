@@ -6,7 +6,7 @@
           ← {{ isComparePage ? (route.query.return === 'results' ? '返回定稿结果' : '返回裁定台') : '返回文书列表' }}
         </el-button>
         <span class="mf-wb-badge">{{ isComparePage ? '多人差异比对' : '冲突裁定台' }}</span>
-        <h1>{{ currentDoc?.document?.title || '选择文书' }}</h1>
+        <h1 :title="currentDoc?.document?.title || '选择文书'">{{ currentDoc?.document?.title || '选择文书' }}</h1>
         <TaskGuideDialog kind="research" :id="route.params.taskId" />
       </div>
       <div class="review-header-right">

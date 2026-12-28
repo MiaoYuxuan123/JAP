@@ -13,6 +13,7 @@
   padding: var(--annotation-padding, 1px) .35em;
   margin: 0;
   white-space: nowrap;
+  text-indent: 0;
 }
 /* 只在排版时连接编号和正文，避免行末孤立编号，不改变原文选区偏移。 */
 .annotation-mark::after {
@@ -57,11 +58,11 @@
   box-shadow: none !important;
   cursor: pointer;
 }
-.source-text.shared-source .annotation-mark:has(+ .annotation-text) {
+.source-text:is(.shared-source, .compare-original) .annotation-mark:has(+ .annotation-text) {
   margin-right: 0 !important;
   border-radius: 8px 0 0 8px;
 }
-.source-text.shared-source .annotation-mark + .annotation-text {
+.source-text:is(.shared-source, .compare-original) .annotation-mark + .annotation-text {
   padding-left: 0;
   border-radius: 0 8px 8px 0;
 }

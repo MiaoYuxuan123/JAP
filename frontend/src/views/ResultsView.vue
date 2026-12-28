@@ -4,7 +4,7 @@
       <div class="review-header-left">
         <el-button class="review-back-btn" @click="$router.push(`/tasks/${taskId}/data`)">← 返回文书列表</el-button>
         <span class="mf-wb-badge">定稿结果与导出</span>
-        <h1>{{ currentDoc?.document?.title || '选择文书' }}</h1>
+        <h1 :title="currentDoc?.document?.title || '选择文书'">{{ currentDoc?.document?.title || '选择文书' }}</h1>
       </div>
       <div class="review-header-right">
         <TaskGuideDialog kind="research" :id="taskId" />
@@ -243,12 +243,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.results-page .review-header-right {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
-
 .results-alert {
   flex-shrink: 0;
   margin: 0 14px 10px;

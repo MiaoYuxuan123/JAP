@@ -1756,21 +1756,24 @@ h1, h2, h3, h4, h5, h6 {
 
 /* ── 13a. REVIEW HEADER ── */
 .review-header {
-  height: 56px;
   min-height: 56px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 20px;
+  gap: 16px;
+  padding: 8px 20px;
   background: var(--surface);
   border-bottom: 1px solid var(--border-light);
   box-shadow: var(--shadow-xs);
 }
 
 .review-header-left {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
+  overflow: hidden;
 }
 
 .review-logo {
@@ -1779,25 +1782,39 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .review-header-left h1 {
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
   color: var(--ink-900);
   letter-spacing: 0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .review-header-right {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.review-header-right .el-button + .el-button {
+  margin-left: 0;
 }
 
 .review-doc-select {
-  width: 220px;
+  width: clamp(168px, 15vw, 220px);
+  flex-shrink: 0;
 }
 
 .review-back-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
   min-width: 120px;
   height: 34px;
   color: var(--cinnabar) !important;
@@ -1805,6 +1822,24 @@ h1, h2, h3, h4, h5, h6 {
   border-color: var(--border) !important;
   font-weight: 600;
   box-shadow: var(--shadow-xs);
+}
+
+@media (max-width: 1024px) {
+  .review-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 8px 16px;
+  }
+
+  .review-header-left {
+    flex: 1 1 100%;
+  }
+
+  .review-header-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }
 
 .review-back-btn:hover,

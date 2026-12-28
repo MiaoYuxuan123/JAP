@@ -708,11 +708,7 @@ onMounted(load)
                       :data-prop-id="seg.prop.propId"
                       @click="seg.issue && selectPaperSegment(seg)"
                       @keydown.enter.prevent="seg.issue && selectPaperSegment(seg)"
-                    >
-                      <span v-if="!seg.continued" class="diag-paper-badge annotation-mark">
-                        <span>{{ seg.prop.propId }}</span>
-                      </span><span class="annotation-text" :class="{ active: seg.isActive }">{{ seg.text }}</span>
-                    </mark>
+                    ><span v-if="!seg.continued" class="diag-paper-badge annotation-mark"><span>{{ seg.prop.propId }}</span></span><span class="annotation-text" :class="{ active: seg.isActive }">{{ seg.text }}</span></mark>
                   </template>
                   </div>
                 </article>
@@ -1447,7 +1443,7 @@ onMounted(load)
 .diag-paper-mark.issue-danger { --tone-fg: #d93025; }
 .diag-paper-mark.issue-warn { --tone-fg: #e37400; }
 .diag-paper-mark.is-active { --tone-fg: #1a73e8; }
-.diag-paper-mark .diag-paper-badge { background: var(--tone-fg); color: white; }
+.diag-paper-mark .diag-paper-badge { background: var(--tone-fg); color: white; text-indent: 0; }
 
 /* 左栏关系错题列表 */
 .rel-issue-list {
